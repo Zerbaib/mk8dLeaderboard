@@ -14,7 +14,9 @@ const CSS = fs.readFileSync(path.join(PUBLIC, 'style.css'), 'utf8')
 const TEMPLATE = fs.readFileSync(path.join(__dirname, 'template.html'), 'utf8')
   .replace('<!--STYLE-->', () => `<style>${CSS}</style>`)
   .replace('<!--V_RENDER-->', version('render.js'))
-  .replace('<!--V_APP-->', version('app.js'));
+  .replace('<!--V_APP-->', version('app.js'))
+  // Logos get a version too, so browsers can keep them for a year
+  .replace(/\/(logo-\d+\.webp)/g, (m, f) => `/${f}?v=${version(f)}`);
 
 module.exports = function createPages(meta) {
   const R = createRenderer(meta);
