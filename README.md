@@ -36,6 +36,19 @@ npm start              # http://localhost:3000
 
 To try it with fake data: `npm run seed` (do not run it in production).
 
+### Keep it running (systemd)
+
+Run the site as a service rather than in an SSH session, so it restarts by itself after a crash or a reboot
+(otherwise search engines get 5xx errors whenever it is stopped):
+
+```bash
+cp deploy/mk8dxtimes.service /etc/systemd/system/     # adjust WorkingDirectory if the project is elsewhere
+systemctl daemon-reload
+systemctl enable --now mk8dxtimes
+journalctl -u mk8dxtimes -f                            # logs
+git pull && npm install && systemctl restart mk8dxtimes   # update
+```
+
 ## Search engines (SEO)
 
 Every page is rendered on the server, so search engines receive the complete content (no JavaScript needed),

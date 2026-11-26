@@ -1,0 +1,22 @@
+# systemd service: keeps the site running and restarts it automatically.
+# Install (as root, the project being in /root/mk8dLeaderboard):
+#   cp deploy/mk8dxtimes.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now mk8dxtimes
+# Logs: journalctl -u mk8dxtimes -f      Update: git pull && npm install && systemctl restart mk8dxtimes
+[Unit]
+Description=MK8DX Times (Mario Kart 8 Deluxe leaderboard)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/mk8dLeaderboard
+ExecStart=/usr/bin/env node src/server.js
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+# Uncomment if your server cannot reach the Internet over IPv6:
+# Environment=NODE_OPTIONS=--dns-result-order=ipv4first
+
+[Install]
+WantedBy=multi-user.target
