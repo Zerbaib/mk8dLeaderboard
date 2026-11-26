@@ -4,7 +4,17 @@ const path = require('path');
 const store = require('./db');
 const createRenderer = require('../public/render');
 
-const TEMPLATE = fs.readFileSync(path.join(__dirname, 'template.html'), 'utf8');
+const crypto = require('crypto');
+
+const PUBLIC = path.join(__dirname, '..', 'public');
+const version = (file) => crypto.createHash('sha1').update(fs.readFileSync(path.join(PUBLIC, file))).digest('hex').slice(0, 10);
+// The CSS is put directly in the page (no render-blocking request); scripts get a version for long caching
+const CSS = fs.readFileSync(path.join(PUBLIC, 'style.css'), 'utf8')
+  .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '').replace(/\s{2,}/g, ' ');
+const TEMPLATE = fs.readFileSync(path.join(__dirname, 'template.html'), 'utf8')
+  .replace('<!--STYLE-->', () => `<style>${CSS}</style>`)
+  .replace('<!--V_RENDER-->', version('render.js'))
+  .replace('<!--V_APP-->', version('app.js'));
 
 module.exports = function createPages(meta) {
   const R = createRenderer(meta);

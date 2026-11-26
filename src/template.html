@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!--HEAD-->
   <meta name="theme-color" content="#0d1017">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="preload" href="/fonts/russo-one/russo-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/inter/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <!--STYLE-->
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script>
@@ -18,7 +20,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/" aria-label="MK8DX Times home"><img class="brand-logo" src="/logo.png" alt="" width="36" height="36"><span>MK8DX<b>Times</b></span></a>
+    <a class="brand" href="/" aria-label="MK8DX Times home"><img class="brand-logo" src="/logo-36.webp" srcset="/logo-36.webp 1x, /logo-72.webp 2x, /logo-108.webp 3x" alt="" width="36" height="36"><span>MK8DX<b>Times</b></span></a>
     <nav class="nav" id="nav" aria-label="Main">
       <a href="/tracks" data-nav="tracks">Tracks</a>
       <a href="/players" data-nav="players">Players</a>
@@ -46,7 +48,7 @@
   </footer>
 
   <script id="site-meta" type="application/json"><!--META--></script>
-  <script src="/render.js"></script>
-  <script src="/app.js"></script>
+  <script src="/render.js?v=<!--V_RENDER-->" defer></script>
+  <script src="/app.js?v=<!--V_APP-->" defer></script>
 </body>
 </html>

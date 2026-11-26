@@ -79,7 +79,14 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.static(path.join(__dirname, '..', 'public'), { index: false, redirect: false }));
+// Cache: versioned files (?v=...) for a year, the other static files for a day
+app.use((req, res, next) => {
+  if (req.method === 'GET' && !/^\/(fonts|flags|uploads)\//.test(req.path) && /\.(js|css|webp|png|jpe?g|avif|svg|ico|woff2)$/.test(req.path)) {
+    res.set('Cache-Control', req.query.v ? 'public, max-age=31536000, immutable' : 'public, max-age=86400');
+  }
+  next();
+});
+app.use(express.static(path.join(__dirname, '..', 'public'), { index: false, redirect: false, cacheControl: false }));
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
 // Self-hosted flags and fonts: no request is made to third-party servers
 app.use('/flags', express.static(path.join(__dirname, '..', 'node_modules', 'flag-icons', 'flags', '4x3'), { maxAge: '30d' }));
