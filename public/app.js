@@ -617,7 +617,9 @@ function showCookieBanner({ reason, next } = {}) {
       <button class="btn btn-choice" type="button" data-choice="accepted">Accept</button>
     </div>`;
   document.body.appendChild(box);
-  box.querySelector(reason === 'login' ? '[data-choice="accepted"]' : '[data-choice]').focus();
+  // Focus after the next paint: avoids forcing a layout while the page is being built
+  requestAnimationFrame(() => box.querySelector(reason === 'login' ? '[data-choice="accepted"]' : '[data-choice]')
+    .focus({ preventScroll: true }));
   box.querySelectorAll('[data-choice]').forEach((btn) => btn.addEventListener('click', async () => {
     const value = btn.dataset.choice;
     consent.set(value);
