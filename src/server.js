@@ -79,7 +79,7 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.static(path.join(__dirname, '..', 'public'), { index: false }));
+app.use(express.static(path.join(__dirname, '..', 'public'), { index: false, redirect: false }));
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
 // Self-hosted flags and fonts: no request is made to third-party servers
 app.use('/flags', express.static(path.join(__dirname, '..', 'node_modules', 'flag-icons', 'flags', '4x3'), { maxAge: '30d' }));
@@ -252,6 +252,15 @@ require('./storage').startChecks(); // empties the WAL file every hour, warns wh
 
 // ---------- HTML pages (rendered on the server) ----------
 app.get('/index.html', (req, res) => res.redirect(301, '/'));
+// One address per page: /tracks/ -> /tracks (the query string is kept)
+app.use((req, res, next) => {
+  if ((req.method === 'GET' || req.method === 'HEAD') && req.path.length > 1 && req.path.endsWith('/')
+    && !/^\/(api|uploads|flags|fonts)\//.test(req.path)) {
+    const q = req.url.indexOf('?');
+    return res.redirect(301, req.path.replace(/\/+$/, '') + (q >= 0 ? req.url.slice(q) : ''));
+  }
+  next();
+});
 app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
   if (/^\/(api|uploads|flags|fonts)\//.test(req.path)) return next();
