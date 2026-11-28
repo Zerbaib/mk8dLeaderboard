@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const store = require('./db');
+const events = require('./events');
 const createRenderer = require('../public/render');
 
 const crypto = require('crypto');
@@ -33,6 +34,9 @@ module.exports = function createPages(meta) {
       case 'player': return store.playerProfile(route.id);
       case 'countries': return { rows: store.countryRanking({ cc: route.cc }) };
       case 'regions': return { rows: store.regionRanking({ cc: route.cc }) };
+      case 'events': return { list: events.listEvents(30).map((e) => events.publicEvent(e, 0)) };
+      case 'event': { const e = events.getEvent(route.id); return e && e.status !== 'cancelled' ? { event: events.publicEvent(e, 50) } : null; }
+      case 'eventRules': return { reviewHours: events.REVIEW_HOURS };
       default: return {};
     }
   }
@@ -71,7 +75,7 @@ module.exports = function createPages(meta) {
       `<meta name="twitter:image" content="${ogImage}">`,
       ...p.jsonLd.map((j) => `<script type="application/ld+json">${safeJson(j)}</script>`),
     ].join('\n  ');
-    const section = { track: 'tracks', player: 'players' }[route.view] || route.view;
+    const section = { track: 'tracks', player: 'players', event: 'events', eventRules: 'events' }[route.view] || route.view;
     return TEMPLATE
       .replace('<!--HEAD-->', () => head)
       .replace(`data-nav="${section}"`, `data-nav="${section}" class="active" aria-current="page"`)
@@ -100,7 +104,7 @@ module.exports = function createPages(meta) {
     store.db.prepare(`SELECT p.id, MAX(s.reviewed_at) AS d FROM players p
       JOIN submissions s ON s.player_id = p.id AND s.status = 'approved' GROUP BY p.id ORDER BY p.id`).all()
       .forEach((p) => add(R.url.player(p.id), day(p.d), '0.5'));
-    ['/submit', '/points', '/terms', '/privacy', '/legal'].forEach((u) => add(u, undefined, '0.3'));
+    ['/submit', '/points', '/terms', '/privacy', '/legal', '/events', '/events/rules'].forEach((u) => add(u, undefined, '0.3'));
 
     return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

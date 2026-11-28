@@ -149,6 +149,26 @@ Setup:
 2. Give the bot the **Manage Roles** permission, and in Server settings → **Roles**, drag the bot's role **above** the 4 roles.
 3. Copy each role ID (Developer Mode → right-click the role → Copy Role ID) into `.env`.
 
+## Contests (/event)
+
+Four contest types, started from Discord by an admin (Manage Server permission or `ADMIN_DISCORD_IDS`):
+
+| Type | Winner |
+|---|---|
+| 🏁 Track of the Week | fastest approved time on the chosen track/class, submitted during the contest (tie: first submitted) |
+| 📈 Biggest Progress | most points gained (150cc + 200cc) during the contest, with at least one approved time in the period |
+| 🤝 Invitation Contest | most members invited with the player's own Discord invite, who joined during the contest, linked an account and have an approved time |
+| 🌍 Battle of Countries | country whose players gained the most points; the prize goes to its top contributor, all its contributors get the role |
+
+- `/event start type days prize [track cc winners]` starts a contest and posts it in `DISCORD_ANNOUNCE_CHANNEL_ID`.
+- `/event status`, `/event end id` (close submissions now), `/event draw id` (draw now), `/event cancel id`.
+- Fully automatic: at the end date submissions close (announcement), then after `EVENT_REVIEW_HOURS` (24 h) the results are drawn,
+  announced, and each winner gets a **unique winning code** by DM. The admins get the same codes by DM.
+- The bot creates one role per contest type (e.g. "🏁 Track of the Week Winner") and moves it to the latest winners.
+- Public pages: `/events`, `/events/<id>` (live standings, winners) and the official rules `/events/rules` (English + French).
+
+The bot needs **Manage Roles**, **Manage Server** (to read invites for the invitation contest) and the Server Members Intent.
+
 ## Admin panel
 
 `/admin` shows the site statistics to the Discord accounts listed in `ADMIN_DISCORD_IDS` (comma-separated user IDs).
@@ -253,6 +273,8 @@ What the code does to match the Privacy Policy:
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | Login with Discord (OAuth2) |
 | `ADMIN_DISCORD_IDS` | Discord user IDs allowed to open `/admin` |
 | `DISCORD_VERIFIED_ROLE_ID`, `DISCORD_WR_ROLE_ID`, `DISCORD_FORMER_WR_ROLE_ID`, `DISCORD_TOP10_ROLE_ID` | Roles given automatically (optional) |
+| `DISCORD_ANNOUNCE_CHANNEL_ID` | Channel where contests and their results are announced |
+| `EVENT_REVIEW_HOURS` | Time between the end of a contest and its draw (default 24) |
 | `ROLE_SYNC_HOURS` | Hours between two role syncs (default 48) |
 | `LOW_DISK_WARNING_MB` | A warning is logged every hour when less than this is free (default 500) |
 | `DISCORD_RECORDS_WEBHOOK_URL` | Webhook where new records are announced (optional) |

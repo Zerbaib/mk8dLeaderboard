@@ -88,7 +88,7 @@ function updateHead(p) {
   setMeta('meta[name="twitter:description"]', 'content', p.description);
 }
 function updateNav(route) {
-  const section = { track: 'tracks', player: 'players' }[route.view] || route.view;
+  const section = { track: 'tracks', player: 'players', event: 'events', eventRules: 'events' }[route.view] || route.view;
   document.querySelectorAll('[data-nav]').forEach((a) => {
     const on = a.dataset.nav === section;
     a.classList.toggle('active', on);
