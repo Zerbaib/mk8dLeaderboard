@@ -1,0 +1,256 @@
+// Discord side of the events: /event command, invite tracking, announcements, automatic draw, DMs with codes, roles
+const {
+  SlashCommandBuilder, PermissionFlagsBits, MessageFlags, EmbedBuilder, Events,
+} = require('discord.js');
+const ev = require('./events');
+const { TRACKS, TRACK_BY_ID } = require('./tracks');
+
+const ANNOUNCE_CHANNEL_ID = process.env.DISCORD_ANNOUNCE_CHANNEL_ID;
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
+const ADMINS = String(process.env.ADMIN_DISCORD_IDS || '').split(/[\s,]+/).filter(Boolean);
+const ROLE_COLORS = { track: 0xffc928, progress: 0x2ecc71, invites: 0x5865f2, countries: 0x2d8cff };
+
+let ctx = null; // { client, getGuild, dm }
+const invitesCache = new Map(); // code -> { uses, inviterId }
+
+const unix = (sql) => Math.floor(ev.toMs(sql) / 1000);
+const eventUrl = (e) => (PUBLIC_URL ? `${PUBLIC_URL}/events/${e.id}` : null);
+const canManageEvents = (i) => i.memberPermissions?.has(PermissionFlagsBits.ManageGuild) || ADMINS.includes(i.user.id);
+
+const EVENT_COMMAND = new SlashCommandBuilder().setName('event')
+  .setDescription('Admins: community contests')
+  .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .addSubcommand((c) => c.setName('start').setDescription('Start a contest now')
+    .addStringOption((o) => o.setName('type').setDescription('Contest').setRequired(true).addChoices(
+      { name: '🏁 Track of the Week (best time on one track)', value: 'track' },
+      { name: '📈 Biggest Progress (points gained)', value: 'progress' },
+      { name: '🤝 Invitation Contest (invited players)', value: 'invites' },
+      { name: '🌍 Battle of Countries (points gained by country)', value: 'countries' },
+    ))
+    .addIntegerOption((o) => o.setName('days').setDescription('Duration in days').setRequired(true).setMinValue(1).setMaxValue(90))
+    .addStringOption((o) => o.setName('prize').setDescription('Prize, e.g. "20 € by PayPal"').setRequired(true).setMaxLength(200))
+    .addStringOption((o) => o.setName('track').setDescription('Track (Track of the Week only)').setAutocomplete(true))
+    .addIntegerOption((o) => o.setName('cc').setDescription('Engine class (Track of the Week only)').addChoices({ name: '150cc', value: 150 }, { name: '200cc', value: 200 }))
+    .addIntegerOption((o) => o.setName('winners').setDescription('Number of winners (1-3, default 1)').setMinValue(1).setMaxValue(3)))
+  .addSubcommand((c) => c.setName('status').setDescription('Running contests and their leaders'))
+  .addSubcommand((c) => c.setName('end').setDescription('Close the submissions of a contest now (results after the review time)')
+    .addIntegerOption((o) => o.setName('id').setDescription('Contest number').setRequired(true)))
+  .addSubcommand((c) => c.setName('draw').setDescription('Draw the results of a contest now (skips the review time)')
+    .addIntegerOption((o) => o.setName('id').setDescription('Contest number').setRequired(true)))
+  .addSubcommand((c) => c.setName('cancel').setDescription('Cancel a contest (no winner)')
+    .addIntegerOption((o) => o.setName('id').setDescription('Contest number').setRequired(true)));
+
+// ---------- Announcements ----------
+async function announce(embed) {
+  if (!ANNOUNCE_CHANNEL_ID) { console.warn('[events] DISCORD_ANNOUNCE_CHANNEL_ID is not set: announcement not posted.'); return; }
+  try {
+    const channel = await ctx.client.channels.fetch(ANNOUNCE_CHANNEL_ID);
+    await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+  } catch (e) {
+    console.error('[events] Could not post the announcement:', e.message);
+  }
+}
+
+const HOW_TO = {
+  track: (e) => `Set your best time on **${TRACK_BY_ID[e.track_id].name} ${e.cc}cc** and submit it on the site. The fastest approved time submitted during the contest wins.`,
+  progress: () => 'Submit new times and improve your records: the player who **gains the most points** during the contest wins.',
+  invites: () => 'Invite your friends with **your own Discord invite link**. Each invited player who links an account on the site and gets **an approved time** counts.',
+  countries: () => 'Every point gained by the players of a country counts for that country. The country that **gains the most points** wins; its **top contributor** receives the prize and all its contributors get the champion role.',
+};
+
+function startEmbed(e) {
+  const embed = new EmbedBuilder()
+    .setTitle(`${ev.TYPES[e.type].emoji} ${e.title}`)
+    .setColor(ROLE_COLORS[e.type])
+    .setDescription(`${HOW_TO[e.type](e)}\n\nFree to enter, no purchase needed. You need an account on the site linked to Discord.`)
+    .addFields(
+      { name: 'Prize', value: `${e.prize}${e.winners_count > 1 ? ` (${e.winners_count} winners)` : ''}`, inline: true },
+      { name: 'Ends', value: `<t:${unix(e.ends_at)}:F> (<t:${unix(e.ends_at)}:R>)`, inline: true },
+      { name: 'Results', value: `<t:${unix(e.results_at)}:R>`, inline: true },
+    )
+    .setFooter({ text: `Contest #${e.id} · Rules: ${PUBLIC_URL || ''}/events/rules` });
+  if (eventUrl(e)) embed.setURL(eventUrl(e));
+  return embed;
+}
+
+function resultsEmbed(e, result) {
+  const place = ['🥇', '🥈', '🥉'];
+  const lines = result.winners.map((w, i) => `${place[i]} <@${w.discord_id}> — **${w.name}** · ${w.display}`);
+  let description = lines.length ? lines.join('\n') : 'No eligible participant this time.';
+  if (e.type === 'countries' && result.winners.length) {
+    description = `🏆 **${result.winners[0].countryWinner}** wins with ${result.top.display}!\n\nPrize for the top contributor: <@${result.winners[0].discord_id}> — **${result.winners[0].name}** (${result.winners[0].display}).`;
+  }
+  const embed = new EmbedBuilder()
+    .setTitle(`🏆 Results — ${e.title}`)
+    .setColor(ROLE_COLORS[e.type])
+    .setDescription(`${description}\n\nWinners receive a private message with their unique winning code.`)
+    .setFooter({ text: `Contest #${e.id}` });
+  if (eventUrl(e)) embed.setURL(eventUrl(e));
+  return embed;
+}
+
+// ---------- Roles ----------
+async function ensureRole(guild, type) {
+  const name = ev.TYPES[type].role;
+  await guild.roles.fetch();
+  let role = guild.roles.cache.find((r) => r.name === name);
+  if (!role) {
+    role = await guild.roles.create({ name, color: ROLE_COLORS[type], hoist: true, mentionable: false, reason: 'MK8DX Times contest winners' });
+    console.log(`[events] Role "${name}" created.`);
+  }
+  return role;
+}
+
+// The role goes to the new winners; previous winners of the same contest type lose it
+async function giveWinnerRoles(e, discordIds) {
+  try {
+    const guild = await ctx.getGuild();
+    const role = await ensureRole(guild, e.type);
+    for (const id of ev.previousWinnersOfType(e.type, e.id)) {
+      if (discordIds.includes(id)) continue;
+      const m = await guild.members.fetch(id).catch(() => null);
+      if (m?.roles.cache.has(role.id)) await m.roles.remove(role, 'New contest winners').catch(() => {});
+    }
+    for (const id of discordIds) {
+      const m = await guild.members.fetch(id).catch(() => null);
+      if (m && !m.roles.cache.has(role.id)) await m.roles.add(role, `Winner of contest #${e.id}`).catch((err) => console.error('[events] Role:', err.message));
+    }
+  } catch (err) {
+    console.error('[events] Could not give the winner roles (bot needs "Manage Roles", its role above the others):', err.message);
+  }
+}
+
+// ---------- Draw ----------
+async function finalize(id) {
+  const result = ev.finalizeEvent(id);
+  if (!result) return null;
+  const e = result.event;
+  await announce(resultsEmbed(e, result));
+  const place = ['1st', '2nd', '3rd'];
+  for (const w of result.winners) {
+    const ok = await ctx.dm(w.discord_id, `🏆 **Congratulations!** You won the contest **${e.title}** (${e.type === 'countries' ? `top contributor of ${w.countryWinner}` : `${place[w.rank - 1]} place`}).\n`
+      + `Prize: **${e.prize}**\n\nYour unique winning code: **\`${w.code}\`**\n`
+      + 'Keep it private: send it to the organizer within 30 days (reply here or contact a server admin) to receive your prize. '
+      + `Rules: ${PUBLIC_URL}/events/rules`);
+    if (ok) ev.markDmSent(e.id, w.rank);
+    w.dmSent = ok;
+  }
+  const adminText = `🧾 **Contest #${e.id} — ${e.title}** has ended. Prize: ${e.prize}\n`
+    + (result.winners.length
+      ? result.winners.map((w) => `${place[w.rank - 1]}: <@${w.discord_id}> **${w.name}** (${w.country || '—'}) · ${w.display} · code \`${w.code}\` · DM ${w.dmSent ? 'sent' : '**NOT delivered** (DMs closed)'}`).join('\n')
+      : 'No eligible participant.');
+  for (const admin of ADMINS) await ctx.dm(admin, adminText);
+  const roleHolders = [...result.winners.map((w) => w.discord_id), ...result.honour.map((h) => h.discord_id)].filter(Boolean);
+  await giveWinnerRoles(e, [...new Set(roleHolders)]);
+  console.log(`[events] Contest #${e.id} drawn: ${result.winners.map((w) => w.name).join(', ') || 'no winner'}`);
+  return result;
+}
+
+// Every minute: closes the submissions of finished contests, then draws them after the review time
+async function tick() {
+  const { toClose, toFinalize } = ev.dueEvents();
+  for (const e of toClose) {
+    ev.setReviewing(e.id);
+    await announce(new EmbedBuilder().setTitle(`⏱️ Submissions closed — ${e.title}`).setColor(ROLE_COLORS[e.type])
+      .setDescription(`Moderators are checking the last times. Results <t:${unix(e.results_at)}:R>.`)
+      .setFooter({ text: `Contest #${e.id}` }));
+  }
+  for (const e of toFinalize) await finalize(e.id);
+}
+
+// ---------- Invite tracking ----------
+async function cacheInvites() {
+  try {
+    const guild = await ctx.getGuild();
+    const invites = await guild.invites.fetch();
+    invitesCache.clear();
+    invites.forEach((i) => invitesCache.set(i.code, { uses: i.uses || 0, inviterId: i.inviterId }));
+  } catch (e) {
+    console.warn('[events] Cannot read the server invites (the bot needs "Manage Server"): invitation contests will not count.', e.message);
+  }
+}
+
+async function onMemberJoin(member) {
+  let inviterId = null; let code = null;
+  try {
+    const invites = await member.guild.invites.fetch();
+    for (const i of invites.values()) {
+      const before = invitesCache.get(i.code)?.uses ?? 0;
+      if ((i.uses || 0) > before) { inviterId = i.inviterId; code = i.code; }
+      invitesCache.set(i.code, { uses: i.uses || 0, inviterId: i.inviterId });
+    }
+  } catch { /* no permission */ }
+  ev.recordJoin(member.id, inviterId, code);
+}
+
+// ---------- Command ----------
+async function handle(interaction) {
+  const reply = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
+  if (!canManageEvents(interaction)) { await reply('⛔ Only admins (Manage Server permission) can manage contests.'); return; }
+  const sub = interaction.options.getSubcommand();
+
+  if (sub === 'start') {
+    const type = interaction.options.getString('type', true);
+    if (type === 'invites' && !invitesCache.size) await cacheInvites();
+    const e = ev.createEvent({
+      type, days: interaction.options.getInteger('days', true), prize: interaction.options.getString('prize', true),
+      trackId: interaction.options.getString('track'), cc: interaction.options.getInteger('cc'),
+      winners: interaction.options.getInteger('winners') || 1, createdBy: interaction.user.username,
+    });
+    if (e.error) { await reply(`⚠️ ${e.error}`); return; }
+    await announce(startEmbed(e));
+    await reply(`✅ Contest #${e.id} started: **${e.title}**. Announced${ANNOUNCE_CHANNEL_ID ? ` in <#${ANNOUNCE_CHANNEL_ID}>` : ' (no announcement channel set!)'}${eventUrl(e) ? ` · ${eventUrl(e)}` : ''}`);
+    return;
+  }
+  if (sub === 'status') {
+    const active = ev.activeEvents();
+    if (!active.length) { await reply('No contest running.'); return; }
+    const lines = active.map((e) => {
+      const top = ev.standings(e).slice(0, 3).map((r, i) => `${i + 1}. ${r.name || 'Discord member'} (${r.display})`).join(' · ') || 'no participant yet';
+      return `**#${e.id} ${e.title}** — ${e.status === 'running' ? `ends <t:${unix(e.ends_at)}:R>` : `results <t:${unix(e.results_at)}:R>`}\n${top}`;
+    });
+    await reply(lines.join('\n\n'));
+    return;
+  }
+  const id = interaction.options.getInteger('id', true);
+  if (sub === 'end') {
+    const e = ev.closeEvent(id);
+    if (!e) { await reply('⚠️ No running contest with this number.'); return; }
+    await tick();
+    await reply(`⏱️ Submissions of contest #${id} closed. Results <t:${unix(e.results_at)}:R> (or use \`/event draw\`).`);
+    return;
+  }
+  if (sub === 'draw') {
+    const e = ev.getEvent(id);
+    if (!e || (e.status !== 'running' && e.status !== 'reviewing')) { await reply('⚠️ No running contest with this number.'); return; }
+    if (e.status === 'running') ev.closeEvent(id);
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const r = await finalize(id);
+    await interaction.editReply(r ? `🏆 Contest #${id} drawn: ${r.winners.map((w) => w.name).join(', ') || 'no eligible participant'}. Codes sent to the winners and to the admins.` : '⚠️ Could not draw this contest.');
+    return;
+  }
+  if (sub === 'cancel') {
+    const e = ev.cancelEvent(id);
+    if (!e) { await reply('⚠️ No running contest with this number.'); return; }
+    await announce(new EmbedBuilder().setTitle(`❌ Contest cancelled — ${e.title}`).setColor(0xe5352b).setFooter({ text: `Contest #${e.id}` }));
+    await reply(`Contest #${id} cancelled.`);
+  }
+}
+
+async function autocomplete(interaction) {
+  const q = String(interaction.options.getFocused() || '').toLowerCase();
+  const list = TRACKS.filter((t) => t.name.toLowerCase().includes(q)).slice(0, 25).map((t) => ({ name: `${t.name} (${t.cup})`, value: t.id }));
+  await interaction.respond(list);
+}
+
+function init(context) {
+  ctx = context;
+  cacheInvites();
+  ctx.client.on(Events.InviteCreate, (i) => invitesCache.set(i.code, { uses: i.uses || 0, inviterId: i.inviterId }));
+  ctx.client.on(Events.InviteDelete, (i) => invitesCache.delete(i.code));
+  ctx.client.on(Events.GuildMemberAdd, (m) => { onMemberJoin(m).catch((e) => console.error('[events] Join:', e.message)); });
+  setTimeout(() => tick().catch((e) => console.error('[events]', e.message)), 20 * 1000).unref();
+  setInterval(() => tick().catch((e) => console.error('[events]', e.message)), 60 * 1000).unref();
+}
+
+module.exports = { EVENT_COMMAND, handle, autocomplete, init, finalize, tick, onMemberJoin, startEmbed, resultsEmbed };

@@ -7,6 +7,7 @@ const {
 } = require('discord.js');
 const store = require('./db');
 const webhook = require('./webhook');
+const eventsBot = require('./eventsBot');
 const { COUNTRY_BY_CODE, REGION_BY_ID } = require('./countries');
 
 const TOKEN = process.env.DISCORD_TOKEN;
@@ -172,6 +173,10 @@ async function refreshMessage(interaction, sub) {
 }
 
 async function handleInteraction(interaction) {
+  if (interaction.isAutocomplete()) {
+    if (interaction.commandName === 'event') await eventsBot.autocomplete(interaction);
+    return;
+  }
   if (interaction.isChatInputCommand()) {
     await handleCommand(interaction);
     return;
@@ -270,6 +275,7 @@ const COMMANDS = [
 ];
 
 async function handleCommand(interaction) {
+  if (interaction.commandName === 'event') { await eventsBot.handle(interaction); return; }
   const ephemeral = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
   if (interaction.commandName === 'verif') {
@@ -432,19 +438,20 @@ async function registerCommands() {
   const channel = await client.channels.fetch(CHANNEL_ID);
   if (!channel.guild) throw new Error('DISCORD_CHANNEL_ID must be a channel of a server.');
   // Registered on the server only: available instantly
-  await channel.guild.commands.set(COMMANDS.map((c) => c.toJSON()));
+  await channel.guild.commands.set([...COMMANDS, eventsBot.EVENT_COMMAND].map((c) => c.toJSON()));
   console.log(`[discord] Slash commands registered on "${channel.guild.name}".`);
 }
 
-async function start(withMembers = rolesEnabled()) {
+// The members intent (privileged) is needed for automatic roles and invitation contests; without it, the bot still starts
+async function start(withMembers = true) {
   if (!TOKEN || !CHANNEL_ID) {
     console.warn('[discord] DISCORD_TOKEN or DISCORD_CHANNEL_ID missing: bot disabled.');
     return;
   }
   membersIntent = withMembers;
-  // The members intent (privileged) is only needed for the automatic roles
   client = new Client({
-    intents: withMembers ? [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] : [GatewayIntentBits.Guilds],
+    intents: withMembers ? [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildInvites]
+      : [GatewayIntentBits.Guilds, GatewayIntentBits.GuildInvites],
     // Set at login and re-sent automatically on every reconnection
     presence: { status: 'online', activities: [{ type: ActivityType.Custom, name: 'Custom Status', state: BOT_STATUS }] },
   });
@@ -454,6 +461,7 @@ async function start(withMembers = rolesEnabled()) {
     registerCommands().catch((e) => console.error('[discord] Could not register slash commands:', e.message));
     sendBacklog().catch((e) => console.error('[discord] Could not send waiting submissions:', e.message));
     scheduleRoleSync();
+    eventsBot.init({ client, getGuild, dm });
   });
   // Someone joins the server: if they already have an account on the site, they get their roles right away
   client.on(Events.GuildMemberAdd, (member) => { syncMember(member.id); });
