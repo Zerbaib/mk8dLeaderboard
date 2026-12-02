@@ -215,6 +215,9 @@ async function handleInteraction(interaction) {
     dm(sub.discord_id, `✅ Your time on **${trackLabel(sub)}** has been approved and is now on the leaderboard!${extra} `
       + `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc`);
     if (ranking) notifyOvertaken(sub, ranking);
+    // Roles right away (verified for a new player, WR / Top 10) for the submitter and the players it overtook
+    syncMember(sub.discord_id);
+    (ranking?.passed || []).forEach((o) => o.discord_id && syncMember(o.discord_id));
     return;
   }
 
