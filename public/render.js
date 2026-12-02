@@ -26,31 +26,54 @@
     return q.length ? `${path}?${q.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')}` : path;
   };
   const ccParam = (cc) => (Number(cc) === 200 ? 200 : undefined); // 150cc is the default, no parameter
-  const url = {
-    home: () => '/',
-    tracks: (cc) => withQuery('/tracks', { cc: ccParam(cc) }),
-    track: (id, cc = 150, f = {}) => withQuery(`/track/${id}/${Number(cc) === 200 ? 200 : 150}cc`, { country: f.country, region: f.region }),
-    players: (cc, f = {}) => withQuery('/players', { cc: ccParam(cc), country: f.country, region: f.region }),
+  // P is the language prefix: '' for English, '/fr' for French
+  const makeUrl = (P) => ({
+    home: () => P || '/',
+    tracks: (cc) => withQuery(`${P}/tracks`, { cc: ccParam(cc) }),
+    track: (id, cc = 150, f = {}) => withQuery(`${P}/track/${id}/${Number(cc) === 200 ? 200 : 150}cc`, { country: f.country, region: f.region }),
+    players: (cc, f = {}) => withQuery(`${P}/players`, { cc: ccParam(cc), country: f.country, region: f.region }),
     // Player pages use the name (lowercase): /player/zerbaib
-    player: (name, cc) => withQuery(`/player/${encodeURIComponent(String(name).toLowerCase())}`, { cc: ccParam(cc) }),
-    countries: (cc) => withQuery('/countries', { cc: ccParam(cc) }),
-    regions: (cc) => withQuery('/regions', { cc: ccParam(cc) }),
-    submit: (track) => withQuery('/submit', { track }),
+    player: (name, cc) => withQuery(`${P}/player/${encodeURIComponent(String(name).toLowerCase())}`, { cc: ccParam(cc) }),
+    countries: (cc) => withQuery(`${P}/countries`, { cc: ccParam(cc) }),
+    regions: (cc) => withQuery(`${P}/regions`, { cc: ccParam(cc) }),
+    submit: (track) => withQuery(`${P}/submit`, { track }),
+  });
+  const LANGS = ['en', 'fr'];
+  // Language of a path (/fr/... is French) and the same page in the other language
+  const langOf = (pathname) => (/^\/fr(\/|$)/.test(pathname) ? 'fr' : 'en');
+  const switchLang = (pathname, lang) => {
+    const bare = pathname.replace(/^\/fr(?=\/|$)/, '') || '/';
+    return lang === 'fr' ? (bare === '/' ? '/fr' : `/fr${bare}`) : bare;
   };
 
-  return function createRenderer(meta) {
+  return function createRenderer(meta, lang = 'en') {
+    const fr = lang === 'fr';
+    // tr('English', 'Français'): the text of the page's language
+    const tr = (en, frText) => (fr ? frText : en);
+    const LOCALE = fr ? 'fr-FR' : 'en-GB';
+    const P = fr ? '/fr' : '';
+    const h = (path) => (path === '/' ? (P || '/') : `${P}${path}`); // internal link in the page's language
+    const url = makeUrl(P);
+    const num = (n) => Number(n || 0).toLocaleString(fr ? 'fr-FR' : 'en-US');
+    const ordinal = (n) => { if (fr) return n === 1 ? '1er' : `${n}e`; const s = ['th', 'st', 'nd', 'rd']; const v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+    const longDate = (d) => new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const plural = (n, one, many) => (n === 1 || (fr && n === 0) ? one : many);
     const L = meta.legal;
     const countryByCode = Object.fromEntries(meta.countries.map((c) => [c.code, c]));
     const trackById = Object.fromEntries(meta.tracks.map((t) => [t.id, t]));
     const regionById = Object.fromEntries(meta.regions.map((r) => [r.id, r]));
-    const countryName = (code) => countryByCode[code]?.name || code;
-    const regionName = (id) => regionById[id]?.name || 'Other';
+    // Country names in French come from the browser / Node (Intl), regions from this list
+    let frNames = null;
+    try { frNames = fr && typeof Intl !== 'undefined' && Intl.DisplayNames ? new Intl.DisplayNames(['fr'], { type: 'region' }) : null; } catch { frNames = null; }
+    const countryName = (code) => { if (frNames && code) { try { return frNames.of(code) || countryByCode[code]?.name || code; } catch { /* unknown */ } } return countryByCode[code]?.name || code; };
+    const REGION_FR = { europe: 'Europe', 'north-america': 'Amérique du Nord', 'south-america': 'Amérique du Sud', asia: 'Asie', africa: 'Afrique', oceania: 'Océanie', other: 'Autre' };
+    const regionName = (id) => (fr ? REGION_FR[id] || REGION_FR.other : regionById[id]?.name || 'Other');
 
     const flag = (code) => (code ? `<img class="flag" src="/flags/${esc(code.toLowerCase())}.svg" alt="${esc(countryName(code))}" title="${esc(countryName(code))}" width="22" height="15" loading="lazy">` : '');
     const rank = (r) => `<span class="rank rank-${r <= 3 ? r : 'x'}">${r}</span>`;
     const playerLink = (id, name, cc) => `<a class="player-link" href="${url.player(name, cc)}">${esc(name)}</a>`;
     const proofHref = (r) => r.proof_url || (r.proof_file ? `/uploads/${r.proof_file}` : null);
-    const proofCell = (r) => { const h = proofHref(r); return h ? `<a class="proof" href="${esc(h)}" target="_blank" rel="noopener noreferrer nofollow">View ▸</a>` : ''; };
+    const proofCell = (r) => { const href = proofHref(r); return href ? `<a class="proof" href="${esc(href)}" target="_blank" rel="noopener noreferrer nofollow">${tr('View', 'Voir')} ▸</a>` : ''; };
     // Track image, or a placeholder in the cup's colours when public/tracks has no image for it
     const cupColor = (t) => CUP_COLORS[t.cupIndex] || '#e5352b';
     const initials = (name) => name.replace(/^(Wii|GBA|DS|3DS|N64|GCN|SNES|Tour)\s+/, '').split(/[\s-]+/).filter(Boolean)
@@ -59,7 +82,7 @@
       ? `<span class="${cls}"><img src="${esc(t.image)}" alt="" loading="lazy" decoding="async"></span>`
       : `<span class="${cls} track-ph" style="--c:${cupColor(t)}" aria-hidden="true"><b>${esc(initials(t.name))}</b></span>`);
     // ---------- Combos (character, body, tires, glider) ----------
-    const PART_KINDS = [['character', 'Character'], ['body', 'Body'], ['tires', 'Tires'], ['glider', 'Glider']];
+    const PART_KINDS = [['character', tr('Character', 'Personnage')], ['body', tr('Body', 'Carrosserie')], ['tires', tr('Tires', 'Roues')], ['glider', tr('Glider', 'Aile')]];
     const partById = {};
     Object.values(meta.parts || {}).forEach((list) => list.forEach((p) => { partById[p.id] = p; }));
     const partIcon = (id, cls = 'part') => {
@@ -75,7 +98,7 @@
     const recordsPill = (n) => (n ? `<span class="pill pill-wr">🏆 ${n}</span>` : '0');
     const empty = (title, text) => `<div class="card empty"><b>${title}</b>${text}</div>`;
     const sqlDate = (d) => new Date(`${String(d).replace(' ', 'T')}Z`);
-    const shortDate = (d) => sqlDate(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    const shortDate = (d) => sqlDate(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
     const secs = (ms) => `${(ms / 1000).toFixed(3)}s`;
 
     // Time progression as a step line (faster = lower). points: [{ date, time_ms, label }], oldest first.
@@ -107,12 +130,13 @@
     }
 
     // Engine class switch: real links, so they work without JavaScript and can be crawled
-    const ccToggle = (cc, hrefFor) => `<nav class="seg" aria-label="Engine class">${[150, 200].map((c) =>
+    const ccToggle = (cc, hrefFor) => `<nav class="seg" aria-label="${tr('Engine class', 'Cylindrée')}">${[150, 200].map((c) =>
       `<a href="${hrefFor(c)}" class="${Number(cc) === c ? 'on' : ''}"${Number(cc) === c ? ' aria-current="page"' : ''}>${c}cc</a>`).join('')}</nav>`;
-    const countryOptions = (selected, placeholder = 'All countries') => `<option value="">${placeholder}</option>${meta.countries.map((c) =>
+    const sortedCountries = fr ? meta.countries.map((c) => ({ code: c.code, name: countryName(c.code) })).sort((a, b) => a.name.localeCompare(b.name, 'fr')) : meta.countries;
+    const countryOptions = (selected, placeholder = tr('All countries', 'Tous les pays')) => `<option value="">${placeholder}</option>${sortedCountries.map((c) =>
       `<option value="${c.code}" ${c.code === selected ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}`;
-    const regionSelect = (region) => `<select id="region" aria-label="Region"><option value="">All regions</option>${meta.regions
-      .map((r) => `<option value="${r.id}" ${r.id === region ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>`;
+    const regionSelect = (region) => `<select id="region" aria-label="${tr('Region', 'Région')}"><option value="">${tr('All regions', 'Toutes les régions')}</option>${meta.regions
+      .map((r) => `<option value="${r.id}" ${r.id === region ? 'selected' : ''}>${esc(regionName(r.id))}</option>`).join('')}</select>`;
 
     // ---------- Routing (shared by server and browser) ----------
     function parseRoute(pathname, search) {
@@ -122,12 +146,20 @@
       const region = regionById[q.get('region')] ? q.get('region') : '';
       let parts;
       try { parts = pathname.split('/').filter(Boolean).map(decodeURIComponent); } catch { return { view: 'notfound' }; }
+      // /fr/... : French version of the same page
+      const lang = parts[0] === 'fr' ? 'fr' : 'en';
+      if (lang === 'fr') parts.shift();
+      const u = makeUrl(lang === 'fr' ? '/fr' : '');
+      const route = parseParts(parts, q, { cc, country, region, u });
+      return route.redirect ? route : { ...route, lang };
+    }
+    function parseParts(parts, q, { cc, country, region, u }) {
       const [p0 = '', p1, p2] = parts;
       const n = parts.length;
       if (n === 0) return { view: 'home' };
       if (n === 1 && p0 === 'tracks') return { view: 'tracks', cc };
       if (p0 === 'track' && trackById[p1]) {
-        if (n === 2) return { redirect: url.track(p1, 150) };
+        if (n === 2) return { redirect: u.track(p1, 150) };
         if (n === 3 && /^(150|200)cc$/.test(p2)) return { view: 'track', id: p1, cc: parseInt(p2, 10), country, region };
       }
       if (n === 1 && p0 === 'players') return { view: 'players', cc, country, region };
@@ -147,18 +179,18 @@
     // Canonical URL of a route: filters are not part of it, the engine class is
     function canonicalPath(route) {
       switch (route.view) {
-        case 'home': return '/';
+        case 'home': return h('/');
         case 'tracks': return url.tracks(route.cc);
         case 'track': return url.track(route.id, route.cc);
         case 'players': return url.players(route.cc);
         case 'player': return url.player(route.name, route.cc);
         case 'countries': return url.countries(route.cc);
         case 'regions': return url.regions(route.cc);
-        case 'events': return '/events';
-        case 'eventRules': return '/events/rules';
-        case 'event': return `/events/${route.id}`;
-        case 'submit': return '/submit';
-        default: return `/${route.view}`;
+        case 'events': return h('/events');
+        case 'eventRules': return h('/events/rules');
+        case 'event': return h(`/events/${route.id}`);
+        case 'submit': return h('/submit');
+        default: return h(`/${route.view}`);
       }
     }
 
@@ -178,59 +210,67 @@
 
     function home(route, { recent, stats: s }) {
       return {
-        title: `${SITE} – Mario Kart 8 Deluxe Time Trial Leaderboard & Records`,
-        description: `Mario Kart 8 Deluxe time trial leaderboard: world records and rankings in 150cc and 200cc on all 96 tracks. ${num(s.approved)} verified times from ${num(s.players)} players in ${num(s.countries)} countries.`,
+        title: tr(`${SITE} – Mario Kart 8 Deluxe Time Trial Leaderboard & Records`, `${SITE} – Classement et records contre-la-montre Mario Kart 8 Deluxe`),
+        description: tr(`Mario Kart 8 Deluxe time trial leaderboard: world records and rankings in 150cc and 200cc on all 96 tracks. ${num(s.approved)} verified times from ${num(s.players)} players in ${num(s.countries)} countries.`,
+          `Classement contre-la-montre Mario Kart 8 Deluxe : records du monde et classements en 150cc et 200cc sur les 96 circuits. ${num(s.approved)} temps vérifiés de ${num(s.players)} joueurs dans ${num(s.countries)} pays.`),
         crumbs: [],
         jsonLd: [{
-          '@context': 'https://schema.org', '@type': 'WebSite', name: SITE, url: `${L.siteUrl}/`,
-          description: 'Community time trial leaderboard for Mario Kart 8 Deluxe (150cc and 200cc).',
+          '@context': 'https://schema.org', '@type': 'WebSite', name: SITE, url: `${L.siteUrl}${h('/')}`, inLanguage: lang,
+          description: tr('Community time trial leaderboard for Mario Kart 8 Deluxe (150cc and 200cc).', 'Classement communautaire contre-la-montre pour Mario Kart 8 Deluxe (150cc et 200cc).'),
         }, {
           '@context': 'https://schema.org', '@type': 'Organization', name: SITE, url: `${L.siteUrl}/`, logo: `${L.siteUrl}/logo.png`,
         }],
         html: `
     <section class="hero">
       <div class="card hero-main">
-        <h1>The Mario Kart 8 Deluxe <span>time trial</span> leaderboard</h1>
-        <p>Submit your best times in 150cc and 200cc on all 96 tracks. Every time is checked by our moderators before it shows up on the leaderboard.</p>
+        <h1>${tr('The Mario Kart 8 Deluxe <span>time trial</span> leaderboard', 'Le classement <span>contre-la-montre</span> de Mario Kart 8 Deluxe')}</h1>
+        <p>${tr('Submit your best times in 150cc and 200cc on all 96 tracks. Every time is checked by our moderators before it shows up on the leaderboard.',
+    'Envoie tes meilleurs temps en 150cc et 200cc sur les 96 circuits. Chaque temps est vérifié par nos modérateurs avant d’apparaître au classement.')}</p>
         <div class="toolbar">
-          <a class="btn btn-primary" href="/submit">Submit a time</a>
-          <a class="btn" href="/tracks">Browse tracks</a>
-          ${L.discordInvite ? `<a class="btn btn-discord" href="${esc(L.discordInvite)}" target="_blank" rel="noopener">${DISCORD_ICON}Join the Discord</a>` : ''}
+          <a class="btn btn-primary" href="${h('/submit')}">${tr('Submit a time', 'Envoyer un temps')}</a>
+          <a class="btn" href="${h('/tracks')}">${tr('Browse tracks', 'Voir les circuits')}</a>
+          ${L.discordInvite ? `<a class="btn btn-discord" href="${esc(L.discordInvite)}" target="_blank" rel="noopener">${DISCORD_ICON}${tr('Join the Discord', 'Rejoindre le Discord')}</a>` : ''}
         </div>
       </div>
       <div class="stats">
-        <div class="card stat"><b>${num(s.players)}</b><span>ranked players</span></div>
-        <div class="card stat"><b>${num(s.approved)}</b><span>approved times</span></div>
-        <div class="card stat"><b>${num(s.countries)}</b><span>countries</span></div>
-        <div class="card stat"><b>${num(s.pending)}</b><span>awaiting review</span></div>
+        <div class="card stat"><b>${num(s.players)}</b><span>${tr('ranked players', 'joueurs classés')}</span></div>
+        <div class="card stat"><b>${num(s.approved)}</b><span>${tr('approved times', 'temps validés')}</span></div>
+        <div class="card stat"><b>${num(s.countries)}</b><span>${tr('countries', 'pays')}</span></div>
+        <div class="card stat"><b>${num(s.pending)}</b><span>${tr('awaiting review', 'en attente')}</span></div>
       </div>
     </section>
-    <h2 class="section-title">Latest approved times</h2>
+    <h2 class="section-title">${tr('Latest approved times', 'Derniers temps validés')}</h2>
     ${recent.length ? `<div class="card table-wrap"><table>
-      <thead><tr><th>Player</th><th>Track</th><th>Class</th><th class="num">Time</th></tr></thead>
+      <thead><tr><th>${tr('Player', 'Joueur')}</th><th>${tr('Track', 'Circuit')}</th><th>${tr('Class', 'Cylindrée')}</th><th class="num">${tr('Time', 'Temps')}</th></tr></thead>
       <tbody>${recent.map((r) => `<tr>
         <td>${flag(r.country)}${playerLink(r.player_id, r.name, r.cc)}</td>
         <td><a class="player-link" href="${url.track(r.track_id, r.cc)}">${esc(trackById[r.track_id]?.name)}</a></td>
         <td><span class="pill pill-cc">${r.cc}cc</span></td>
         <td class="num time">${fmt(r.time_ms)}</td></tr>`).join('')}</tbody></table></div>`
-    : empty('No times yet', 'Be the first to submit one!')}
+    : empty(tr('No times yet', 'Aucun temps pour l’instant'), tr('Be the first to submit one!', 'Sois le premier à en envoyer un !'))}
     <section class="about">
-      <h2 class="section-title">A Mario Kart 8 Deluxe leaderboard for every player</h2>
+      <h2 class="section-title">${tr('A Mario Kart 8 Deluxe leaderboard for every player', 'Un classement Mario Kart 8 Deluxe pour tous les joueurs')}</h2>
       <div class="about-grid">
         <div class="card card-pad">
-          <h3>All 96 tracks, 150cc and 200cc</h3>
-          <p>Every Mario Kart 8 Deluxe track has its own time trial leaderboard in 150cc and 200cc, from Mario Kart Stadium to the
-            Booster Course Pass. See the <a href="/tracks">150cc world records</a> or the <a href="/tracks?cc=200">200cc world records</a> on every track.</p>
+          <h3>${tr('All 96 tracks, 150cc and 200cc', 'Les 96 circuits, en 150cc et 200cc')}</h3>
+          <p>${tr(`Every Mario Kart 8 Deluxe track has its own time trial leaderboard in 150cc and 200cc, from Mario Kart Stadium to the
+            Booster Course Pass. See the <a href="${url.tracks(150)}">150cc world records</a> or the <a href="${url.tracks(200)}">200cc world records</a> on every track.`,
+    `Chaque circuit de Mario Kart 8 Deluxe a son propre classement contre-la-montre en 150cc et en 200cc, du Mario Kart Stadium au
+            Pass circuits additionnels. Découvre les <a href="${url.tracks(150)}">records du monde en 150cc</a> ou les <a href="${url.tracks(200)}">records en 200cc</a> sur chaque circuit.`)}</p>
         </div>
         <div class="card card-pad">
-          <h3>Verified times</h3>
-          <p>Each time is sent with a video or screenshot proof and checked by a moderator before it appears on the leaderboard.
-            Players confirm their identity with Discord, so nobody can post times under your name. <a href="/submit">Submit your time</a>.</p>
+          <h3>${tr('Verified times', 'Des temps vérifiés')}</h3>
+          <p>${tr(`Each time is sent with a video or screenshot proof and checked by a moderator before it appears on the leaderboard.
+            Players confirm their identity with Discord, so nobody can post times under your name. <a href="${h('/submit')}">Submit your time</a>.`,
+    `Chaque temps est envoyé avec une preuve (vidéo ou capture d’écran) et vérifié par un modérateur avant d’apparaître au classement.
+            Les joueurs confirment leur identité avec Discord : personne ne peut envoyer de temps sous ton pseudo. <a href="${h('/submit')}">Envoie ton temps</a>.`)}</p>
         </div>
         <div class="card card-pad">
-          <h3>Rankings by player, country and region</h3>
-          <p>Points reward both speed and the number of tracks played. Compare the best <a href="/players">Mario Kart 8 Deluxe players</a>,
-            <a href="/countries">countries</a> and <a href="/regions">regions</a> (Europe, the Americas, Asia…). <a href="/points">How points work</a>.</p>
+          <h3>${tr('Rankings by player, country and region', 'Classements par joueur, pays et région')}</h3>
+          <p>${tr(`Points reward both speed and the number of tracks played. Compare the best <a href="${h('/players')}">Mario Kart 8 Deluxe players</a>,
+            <a href="${h('/countries')}">countries</a> and <a href="${h('/regions')}">regions</a> (Europe, the Americas, Asia…). <a href="${h('/points')}">How points work</a>.`,
+    `Les points récompensent la vitesse et le nombre de circuits joués. Compare les meilleurs <a href="${h('/players')}">joueurs de Mario Kart 8 Deluxe</a>,
+            <a href="${h('/countries')}">pays</a> et <a href="${h('/regions')}">régions</a> (Europe, Amériques, Asie…). <a href="${h('/points')}">Comment marchent les points</a>.`)}</p>
         </div>
       </div>
     </section>`,
@@ -242,12 +282,14 @@
       const wr = Object.fromEntries(records.map((r) => [r.track_id, r]));
       const byCup = meta.cups.map((cup, i) => ({ cup, i, list: meta.tracks.filter((t) => t.cupIndex === i) }));
       return {
-        title: `Mario Kart 8 Deluxe ${cc}cc World Records – All 96 Tracks${suffix}`,
-        description: `Current ${cc}cc time trial record on every Mario Kart 8 Deluxe track, from Mario Kart Stadium to the Booster Course Pass. Click a track for the full leaderboard.`,
-        crumbs: [crumb('Tracks', url.tracks(cc))],
+        title: tr(`Mario Kart 8 Deluxe ${cc}cc World Records – All 96 Tracks${suffix}`, `Records du monde Mario Kart 8 Deluxe en ${cc}cc – Les 96 circuits${suffix}`),
+        description: tr(`Current ${cc}cc time trial record on every Mario Kart 8 Deluxe track, from Mario Kart Stadium to the Booster Course Pass. Click a track for the full leaderboard.`,
+          `Le record contre-la-montre actuel en ${cc}cc sur chaque circuit de Mario Kart 8 Deluxe, du Mario Kart Stadium au Pass circuits additionnels. Clique sur un circuit pour voir son classement complet.`),
+        crumbs: [crumb(tr('Tracks', 'Circuits'), url.tracks(cc))],
         html: `
-    <div class="page-head"><div><h1>Mario Kart 8 Deluxe ${cc}cc world records</h1><p>The current ${cc}cc time trial record on all 96 tracks, base game and Booster Course Pass. Click a track to see its full leaderboard.</p></div>
-      <div class="toolbar"><input id="q" type="search" placeholder="Search a track…" aria-label="Search a track">${ccToggle(cc, url.tracks)}</div></div>
+    <div class="page-head"><div><h1>${tr(`Mario Kart 8 Deluxe ${cc}cc world records`, `Records du monde Mario Kart 8 Deluxe en ${cc}cc`)}</h1><p>${tr(`The current ${cc}cc time trial record on all 96 tracks, base game and Booster Course Pass. Click a track to see its full leaderboard.`,
+      `Le record contre-la-montre actuel en ${cc}cc sur les 96 circuits, jeu de base et Pass circuits additionnels. Clique sur un circuit pour voir son classement complet.`)}</p></div>
+      <div class="toolbar"><input id="q" type="search" placeholder="${tr('Search a track…', 'Chercher un circuit…')}" aria-label="${tr('Search a track', 'Chercher un circuit')}">${ccToggle(cc, url.tracks)}</div></div>
     <div id="cups">${byCup.map(({ cup, i, list }) => `
       <section class="cup" data-cup>
         <h2><span style="color:${CUP_COLORS[i]}" aria-hidden="true">●</span>${esc(cup)}${i >= 12 ? ' <span class="pill">Booster Pass</span>' : ''}</h2>
@@ -257,7 +299,7 @@
             ${trackImage(t)}
             <span class="track-body">
               <span class="track-name">${esc(t.name)}</span>
-              <span class="track-wr">${r ? `<span>${flag(r.country)}${esc(r.name)}</span><span class="time">${fmt(r.time_ms)}</span>` : '<span>No time yet</span>'}</span>
+              <span class="track-wr">${r ? `<span>${flag(r.country)}${esc(r.name)}</span><span class="time">${fmt(r.time_ms)}</span>` : `<span>${tr('No time yet', 'Aucun temps')}</span>`}</span>
             </span>
           </a>`;
         }).join('')}</div>
@@ -273,45 +315,49 @@
       const wr = rows[0];
       const other = cc === 200 ? 150 : 200;
       const intro = wr && !filtered
-        ? `Current ${cc}cc record: <b>${fmt(wr.time_ms)}</b> by ${flag(wr.country)}<b>${esc(wr.name)}</b>. ${rows.length} player${rows.length > 1 ? 's' : ''} ranked.`
-        : `${esc(t.cup)} · ${t.dlc ? 'Booster Course Pass' : 'Base game'}`;
+        ? tr(`Current ${cc}cc record: <b>${fmt(wr.time_ms)}</b> by ${flag(wr.country)}<b>${esc(wr.name)}</b>. ${rows.length} player${rows.length > 1 ? 's' : ''} ranked.`,
+          `Record actuel en ${cc}cc : <b>${fmt(wr.time_ms)}</b> par ${flag(wr.country)}<b>${esc(wr.name)}</b>. ${rows.length} joueur${rows.length > 1 ? 's' : ''} classé${rows.length > 1 ? 's' : ''}.`)
+        : `${esc(t.cup)} · ${t.dlc ? tr('Booster Course Pass', 'Pass circuits additionnels') : tr('Base game', 'Jeu de base')}`;
       return {
-        title: `${t.name} ${cc}cc World Record – Mario Kart 8 Deluxe${suffix}`,
+        title: tr(`${t.name} ${cc}cc World Record – Mario Kart 8 Deluxe${suffix}`, `Record du monde ${t.name} ${cc}cc – Mario Kart 8 Deluxe${suffix}`),
         description: wr
-          ? `${t.name} ${cc}cc record in Mario Kart 8 Deluxe: ${fmt(wr.time_ms)} by ${wr.name} (${countryName(wr.country)}). Full time trial leaderboard with ${rows.length} ranked player${rows.length > 1 ? 's' : ''} and video proofs.`
-          : `${t.name} ${cc}cc time trial leaderboard for Mario Kart 8 Deluxe (${t.cup}). No time yet: submit yours and set the first record!`,
-        crumbs: [crumb('Tracks', url.tracks(cc)), crumb(`${t.name} ${cc}cc`, url.track(t.id, cc))],
+          ? tr(`${t.name} ${cc}cc record in Mario Kart 8 Deluxe: ${fmt(wr.time_ms)} by ${wr.name} (${countryName(wr.country)}). Full time trial leaderboard with ${rows.length} ranked player${rows.length > 1 ? 's' : ''} and video proofs.`,
+            `Record de ${t.name} en ${cc}cc dans Mario Kart 8 Deluxe : ${fmt(wr.time_ms)} par ${wr.name} (${countryName(wr.country)}). Classement contre-la-montre complet avec ${rows.length} joueur${rows.length > 1 ? 's' : ''} classé${rows.length > 1 ? 's' : ''} et preuves vidéo.`)
+          : tr(`${t.name} ${cc}cc time trial leaderboard for Mario Kart 8 Deluxe (${t.cup}). No time yet: submit yours and set the first record!`,
+            `Classement contre-la-montre ${t.name} ${cc}cc de Mario Kart 8 Deluxe (${t.cup}). Aucun temps pour l’instant : envoie le tien et établis le premier record !`),
+        crumbs: [crumb(tr('Tracks', 'Circuits'), url.tracks(cc)), crumb(`${t.name} ${cc}cc`, url.track(t.id, cc))],
         jsonLd: rows.length ? [{
-          '@context': 'https://schema.org', '@type': 'ItemList', name: `${t.name} ${cc}cc leaderboard – Mario Kart 8 Deluxe`,
+          '@context': 'https://schema.org', '@type': 'ItemList', name: tr(`${t.name} ${cc}cc leaderboard – Mario Kart 8 Deluxe`, `Classement ${t.name} ${cc}cc – Mario Kart 8 Deluxe`),
           numberOfItems: rows.length,
           itemListElement: rows.slice(0, 10).map((r, i) => ({ '@type': 'ListItem', position: i + 1, name: `${r.name} – ${fmt(r.time_ms)}`, url: `${L.siteUrl}${url.player(r.name, cc)}` })),
         }] : [],
         html: `
-    <div class="page-head"><div><p class="crumbs"><a class="player-link" href="${url.tracks(cc)}">← Tracks</a> · Mario Kart 8 Deluxe · ${esc(t.cup)}</p>
+    <div class="page-head"><div><p class="crumbs"><a class="player-link" href="${url.tracks(cc)}">← ${tr('Tracks', 'Circuits')}</a> · Mario Kart 8 Deluxe · ${esc(t.cup)}</p>
         <h1>${esc(t.name)} <span class="h1-cc">${cc}cc</span></h1><p>${intro}</p></div>
-      <div class="toolbar"><select id="country" aria-label="Country">${countryOptions(country)}</select>${regionSelect(region)}${ccToggle(cc, (c) => url.track(t.id, c, { country, region }))}</div></div>
+      <div class="toolbar"><select id="country" aria-label="${tr('Country', 'Pays')}">${countryOptions(country)}</select>${regionSelect(region)}${ccToggle(cc, (c) => url.track(t.id, c, { country, region }))}</div></div>
     ${rows.length >= 3 ? `<div class="podium">${[1, 0, 2].map((i) => `<div class="card ${i === 0 ? 'p1' : ''}">
         ${rank(i + 1)}<div class="name">${flag(top[i].country)}${playerLink(top[i].player_id, top[i].name, cc)}</div>
-        <div class="time">${fmt(top[i].time_ms)}</div><div class="gap">${gap(top[i].time_ms, top[0].time_ms) || 'Record'}</div></div>`).join('')}</div>` : ''}
+        <div class="time">${fmt(top[i].time_ms)}</div><div class="gap">${gap(top[i].time_ms, top[0].time_ms) || tr('Record', 'Record')}</div></div>`).join('')}</div>` : ''}
     ${rows.length ? `<div class="card table-wrap"><table>
-      <thead><tr><th>#</th><th>Player</th><th class="hide-sm">Combo</th><th class="num">Time</th><th class="num hide-sm">Gap</th><th class="num">Points</th><th>Proof</th></tr></thead>
+      <thead><tr><th>#</th><th>${tr('Player', 'Joueur')}</th><th class="hide-sm">Combo</th><th class="num">${tr('Time', 'Temps')}</th><th class="num hide-sm">${tr('Gap', 'Écart')}</th><th class="num">Points</th><th>${tr('Proof', 'Preuve')}</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr>
         <td>${rank(filtered ? i + 1 : r.world_rank)}</td>
-        <td>${flag(r.country)}${playerLink(r.player_id, r.name, cc)}${filtered ? ` <span class="pill">${ordinal(r.world_rank)} worldwide</span>` : ''}</td>
+        <td>${flag(r.country)}${playerLink(r.player_id, r.name, cc)}${filtered ? ` <span class="pill">${tr(`${ordinal(r.world_rank)} worldwide`, `${ordinal(r.world_rank)} mondial`)}</span>` : ''}</td>
         <td class="hide-sm">${comboCell(r)}</td>
         <td class="num time">${fmt(r.time_ms)}</td>
         <td class="num gap hide-sm">${gap(r.time_ms, rows[0].time_ms)}</td>
         <td class="num">${num(r.points)}</td>
         <td>${proofCell(r)}</td></tr>`).join('')}</tbody></table></div>`
-    : empty('No approved times', `No ${cc}cc time yet${filtered ? ' for this filter' : ''}. <a href="${url.submit(t.id)}">Submit yours!</a>`)}
+    : empty(tr('No approved times', 'Aucun temps validé'), tr(`No ${cc}cc time yet${filtered ? ' for this filter' : ''}. <a href="${url.submit(t.id)}">Submit yours!</a>`,
+      `Aucun temps en ${cc}cc pour l’instant${filtered ? ' avec ce filtre' : ''}. <a href="${url.submit(t.id)}">Envoie le tien !</a>`))}
     ${!filtered ? topCombos(t, cc, rows) : ''}
-    ${!filtered && history && history.length ? `<h2 class="section-title">${esc(t.name)} ${cc}cc record history</h2>
-    <div class="card card-pad history">${progressChart(history.map((h) => ({ ...h, label: h.name })), `World record progression on ${t.name} ${cc}cc`)}
-      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Player</th><th class="num">Record</th><th class="num">Improvement</th></tr></thead>
+    ${!filtered && history && history.length ? `<h2 class="section-title">${tr(`${esc(t.name)} ${cc}cc record history`, `Historique du record ${esc(t.name)} ${cc}cc`)}</h2>
+    <div class="card card-pad history">${progressChart(history.map((h) => ({ ...h, label: h.name })), tr(`World record progression on ${t.name} ${cc}cc`, `Évolution du record du monde sur ${t.name} ${cc}cc`))}
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>${tr('Player', 'Joueur')}</th><th class="num">Record</th><th class="num">${tr('Improvement', 'Amélioration')}</th></tr></thead>
       <tbody>${history.slice().reverse().map((h) => `<tr><td class="muted">${shortDate(h.date)}</td>
         <td>${flag(h.country)}${playerLink(h.player_id, h.name, cc)}</td><td class="num time">${fmt(h.time_ms)}</td>
-        <td class="num gap">${h.improvement ? `−${secs(h.improvement)}` : 'First record'}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-    <p class="see-also">See also: <a href="${url.track(t.id, other)}">${esc(t.name)} ${other}cc leaderboard</a> · <a href="${url.tracks(cc)}">all ${cc}cc track records</a></p>`,
+        <td class="num gap">${h.improvement ? `−${secs(h.improvement)}` : tr('First record', 'Premier record')}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+    <p class="see-also">${tr('See also', 'Voir aussi')} : <a href="${url.track(t.id, other)}">${tr(`${esc(t.name)} ${other}cc leaderboard`, `classement ${esc(t.name)} ${other}cc`)}</a> · <a href="${url.tracks(cc)}">${tr(`all ${cc}cc track records`, `tous les records en ${cc}cc`)}</a></p>`,
       };
     }
 
@@ -321,10 +367,10 @@
       if (!withCombo.length) return '';
       const top = withCombo.slice(0, 10);
       const count = (k) => { const c = {}; withCombo.forEach((r) => { if (r[k]) c[r[k]] = (c[r[k]] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0]; };
-      return `<h2 class="section-title">Best combos for ${esc(t.name)} ${cc}cc</h2>
+      return `<h2 class="section-title">${tr(`Best combos for ${esc(t.name)} ${cc}cc`, `Meilleurs combos sur ${esc(t.name)} ${cc}cc`)}</h2>
     <div class="combo-grid">${PART_KINDS.map(([k, label]) => { const best = count(k); return best ? `<div class="card combo-stat">${partIcon(best[0], 'part part-lg')}
-        <span><span class="muted small">Most used ${label.toLowerCase()}</span><b>${esc(partById[best[0]]?.name)}</b><span class="muted small">${best[1]} of ${withCombo.length} player${withCombo.length > 1 ? 's' : ''}</span></span></div>` : ''; }).join('')}</div>
-    <div class="card table-wrap"><table><thead><tr><th>#</th><th>Player</th><th>Combo</th><th class="num">Time</th></tr></thead>
+        <span><span class="muted small">${tr(`Most used ${label.toLowerCase()}`, ({ character: 'Personnage le plus utilisé', body: 'Carrosserie la plus utilisée', tires: 'Roues les plus utilisées', glider: 'Aile la plus utilisée' })[k])}</span><b>${esc(partById[best[0]]?.name)}</b><span class="muted small">${tr(`${best[1]} of ${withCombo.length} player${withCombo.length > 1 ? 's' : ''}`, `${best[1]} joueur${best[1] > 1 ? 's' : ''} sur ${withCombo.length}`)}</span></span></div>` : ''; }).join('')}</div>
+    <div class="card table-wrap"><table><thead><tr><th>#</th><th>${tr('Player', 'Joueur')}</th><th>Combo</th><th class="num">${tr('Time', 'Temps')}</th></tr></thead>
       <tbody>${top.map((r) => `<tr><td>${rank(r.world_rank)}</td><td>${flag(r.country)}${playerLink(r.player_id, r.name, cc)}</td>
         <td><span class="combo">${PART_KINDS.map(([k]) => partIcon(r[k])).join('')}</span> <span class="muted small hide-sm">${esc(comboText(r))}</span></td>
         <td class="num time">${fmt(r.time_ms)}</td></tr>`).join('')}</tbody></table></div>`;
@@ -333,14 +379,15 @@
     function players(route, { rows }) {
       const { cc, country, region } = route;
       return {
-        title: `Mario Kart 8 Deluxe ${cc}cc Player Rankings${suffix}`,
-        description: `Best Mario Kart 8 Deluxe time trial players in ${cc}cc, ranked by points over all 96 tracks: records held, tracks played and total points.`,
-        crumbs: [crumb('Players', url.players(cc))],
+        title: tr(`Mario Kart 8 Deluxe ${cc}cc Player Rankings${suffix}`, `Classement des joueurs Mario Kart 8 Deluxe en ${cc}cc${suffix}`),
+        description: tr(`Best Mario Kart 8 Deluxe time trial players in ${cc}cc, ranked by points over all 96 tracks: records held, tracks played and total points.`,
+          `Les meilleurs joueurs contre-la-montre de Mario Kart 8 Deluxe en ${cc}cc, classés par points sur les 96 circuits : records, circuits joués et total de points.`),
+        crumbs: [crumb(tr('Players', 'Joueurs'), url.players(cc))],
         html: `
-    <div class="page-head"><div><h1>Mario Kart 8 Deluxe ${cc}cc player rankings</h1><p>The best Mario Kart 8 Deluxe time trial players, ranked by points on all tracks (1,000 points per record). <a class="player-link" href="/points">How points work</a></p></div>
-      <div class="toolbar"><select id="country" aria-label="Country">${countryOptions(country)}</select>${regionSelect(region)}${ccToggle(cc, (c) => url.players(c, { country, region }))}</div></div>
+    <div class="page-head"><div><h1>${tr(`Mario Kart 8 Deluxe ${cc}cc player rankings`, `Classement des joueurs Mario Kart 8 Deluxe en ${cc}cc`)}</h1><p>${tr('The best Mario Kart 8 Deluxe time trial players, ranked by points on all tracks (1,000 points per record).', 'Les meilleurs joueurs contre-la-montre de Mario Kart 8 Deluxe, classés par points sur tous les circuits (1 000 points par record).')} <a class="player-link" href="${h('/points')}">${tr('How points work', 'Comment marchent les points')}</a></p></div>
+      <div class="toolbar"><select id="country" aria-label="${tr('Country', 'Pays')}">${countryOptions(country)}</select>${regionSelect(region)}${ccToggle(cc, (c) => url.players(c, { country, region }))}</div></div>
     ${rows.length ? `<div class="card table-wrap"><table>
-      <thead><tr><th>#</th><th>Player</th><th class="hide-sm">Region</th><th class="num">Tracks</th><th class="num">Records</th><th class="num">Points</th></tr></thead>
+      <thead><tr><th>#</th><th>${tr('Player', 'Joueur')}</th><th class="hide-sm">${tr('Region', 'Région')}</th><th class="num">${tr('Tracks', 'Circuits')}</th><th class="num">Records</th><th class="num">Points</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr>
         <td>${rank(i + 1)}</td>
         <td>${flag(r.country)}${playerLink(r.player_id, r.name, cc)}</td>
@@ -348,7 +395,7 @@
         <td class="num">${r.tracks}/96</td>
         <td class="num">${recordsPill(r.records)}</td>
         <td class="num time">${num(r.points)}</td></tr>`).join('')}</tbody></table></div>`
-    : empty('No ranked players', 'No approved times for this filter.')}`,
+    : empty(tr('No ranked players', 'Aucun joueur classé'), tr('No approved times for this filter.', 'Aucun temps validé avec ce filtre.'))}`,
       };
     }
 
@@ -359,14 +406,15 @@
       const wrs = list.filter((r) => r.world_rank === 1).length;
       const allWrs = records.filter((r) => r.world_rank === 1).length;
       return {
-        title: `${p.name} – Mario Kart 8 Deluxe ${cc}cc Times & Records${suffix}`,
-        description: `${p.name} (${countryName(p.country)}) on the Mario Kart 8 Deluxe time trial leaderboard: ${list.length} track${list.length === 1 ? '' : 's'} in ${cc}cc, ${wrs} record${wrs === 1 ? '' : 's'}, ${num(pts)} points.`,
-        crumbs: [crumb('Players', url.players(cc)), crumb(p.name, url.player(p.name, cc))],
+        title: tr(`${p.name} – Mario Kart 8 Deluxe ${cc}cc Times & Records${suffix}`, `${p.name} – Temps et records Mario Kart 8 Deluxe en ${cc}cc${suffix}`),
+        description: tr(`${p.name} (${countryName(p.country)}) on the Mario Kart 8 Deluxe time trial leaderboard: ${list.length} track${list.length === 1 ? '' : 's'} in ${cc}cc, ${wrs} record${wrs === 1 ? '' : 's'}, ${num(pts)} points.`,
+          `${p.name} (${countryName(p.country)}) au classement contre-la-montre de Mario Kart 8 Deluxe : ${list.length} circuit${list.length > 1 ? 's' : ''} en ${cc}cc, ${wrs} record${wrs > 1 ? 's' : ''}, ${num(pts)} points.`),
+        crumbs: [crumb(tr('Players', 'Joueurs'), url.players(cc)), crumb(p.name, url.player(p.name, cc))],
         jsonLd: [{
           '@context': 'https://schema.org', '@type': 'ProfilePage', dateCreated: `${p.created_at.replace(' ', 'T')}Z`,
           mainEntity: {
             '@type': 'Person', name: p.name, nationality: { '@type': 'Country', name: countryName(p.country) },
-            description: `Mario Kart 8 Deluxe time trial player – ${allWrs} record${allWrs === 1 ? '' : 's'}`,
+            description: tr(`Mario Kart 8 Deluxe time trial player – ${allWrs} record${allWrs === 1 ? '' : 's'}`, `Joueur contre-la-montre Mario Kart 8 Deluxe – ${allWrs} record${allWrs > 1 ? 's' : ''}`),
           },
         }],
         html: `
@@ -375,12 +423,12 @@
         <div><h1>${esc(p.name)}</h1><p>${flag(p.country)}${esc(countryName(p.country))} · ${esc(regionName(p.region))}</p></div>
       </div>${ccToggle(cc, (c) => url.player(p.name, c))}</div>
     <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
-      <div class="card stat"><b>${num(pts)}</b><span>${cc}cc points</span></div>
-      <div class="card stat"><b>${list.length}/96</b><span>tracks played</span></div>
+      <div class="card stat"><b>${num(pts)}</b><span>${tr(`${cc}cc points`, `points en ${cc}cc`)}</span></div>
+      <div class="card stat"><b>${list.length}/96</b><span>${tr('tracks played', 'circuits joués')}</span></div>
       <div class="card stat"><b>${wrs}</b><span>records</span></div>
     </div>
     ${list.length ? `<div class="card table-wrap"><table>
-      <thead><tr><th>Track</th><th class="hide-sm">Combo</th><th class="num">Time</th><th class="num">Rank</th><th class="num hide-sm">Gap to record</th><th class="num">Points</th><th>Proof</th></tr></thead>
+      <thead><tr><th>${tr('Track', 'Circuit')}</th><th class="hide-sm">Combo</th><th class="num">${tr('Time', 'Temps')}</th><th class="num">${tr('Rank', 'Rang')}</th><th class="num hide-sm">${tr('Gap to record', 'Écart au record')}</th><th class="num">Points</th><th>${tr('Proof', 'Preuve')}</th></tr></thead>
       <tbody>${list.map((r) => `<tr>
         <td><a class="player-link" href="${url.track(r.track_id, cc)}">${esc(trackById[r.track_id]?.name)}</a></td>
         <td class="hide-sm">${comboCell(r)}</td>
@@ -389,7 +437,7 @@
         <td class="num gap hide-sm">${gap(r.time_ms, r.wr_ms) || '—'}</td>
         <td class="num">${num(r.points)}</td>
         <td>${proofCell(r)}</td></tr>`).join('')}</tbody></table></div>`
-    : empty(`No ${cc}cc times`, 'This player has no approved time in this class yet.')}
+    : empty(tr(`No ${cc}cc times`, `Aucun temps en ${cc}cc`), tr('This player has no approved time in this class yet.', 'Ce joueur n’a pas encore de temps validé dans cette cylindrée.'))}
     ${progression(p, list, history.filter((h) => h.cc === cc), cc)}`,
       };
     }
@@ -402,16 +450,16 @@
       const pbs = (id) => { const st = []; (byTrack[id] || []).forEach((h) => { if (!st.length || h.time_ms < st[st.length - 1].time_ms) st.push(h); }); return st; };
       const tracksWithProgress = list.map((r) => r.track_id).filter((id) => pbs(id).length >= 2);
       if (!tracksWithProgress.length) return '';
-      return `<h2 class="section-title">${esc(p.name)}'s progression</h2>
+      return `<h2 class="section-title">${tr(`${esc(p.name)}'s progression`, `Progression de ${esc(p.name)}`)}</h2>
     <div class="progress-list">${tracksWithProgress.map((id, i) => {
         const steps = pbs(id);
         const gain = steps[0].time_ms - steps[steps.length - 1].time_ms;
         const t = trackById[id];
         return `<details class="card progress"${i === 0 ? ' open' : ''}><summary>${t ? trackImage(t, 'tp-thumb') : ''}<span class="progress-name">${esc(t?.name || id)}</span>
-          <span class="muted small">${steps.length} personal best${steps.length > 1 ? 's' : ''}</span><span class="gap">${gain ? `−${secs(gain)}` : ''}</span></summary>
-          ${progressChart(steps, `${p.name}'s personal bests on ${t?.name || id} ${cc}cc`)}
+          <span class="muted small">${tr(`${steps.length} personal best${steps.length > 1 ? 's' : ''}`, `${steps.length} record${steps.length > 1 ? 's' : ''} perso`)}</span><span class="gap">${gain ? `−${secs(gain)}` : ''}</span></summary>
+          ${progressChart(steps, tr(`${p.name}'s personal bests on ${t?.name || id} ${cc}cc`, `Records personnels de ${p.name} sur ${t?.name || id} ${cc}cc`))}
           <div class="table-wrap"><table><tbody>${steps.slice().reverse().map((h, j, arr) => `<tr><td class="muted">${shortDate(h.date)}</td>
-            <td class="num time">${fmt(h.time_ms)}</td><td class="num gap">${j < arr.length - 1 ? `−${secs(arr[j + 1].time_ms - h.time_ms)}` : 'First time'}</td></tr>`).join('')}</tbody></table></div>
+            <td class="num time">${fmt(h.time_ms)}</td><td class="num gap">${j < arr.length - 1 ? `−${secs(arr[j + 1].time_ms - h.time_ms)}` : tr('First time', 'Premier temps')}</td></tr>`).join('')}</tbody></table></div>
         </details>`;
       }).join('')}</div>`;
     }
@@ -419,13 +467,14 @@
     function countries(route, { rows }) {
       const { cc } = route;
       return {
-        title: `Mario Kart 8 Deluxe ${cc}cc Country Rankings${suffix}`,
-        description: `Which country has the best Mario Kart 8 Deluxe time trial players? ${cc}cc ranking by country: players, records and total points.`,
-        crumbs: [crumb('Countries', url.countries(cc))],
+        title: tr(`Mario Kart 8 Deluxe ${cc}cc Country Rankings${suffix}`, `Classement des pays Mario Kart 8 Deluxe en ${cc}cc${suffix}`),
+        description: tr(`Which country has the best Mario Kart 8 Deluxe time trial players? ${cc}cc ranking by country: players, records and total points.`,
+          `Quel pays a les meilleurs joueurs contre-la-montre de Mario Kart 8 Deluxe ? Classement par pays en ${cc}cc : joueurs, records et total de points.`),
+        crumbs: [crumb(tr('Countries', 'Pays'), url.countries(cc))],
         html: `
-    <div class="page-head"><div><h1>Mario Kart 8 Deluxe ${cc}cc country rankings</h1><p>Which country has the fastest Mario Kart 8 Deluxe players? Sum of the points of every player from each country.</p></div>${ccToggle(cc, url.countries)}</div>
+    <div class="page-head"><div><h1>${tr(`Mario Kart 8 Deluxe ${cc}cc country rankings`, `Classement des pays Mario Kart 8 Deluxe en ${cc}cc`)}</h1><p>${tr('Which country has the fastest Mario Kart 8 Deluxe players? Sum of the points of every player from each country.', 'Quel pays a les joueurs de Mario Kart 8 Deluxe les plus rapides ? Somme des points de tous les joueurs de chaque pays.')}</p></div>${ccToggle(cc, url.countries)}</div>
     ${rows.length ? `<div class="card table-wrap"><table>
-      <thead><tr><th>#</th><th>Country</th><th class="hide-sm">Region</th><th class="num">Players</th><th class="num">Records</th><th class="hide-sm">Top player</th><th class="num">Points</th></tr></thead>
+      <thead><tr><th>#</th><th>${tr('Country', 'Pays')}</th><th class="hide-sm">${tr('Region', 'Région')}</th><th class="num">${tr('Players', 'Joueurs')}</th><th class="num">Records</th><th class="hide-sm">${tr('Top player', 'Meilleur joueur')}</th><th class="num">Points</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr>
         <td>${rank(i + 1)}</td>
         <td><a class="player-link" href="${url.players(cc, { country: r.country })}">${flag(r.country)}${esc(countryName(r.country))}</a></td>
@@ -434,20 +483,21 @@
         <td class="num">${recordsPill(r.records)}</td>
         <td class="hide-sm">${esc(r.top_player)}</td>
         <td class="num time">${num(r.points)}</td></tr>`).join('')}</tbody></table></div>`
-    : empty('No ranked countries', 'No approved times yet.')}`,
+    : empty(tr('No ranked countries', 'Aucun pays classé'), tr('No approved times yet.', 'Aucun temps validé pour l’instant.'))}`,
       };
     }
 
     function regions(route, { rows }) {
       const { cc } = route;
       return {
-        title: `Mario Kart 8 Deluxe ${cc}cc Rankings by Region${suffix}`,
-        description: `Europe vs North America vs Asia and the rest of the world: Mario Kart 8 Deluxe ${cc}cc time trial ranking by region.`,
-        crumbs: [crumb('Regions', url.regions(cc))],
+        title: tr(`Mario Kart 8 Deluxe ${cc}cc Rankings by Region${suffix}`, `Classement par région Mario Kart 8 Deluxe en ${cc}cc${suffix}`),
+        description: tr(`Europe vs North America vs Asia and the rest of the world: Mario Kart 8 Deluxe ${cc}cc time trial ranking by region.`,
+          `Europe contre Amérique du Nord, Asie et reste du monde : classement contre-la-montre Mario Kart 8 Deluxe en ${cc}cc par région.`),
+        crumbs: [crumb(tr('Regions', 'Régions'), url.regions(cc))],
         html: `
-    <div class="page-head"><div><h1>Mario Kart 8 Deluxe ${cc}cc region rankings</h1><p>Europe vs the Americas vs the rest of the world: sum of the points of every player from each region.</p></div>${ccToggle(cc, url.regions)}</div>
+    <div class="page-head"><div><h1>${tr(`Mario Kart 8 Deluxe ${cc}cc region rankings`, `Classement par région Mario Kart 8 Deluxe en ${cc}cc`)}</h1><p>${tr('Europe vs the Americas vs the rest of the world: sum of the points of every player from each region.', 'Europe contre Amériques et reste du monde : somme des points de tous les joueurs de chaque région.')}</p></div>${ccToggle(cc, url.regions)}</div>
     ${rows.length ? `<div class="card table-wrap"><table>
-      <thead><tr><th>#</th><th>Region</th><th class="num">Countries</th><th class="num">Players</th><th class="num">Records</th><th class="hide-sm">Top player</th><th class="num">Points</th></tr></thead>
+      <thead><tr><th>#</th><th>${tr('Region', 'Région')}</th><th class="num">${tr('Countries', 'Pays')}</th><th class="num">${tr('Players', 'Joueurs')}</th><th class="num">Records</th><th class="hide-sm">${tr('Top player', 'Meilleur joueur')}</th><th class="num">Points</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr>
         <td>${rank(i + 1)}</td>
         <td><a class="player-link" href="${url.players(cc, { region: r.region })}"><span class="region-icon" aria-hidden="true">${REGION_ICONS[r.region] || '🌐'}</span>${esc(regionName(r.region))}</a></td>
@@ -456,7 +506,7 @@
         <td class="num">${recordsPill(r.records)}</td>
         <td class="hide-sm">${flag(r.top_country)}${esc(r.top_player)}</td>
         <td class="num time">${num(r.points)}</td></tr>`).join('')}</tbody></table></div>`
-    : empty('No ranked regions', 'No approved times yet.')}`,
+    : empty(tr('No ranked regions', 'Aucune région classée'), tr('No approved times yet.', 'Aucun temps validé pour l’instant.'))}`,
       };
     }
 
@@ -464,18 +514,18 @@
     // Track picker with thumbnails (the browser makes it interactive, see app.js)
     function trackPicker(selected) {
       const sel = trackById[selected];
-      const current = (t) => (t ? `${trackImage(t, 'tp-thumb')}<span>${esc(t.name)}</span>` : '<span class="muted">Select a track</span>');
+      const current = (t) => (t ? `${trackImage(t, 'tp-thumb')}<span>${esc(t.name)}</span>` : `<span class="muted">${tr('Select a track', 'Choisis un circuit')}</span>`);
       return `<div class="track-picker" id="trackPicker">
         <input type="hidden" name="track_id" value="${sel ? sel.id : ''}">
         <button type="button" class="tp-button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="trackLabel tpCurrent">
           <span class="tp-current" id="tpCurrent">${current(sel)}</span><span class="tp-caret" aria-hidden="true">▾</span></button>
         <div class="tp-panel" hidden>
-          <input class="tp-search" type="search" placeholder="Search a track…" aria-label="Search a track" autocomplete="off">
+          <input class="tp-search" type="search" placeholder="${tr('Search a track…', 'Chercher un circuit…')}" aria-label="${tr('Search a track', 'Chercher un circuit')}" autocomplete="off">
           <ul class="tp-list" role="listbox" aria-labelledby="trackLabel">${meta.cups.map((cup, i) => `
             <li class="tp-cup" role="presentation">${esc(cup)}</li>${meta.tracks.filter((t) => t.cupIndex === i).map((t) => `
             <li class="tp-option" role="option" id="tp-${t.id}" data-id="${t.id}" data-name="${esc(t.name.toLowerCase())}" aria-selected="${t.id === selected}" tabindex="-1">
               ${trackImage(t, 'tp-thumb')}<span>${esc(t.name)}</span></li>`).join('')}`).join('')}
-            <li class="tp-empty" role="presentation" hidden>No track found</li>
+            <li class="tp-empty" role="presentation" hidden>${tr('No track found', 'Aucun circuit trouvé')}</li>
           </ul>
         </div>
       </div>`;
@@ -492,11 +542,11 @@
         <button type="button" class="tp-button" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(label)}">
           <span class="tp-current">${sel ? `${partIcon(sel.id, 'part part-lg')}<span>${esc(sel.name)}</span>` : `<span class="muted">${esc(label)}</span>`}</span><span class="tp-caret" aria-hidden="true">▾</span></button>
         <div class="tp-panel" hidden>
-          <input class="tp-search" type="search" placeholder="Search…" aria-label="Search a ${esc(label.toLowerCase())}" autocomplete="off">
+          <input class="tp-search" type="search" placeholder="${tr('Search…', 'Chercher…')}" aria-label="${tr('Search', 'Chercher')} : ${esc(label.toLowerCase())}" autocomplete="off">
           <ul class="tp-list part-grid" role="listbox" aria-label="${esc(label)}">
-            <li class="tp-option tp-none" role="option" id="pp-none-${kind}" data-id="" data-name="" aria-selected="${!sel}" tabindex="-1"><span class="muted">Not specified</span></li>
+            <li class="tp-option tp-none" role="option" id="pp-none-${kind}" data-id="" data-name="" aria-selected="${!sel}" tabindex="-1"><span class="muted">${tr('Not specified', 'Non précisé')}</span></li>
             ${list.map(opt).join('')}
-            <li class="tp-empty" role="presentation" hidden>Nothing found</li>
+            <li class="tp-empty" role="presentation" hidden>${tr('Nothing found', 'Aucun résultat')}</li>
           </ul>
         </div>
       </div>`;
@@ -508,49 +558,52 @@
       const account = extra.account || null;
       const cc = saved.cc === 200 ? 200 : 150;
       const identity = account
-        ? `<div class="notice account-notice">Submitting as ${flag(account.country)}<b>${esc(account.name)}</b> (${esc(countryName(account.country))}).
-            Your time goes straight to the moderators, no <code>/verif</code> needed. <a href="/account">Change on your account page</a></div>`
-        : `<div class="notice login-hint">${DISCORD_ICON}<span><a href="/auth/discord?next=/submit">Log in with Discord</a> to skip the <code>/verif</code> step on every submission.</span></div>
+        ? `<div class="notice account-notice">${tr('Submitting as', 'Envoi en tant que')} ${flag(account.country)}<b>${esc(account.name)}</b> (${esc(countryName(account.country))}).
+            ${tr('Your time goes straight to the moderators, no <code>/verif</code> needed.', 'Ton temps part directement aux modérateurs, pas besoin de <code>/verif</code>.')} <a href="${h('/account')}">${tr('Change on your account page', 'Modifier sur ta page compte')}</a></div>`
+        : `<div class="notice login-hint">${DISCORD_ICON}<span><a href="/auth/discord?next=${h('/submit')}">${tr('Log in with Discord', 'Connecte-toi avec Discord')}</a> ${tr('to skip the <code>/verif</code> step on every submission.', 'pour éviter l’étape <code>/verif</code> à chaque envoi.')}</span></div>
       <div class="row">
-        <div class="field"><label for="player_name">Player name</label><input id="player_name" name="player_name" required maxlength="32" value="${esc(saved.player_name || '')}" placeholder="Your nickname" autocomplete="nickname"></div>
-        <div class="field"><label for="countrySel">Country</label><select id="countrySel" name="country" required>${countryOptions(saved.country || '', 'Select your country')}</select>
+        <div class="field"><label for="player_name">${tr('Player name', 'Pseudo')}</label><input id="player_name" name="player_name" required maxlength="32" value="${esc(saved.player_name || '')}" placeholder="${tr('Your nickname', 'Ton pseudo')}" autocomplete="nickname"></div>
+        <div class="field"><label for="countrySel">${tr('Country', 'Pays')}</label><select id="countrySel" name="country" required>${countryOptions(saved.country || '', tr('Select your country', 'Choisis ton pays'))}</select>
           <div class="hint" id="regionHint"></div></div>
       </div>`;
       return {
-        title: `Submit a Mario Kart 8 Deluxe time trial record${suffix}`,
-        description: 'Submit your Mario Kart 8 Deluxe time trial time (150cc or 200cc) with a video or screenshot proof. Verified by our moderators.',
-        crumbs: [crumb('Submit a time', '/submit')],
+        title: tr(`Submit a Mario Kart 8 Deluxe time trial record${suffix}`, `Envoyer un temps contre-la-montre Mario Kart 8 Deluxe${suffix}`),
+        description: tr('Submit your Mario Kart 8 Deluxe time trial time (150cc or 200cc) with a video or screenshot proof. Verified by our moderators.',
+          'Envoie ton temps contre-la-montre Mario Kart 8 Deluxe (150cc ou 200cc) avec une preuve vidéo ou capture d’écran. Vérifié par nos modérateurs.'),
+        crumbs: [crumb(tr('Submit a time', 'Envoyer un temps'), h('/submit'))],
         html: `
-    <div class="page-head"><div><h1>Submit a time</h1><p>${account ? 'A moderator checks your time before it appears on the leaderboard.'
-      : "After sending, you'll confirm it's you on our Discord server with <code>/verif</code>. A moderator then checks your time before it appears on the leaderboard."}</p></div></div>
+    <div class="page-head"><div><h1>${tr('Submit a time', 'Envoyer un temps')}</h1><p>${account ? tr('A moderator checks your time before it appears on the leaderboard.', 'Un modérateur vérifie ton temps avant qu’il apparaisse au classement.')
+      : tr("After sending, you'll confirm it's you on our Discord server with <code>/verif</code>. A moderator then checks your time before it appears on the leaderboard.",
+        'Après l’envoi, tu confirmes que c’est bien toi sur notre serveur Discord avec <code>/verif</code>. Un modérateur vérifie ensuite ton temps avant qu’il apparaisse au classement.')}</p></div></div>
     <form id="form" class="card card-pad form-card" novalidate>
       <div id="msg"></div>
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       ${identity}
       <div class="row">
-        <div class="field"><label id="trackLabel">Track</label>${trackPicker(route.track)}</div>
-        <div class="field"><label>Engine class</label>
+        <div class="field"><label id="trackLabel">${tr('Track', 'Circuit')}</label>${trackPicker(route.track)}</div>
+        <div class="field"><label>${tr('Engine class', 'Cylindrée')}</label>
           <div class="seg" id="ccSeg">${[150, 200].map((c) => `<button type="button" data-v="${c}" class="${cc === c ? 'on' : ''}">${c}cc</button>`).join('')}</div>
           <input type="hidden" name="cc" value="${cc}"></div>
       </div>
-      <div class="field"><label for="time">Time</label><input id="time" name="time" required placeholder="1:45.123" inputmode="decimal">
-        <div class="hint">Format minutes:seconds.milliseconds — e.g. 1:45.123</div></div>
-      <div class="field"><label>Proof</label>
-        <div class="proof-switch seg" id="proofSeg"><button type="button" data-p="url" class="on">Link</button><button type="button" data-p="file">File</button></div>
-        <div id="proofUrl"><input name="proof_url" type="url" placeholder="https://youtu.be/… or https://x.com/…" aria-label="Proof link"></div>
+      <div class="field"><label for="time">${tr('Time', 'Temps')}</label><input id="time" name="time" required placeholder="1:45.123" inputmode="decimal">
+        <div class="hint">${tr('Format minutes:seconds.milliseconds — e.g. 1:45.123', 'Format minutes:secondes.millisecondes — ex. 1:45.123')}</div></div>
+      <div class="field"><label>${tr('Proof', 'Preuve')}</label>
+        <div class="proof-switch seg" id="proofSeg"><button type="button" data-p="url" class="on">${tr('Link', 'Lien')}</button><button type="button" data-p="file">${tr('File', 'Fichier')}</button></div>
+        <div id="proofUrl"><input name="proof_url" type="url" placeholder="${tr('https://youtu.be/… or https://x.com/…', 'https://youtu.be/… ou https://x.com/…')}" aria-label="${tr('Proof link', 'Lien de la preuve')}"></div>
         <label id="proofFile" class="dropzone" style="display:none"><input type="file" name="proof_file" accept="image/*,video/*">
-          <span id="fileLabel">Drop a screenshot or video here, or click to choose one (max 50 MB)</span></label>
-        <div class="hint">Screenshot of the ghost / results screen, or a YouTube, Twitch or X video.</div></div>
-      <div class="field"><label>Combo <span class="muted">(optional)</span></label>
+          <span id="fileLabel">${tr('Drop a screenshot or video here, or click to choose one (max 50 MB)', 'Dépose une capture ou une vidéo ici, ou clique pour en choisir une (50 Mo max)')}</span></label>
+        <div class="hint">${tr('Screenshot of the ghost / results screen, or a YouTube, Twitch or X video.', 'Capture de l’écran du fantôme / des résultats, ou vidéo YouTube, Twitch ou X.')}</div></div>
+      <div class="field"><label>Combo <span class="muted">(${tr('optional', 'facultatif')})</span></label>
         <div class="combo-pickers">${PART_KINDS.map(([k, label]) => partPicker(k, label, saved.combo?.[k])).join('')}</div>
-        <div class="hint">Shown next to your time, and used for the "best combos" of each track.</div></div>
-      <div class="field"><label for="comment">Comment <span class="muted">(optional)</span></label><textarea id="comment" name="comment" rows="2" maxlength="500" placeholder="Useful info for the moderators…"></textarea></div>
-      <div class="notice">Once approved, your <b>player name, country, time and proof</b> are shown publicly on this site. ${account
-    ? 'Your submission is sent to our moderators through Discord, with your Discord account.'
-    : "You'll need a Discord account to confirm your submission; it is then sent to our moderators through Discord."} See the <a href="/privacy">Privacy Policy</a>.</div>
+        <div class="hint">${tr('Shown next to your time, and used for the "best combos" of each track.', 'Affiché à côté de ton temps, et utilisé pour les « meilleurs combos » de chaque circuit.')}</div></div>
+      <div class="field"><label for="comment">${tr('Comment', 'Commentaire')} <span class="muted">(${tr('optional', 'facultatif')})</span></label><textarea id="comment" name="comment" rows="2" maxlength="500" placeholder="${tr('Useful info for the moderators…', 'Infos utiles pour les modérateurs…')}"></textarea></div>
+      <div class="notice">${tr('Once approved, your <b>player name, country, time and proof</b> are shown publicly on this site.', 'Une fois validés, ton <b>pseudo, ton pays, ton temps et ta preuve</b> sont affichés publiquement sur ce site.')} ${account
+    ? tr('Your submission is sent to our moderators through Discord, with your Discord account.', 'Ton envoi est transmis à nos modérateurs via Discord, avec ton compte Discord.')
+    : tr("You'll need a Discord account to confirm your submission; it is then sent to our moderators through Discord.", 'Il te faut un compte Discord pour confirmer ton envoi ; il est ensuite transmis à nos modérateurs via Discord.')} ${tr('See the <a href="/privacy">Privacy Policy</a>.', `Voir la <a href="${h('/privacy')}">politique de confidentialité</a>.`)}</div>
       <div class="field"><label class="consent"><input type="checkbox" name="accept_terms" required>
-        <span>I confirm this time was set by me, without cheats or modifications, and I accept the <a href="/terms" target="_blank">Terms of Use</a> and the <a href="/privacy" target="_blank">Privacy Policy</a>.</span></label></div>
-      <button class="btn btn-primary" id="sendBtn" type="submit">Send for review</button>
+        <span>${tr('I confirm this time was set by me, without cheats or modifications, and I accept the <a href="/terms" target="_blank">Terms of Use</a> and the <a href="/privacy" target="_blank">Privacy Policy</a>.',
+          `Je confirme avoir réalisé ce temps moi-même, sans triche ni modification, et j’accepte les <a href="${h('/terms')}" target="_blank">conditions d’utilisation</a> et la <a href="${h('/privacy')}" target="_blank">politique de confidentialité</a>.`)}</span></label></div>
+      <button class="btn btn-primary" id="sendBtn" type="submit">${tr('Send for review', 'Envoyer pour validation')}</button>
     </form>`,
       };
     }
@@ -559,10 +612,11 @@
     // Values come from the server configuration (.env); placeholders are highlighted until they are filled in
     const v = (val) => (/^\[.*\]$/.test(val) ? `<span class="ph">${esc(val)}</span>` : esc(val));
     const mail = (m) => (/^\[.*\]$/.test(m) ? v(m) : `<a href="mailto:${esc(m)}">${esc(m)}</a>`);
-    const legalPage = (title, description, path, body) => ({
-      title: `${title}${suffix}`, description, crumbs: [crumb(title, path)],
+    const legalPage = (title, description, path, body, frTitle) => ({
+      title: `${fr && frTitle ? frTitle : title}${suffix}`, description, crumbs: [crumb(fr && frTitle ? frTitle : title, h(path))], noindex: fr,
       html: `
-    <div class="page-head"><div><h1>${title}</h1><p>Last updated: ${longDate(L.updated)}</p></div></div>
+    <div class="page-head"><div><h1>${fr && frTitle ? frTitle : title}</h1><p>${tr('Last updated', 'Dernière mise à jour')} : ${longDate(L.updated)}</p></div></div>
+    ${fr ? `<div class="notice">Ce document n’existe qu’en anglais, qui est la version de référence. <a href="${path}">Ouvrir la version anglaise</a></div>` : ''}
     <article class="card legal">${body}</article>`,
     });
 
@@ -610,7 +664,7 @@
     <h2>12. Governing law</h2>
     <p>These Terms are governed by French law. In the event of a dispute, please contact us first so we can try to find an amicable solution. If no solution is found, the competent French courts will have jurisdiction, without prejudice to any mandatory consumer protection rules of your country of residence.</p>
     <h2>13. Contact</h2>
-    <p>Any question about these Terms: ${mail(L.contactEmail)}${L.discordInvite ? ` or on our <a href="${esc(L.discordInvite)}" target="_blank" rel="noopener">Discord server</a>` : ''}.</p>`);
+    <p>Any question about these Terms: ${mail(L.contactEmail)}${L.discordInvite ? ` or on our <a href="${esc(L.discordInvite)}" target="_blank" rel="noopener">Discord server</a>` : ''}.</p>`, 'Conditions d’utilisation');
     const privacy = () => legalPage('Privacy Policy', `How ${SITE} handles your personal data (GDPR).`, '/privacy', `
     <p>This policy explains what personal data <b>${esc(L.siteName)}</b> collects, why, and what your rights are, in accordance with the EU General Data Protection Regulation (GDPR).</p>
     <h2>1. Data controller</h2>
@@ -669,7 +723,7 @@
     <h2>10. Children</h2>
     <p>If you are under the age of digital consent in your country (15 in France), please ask a parent or legal guardian before submitting a time. A parent can ask us to delete a child's data at any time.</p>
     <h2>11. Changes</h2>
-    <p>We may update this policy. The date of the last update is shown at the top of this page.</p>`);
+    <p>We may update this policy. The date of the last update is shown at the top of this page.</p>`, 'Politique de confidentialité');
     const legal = () => legalPage('Legal Notice', `Legal notice of ${SITE}: publisher, hosting and credits.`, '/legal', `
     <h2>Publisher</h2>
     <p><b>${v(L.owner)}</b><br>${v(L.ownerAddress)}<br>Email: ${mail(L.contactEmail)}</p>
@@ -685,8 +739,8 @@
     <p>Track images: in-game course icons of Mario Kart 8 Deluxe, © Nintendo, obtained from the <a href="https://www.mariowiki.com" target="_blank" rel="noopener">Super Mario Wiki</a>.</p>` : ''}${L.partImages ? `
     <p>Combo icons (characters, bodies, tires, gliders): Mario Kart 8 Deluxe artwork, © Nintendo, obtained from the <a href="https://www.mariowiki.com" target="_blank" rel="noopener">Super Mario Wiki</a>.</p>` : ''}
     <p>Flags: <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noopener">flag-icons</a> (MIT licence). Fonts: Inter and Russo One (SIL Open Font License).</p>
-    <p>See also the <a href="/terms">Terms of Use</a> and the <a href="/privacy">Privacy Policy</a>.</p>`);
-    const points = () => legalPage('How points work', 'How the Mario Kart 8 Deluxe leaderboard points are calculated: 1,000 points for a record, proportional to the record time otherwise.', '/points', `
+    <p>See also the <a href="/terms">Terms of Use</a> and the <a href="/privacy">Privacy Policy</a>.</p>`, 'Mentions légales');
+    const pointsEn = () => legalPage('How points work', 'How the Mario Kart 8 Deluxe leaderboard points are calculated: 1,000 points for a record, proportional to the record time otherwise.', '/points', `
     <h2>On a track</h2>
     <p>For each track and engine class, only your <b>best approved time</b> counts. You earn:</p>
     <p style="font-size:17px"><b>points = 1,000 × record time ÷ your time</b></p>
@@ -704,11 +758,37 @@
     </ul>
     <p>When a new record is set, everyone's points on that track are recalculated.</p>`);
 
+    const points = () => (fr ? {
+      title: `Comment marchent les points${suffix}`,
+      description: 'Comment sont calculés les points du classement Mario Kart 8 Deluxe : 1 000 points pour un record, proportionnels au temps du record sinon.',
+      crumbs: [crumb('Comment marchent les points', h('/points'))],
+      html: `
+    <div class="page-head"><div><h1>Comment marchent les points</h1></div></div>
+    <article class="card legal">
+    <h2>Sur un circuit</h2>
+    <p>Pour chaque circuit et chaque cylindrée, seul ton <b>meilleur temps validé</b> compte. Tu gagnes :</p>
+    <p style="font-size:17px"><b>points = 1 000 × temps du record ÷ ton temps</b></p>
+    <ul>
+      <li>Le détenteur du record gagne <b>1 000</b> points.</li>
+      <li>Un temps 1 % plus lent que le record vaut environ <b>990</b> points.</li>
+      <li>Un temps 10 % plus lent vaut environ <b>909</b> points.</li>
+    </ul>
+    <p>Chaque circuit vaut autant, qu’il dure 1:30 ou 2:30.</p>
+    <h2>Classements</h2>
+    <ul>
+      <li><b>Joueurs</b> : somme de tes points sur tous les circuits — être rapide <i>et</i> jouer beaucoup de circuits sont tous les deux récompensés.</li>
+      <li><b>Pays</b> : somme des points de tous les joueurs de ce pays.</li>
+      <li><b>Régions</b> (Europe, Amérique du Nord, Amérique du Sud, Asie, Afrique, Océanie) : somme des points de tous les joueurs de cette partie du monde. Ta région est déduite de ton pays.</li>
+    </ul>
+    <p>Quand un nouveau record est établi, les points de tout le monde sur ce circuit sont recalculés.</p>
+    </article>`,
+    } : pointsEn());
+
     // Personal page: the browser fills it in (see app.js), search engines do not index it
     function account() {
       return {
-        title: `My account${suffix}`, description: `Log in to ${SITE} with Discord.`, crumbs: [], noindex: true,
-        html: '<div class="page-head"><div><h1>My account</h1><p>Loading…</p></div></div>',
+        title: `${tr('My account', 'Mon compte')}${suffix}`, description: tr(`Log in to ${SITE} with Discord.`, `Connexion à ${SITE} avec Discord.`), crumbs: [], noindex: true,
+        html: `<div class="page-head"><div><h1>${tr('My account', 'Mon compte')}</h1><p>${tr('Loading…', 'Chargement…')}</p></div></div>`,
       };
     }
 
@@ -722,38 +802,45 @@
 
     function notfound() {
       return {
-        title: `Page not found${suffix}`, description: 'This page does not exist.', crumbs: [], noindex: true,
-        html: `<div class="page-head"><div><h1>Page not found</h1></div></div>${empty('This page does not exist', ' <a href="/">Back to the home page</a>')}`,
+        title: `${tr('Page not found', 'Page introuvable')}${suffix}`, description: tr('This page does not exist.', 'Cette page n’existe pas.'), crumbs: [], noindex: true,
+        html: `<div class="page-head"><div><h1>${tr('Page not found', 'Page introuvable')}</h1></div></div>${empty(tr('This page does not exist', 'Cette page n’existe pas'), ` <a href="${h('/')}">${tr('Back to the home page', 'Retour à l’accueil')}</a>`)}`,
       };
     }
 
     // ---------- Events (contests) ----------
-    const utc = (sql) => `${new Date(`${sql.replace(' ', 'T')}Z`).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
-    const EVENT_HOW = {
+    const utc = (sql) => `${new Date(`${sql.replace(' ', 'T')}Z`).toLocaleString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
+    const EVENT_HOW = fr ? {
+      track: (e) => `Fais ton meilleur temps sur <a href="${url.track(e.track_id, e.cc)}">${esc(trackById[e.track_id]?.name)} ${e.cc}cc</a> et <a href="${url.submit(e.track_id)}">envoie-le</a> pendant le concours. Le meilleur temps validé gagne ; en cas d’égalité, le premier envoyé gagne.`,
+      progress: () => 'Envoie de nouveaux temps et améliore tes records : le joueur qui <b>gagne le plus de points</b> (150cc et 200cc confondus) pendant le concours l’emporte. Il faut au moins un temps validé envoyé pendant le concours.',
+      invites: () => 'Invite tes amis sur notre serveur Discord avec <b>ton propre lien d’invitation</b>. Chaque joueur invité qui arrive pendant le concours, lie un compte sur le site et obtient <b>un temps validé</b> compte pour toi.',
+      countries: () => 'Chaque point gagné pendant le concours par les joueurs d’un pays compte pour ce pays. Le pays qui <b>gagne le plus de points</b> l’emporte : son <b>meilleur contributeur</b> reçoit le lot et tous ses contributeurs obtiennent le rôle de champion sur Discord.',
+    } : {
       track: (e) => `Set your best time on <a href="${url.track(e.track_id, e.cc)}">${esc(trackById[e.track_id]?.name)} ${e.cc}cc</a> and <a href="${url.submit(e.track_id)}">submit it</a> during the contest. The fastest approved time wins; in case of a tie, the time submitted first wins.`,
       progress: () => 'Submit new times and improve your records: the player who <b>gains the most points</b> (150cc and 200cc together) during the contest wins. At least one approved time submitted during the contest is required.',
       invites: () => 'Invite your friends to our Discord server with <b>your own invite link</b>. Each invited player who joins during the contest, links an account on the site and gets <b>an approved time</b> counts for you.',
       countries: () => 'Every point gained during the contest by the players of a country counts for that country. The country that <b>gains the most points</b> wins: its <b>top contributor</b> receives the prize and all its contributors get the champion role on Discord.',
     };
-    const STATUS_LABEL = { running: '🟢 Running', reviewing: '⏱️ Submissions closed — results soon', ended: '🏁 Ended', cancelled: '❌ Cancelled' };
-    const eventCard = (e) => `<a class="card event-card" href="/events/${e.id}">
+    const STATUS_LABEL = fr ? { running: '🟢 En cours', reviewing: '⏱️ Envois fermés — résultats bientôt', ended: '🏁 Terminé', cancelled: '❌ Annulé' }
+      : { running: '🟢 Running', reviewing: '⏱️ Submissions closed — results soon', ended: '🏁 Ended', cancelled: '❌ Cancelled' };
+    const eventCard = (e) => `<a class="card event-card" href="${h(`/events/${e.id}`)}">
         <span class="event-emoji" aria-hidden="true">${e.emoji}</span>
         <span class="event-body"><b>${esc(e.title)}</b>
-          <span class="muted small">${STATUS_LABEL[e.status]} · ${e.status === 'running' ? `ends ${esc(utc(e.ends_at))}` : e.status === 'reviewing' ? `results ${esc(utc(e.results_at))}` : esc(utc(e.ends_at))}</span>
-          <span class="small">Prize: <b>${esc(e.prize)}</b>${e.winners.length ? ` · Winner: <b>${esc(e.winners[0].name)}</b>` : ''}</span></span></a>`;
+          <span class="muted small">${STATUS_LABEL[e.status]} · ${e.status === 'running' ? `${tr('ends', 'fin le')} ${esc(utc(e.ends_at))}` : e.status === 'reviewing' ? `${tr('results', 'résultats le')} ${esc(utc(e.results_at))}` : esc(utc(e.ends_at))}</span>
+          <span class="small">${tr('Prize', 'Lot')} : <b>${esc(e.prize)}</b>${e.winners.length ? ` · ${tr('Winner', 'Gagnant')} : <b>${esc(e.winners[0].name)}</b>` : ''}</span></span></a>`;
 
     function events(route, { list = [] }) {
       const live = list.filter((e) => e.status === 'running' || e.status === 'reviewing');
       const past = list.filter((e) => e.status === 'ended');
       return {
-        title: `Mario Kart 8 Deluxe contests and prizes${suffix}`,
-        description: 'Free Mario Kart 8 Deluxe time trial contests: track of the week, biggest progress, invitations and battle of countries, with prizes.',
-        crumbs: [crumb('Events', '/events')],
+        title: tr(`Mario Kart 8 Deluxe contests and prizes${suffix}`, `Concours Mario Kart 8 Deluxe avec lots${suffix}`),
+        description: tr('Free Mario Kart 8 Deluxe time trial contests: track of the week, biggest progress, invitations and battle of countries, with prizes.',
+          'Concours contre-la-montre Mario Kart 8 Deluxe gratuits : circuit de la semaine, plus grosse progression, invitations et bataille des pays, avec des lots.'),
+        crumbs: [crumb(tr('Events', 'Concours'), h('/events'))],
         html: `
-    <div class="page-head"><div><h1>Contests</h1><p>Free contests with prizes for the community. No purchase needed. <a class="player-link" href="/events/rules">Official rules</a></p></div></div>
-    <h2 class="section-title">Running now</h2>
-    ${live.length ? `<div class="event-list">${live.map(eventCard).join('')}</div>` : empty('No contest right now', 'Join our Discord to be told when the next one starts!')}
-    ${past.length ? `<h2 class="section-title">Past contests</h2><div class="event-list">${past.map(eventCard).join('')}</div>` : ''}`,
+    <div class="page-head"><div><h1>${tr('Contests', 'Concours')}</h1><p>${tr('Free contests with prizes for the community. No purchase needed.', 'Des concours gratuits avec des lots pour la communauté. Sans obligation d’achat.')} <a class="player-link" href="${h('/events/rules')}">${tr('Official rules', 'Règlement officiel')}</a></p></div></div>
+    <h2 class="section-title">${tr('Running now', 'En cours')}</h2>
+    ${live.length ? `<div class="event-list">${live.map(eventCard).join('')}</div>` : empty(tr('No contest right now', 'Aucun concours en ce moment'), tr('Join our Discord to be told when the next one starts!', 'Rejoins notre Discord pour être prévenu du prochain !'))}
+    ${past.length ? `<h2 class="section-title">${tr('Past contests', 'Concours passés')}</h2><div class="event-list">${past.map(eventCard).join('')}</div>` : ''}`,
       };
     }
 
@@ -761,42 +848,44 @@
       if (!e) return notfound();
       const done = e.status === 'ended';
       const medal = ['🥇', '🥈', '🥉'];
-      const scoreHead = { track: 'Time', progress: 'Points gained', invites: 'Invited players', countries: 'Points gained' }[e.type];
+      const scoreHead = fr ? { track: 'Temps', progress: 'Points gagnés', invites: 'Joueurs invités', countries: 'Points gagnés' }[e.type]
+        : { track: 'Time', progress: 'Points gained', invites: 'Invited players', countries: 'Points gained' }[e.type];
       return {
-        title: `${e.title} — Mario Kart 8 Deluxe contest${suffix}`,
-        description: `${e.title}: free Mario Kart 8 Deluxe contest, prize ${e.prize}. ${e.status === 'running' ? `Ends ${utc(e.ends_at)}.` : ''}`,
-        crumbs: [crumb('Events', '/events'), crumb(e.title, `/events/${e.id}`)],
+        title: tr(`${e.title} — Mario Kart 8 Deluxe contest${suffix}`, `${e.title} — Concours Mario Kart 8 Deluxe${suffix}`),
+        description: tr(`${e.title}: free Mario Kart 8 Deluxe contest, prize ${e.prize}. ${e.status === 'running' ? `Ends ${utc(e.ends_at)}.` : ''}`,
+          `${e.title} : concours Mario Kart 8 Deluxe gratuit, lot ${e.prize}. ${e.status === 'running' ? `Fin le ${utc(e.ends_at)}.` : ''}`),
+        crumbs: [crumb(tr('Events', 'Concours'), h('/events')), crumb(e.title, h(`/events/${e.id}`))],
         html: `
-    <div class="page-head"><div><p class="crumbs"><a class="player-link" href="/events">← Contests</a> · Contest #${e.id}</p>
+    <div class="page-head"><div><p class="crumbs"><a class="player-link" href="${h('/events')}">← ${tr('Contests', 'Concours')}</a> · ${tr('Contest', 'Concours')} #${e.id}</p>
       <h1>${e.emoji} ${esc(e.title)}</h1><p>${STATUS_LABEL[e.status]}</p></div></div>
     <div class="account-grid event-info">
-      <section class="card card-pad"><h2 class="card-title">How to take part</h2><p>${EVENT_HOW[e.type](e)}</p>
-        <p class="muted small">Free, no purchase needed. You need an account on the site linked to Discord to win. <a href="/events/rules">Official rules</a></p></section>
-      <section class="card card-pad"><h2 class="card-title">Prize</h2><p class="event-prize">${esc(e.prize)}</p>
-        <p class="muted small">${e.type === 'countries' ? 'For the top contributor of the winning country.' : `${e.winners_count} winner${e.winners_count > 1 ? 's' : ''}.`}</p>
-        <p class="small">Start: ${esc(utc(e.starts_at))}<br>End of submissions: <b>${esc(utc(e.ends_at))}</b><br>Results: ${esc(utc(e.results_at))}</p></section>
+      <section class="card card-pad"><h2 class="card-title">${tr('How to take part', 'Comment participer')}</h2><p>${EVENT_HOW[e.type](e)}</p>
+        <p class="muted small">${tr('Free, no purchase needed. You need an account on the site linked to Discord to win.', 'Gratuit, sans obligation d’achat. Il faut un compte sur le site lié à Discord pour gagner.')} <a href="${h('/events/rules')}">${tr('Official rules', 'Règlement officiel')}</a></p></section>
+      <section class="card card-pad"><h2 class="card-title">${tr('Prize', 'Lot')}</h2><p class="event-prize">${esc(e.prize)}</p>
+        <p class="muted small">${e.type === 'countries' ? tr('For the top contributor of the winning country.', 'Pour le meilleur contributeur du pays gagnant.') : tr(`${e.winners_count} winner${e.winners_count > 1 ? 's' : ''}.`, `${e.winners_count} gagnant${e.winners_count > 1 ? 's' : ''}.`)}</p>
+        <p class="small">${tr('Start', 'Début')} : ${esc(utc(e.starts_at))}<br>${tr('End of submissions', 'Fin des envois')} : <b>${esc(utc(e.ends_at))}</b><br>${tr('Results', 'Résultats')} : ${esc(utc(e.results_at))}</p></section>
     </div>
-    ${done ? `<h2 class="section-title">Winners</h2>${e.winners.length ? `<div class="card table-wrap"><table class="winners-table"><tbody>${e.winners.map((w) => `<tr>
+    ${done ? `<h2 class="section-title">${tr('Winners', 'Gagnants')}</h2>${e.winners.length ? `<div class="card table-wrap"><table class="winners-table"><tbody>${e.winners.map((w) => `<tr>
         <td>${medal[w.rank - 1] || w.rank}</td><td>${flag(w.country)}${w.player_id ? playerLink(w.player_id, w.name) : esc(w.name)}</td><td class="num time">${esc(w.score)}</td></tr>`).join('')}</tbody></table></div>`
-    : empty('No winner', 'No eligible participant.')}` : ''}
-    <h2 class="section-title">${done ? 'Final standings' : 'Live standings'} <span class="muted small">(${e.participants} participant${e.participants === 1 ? '' : 's'})</span></h2>
+    : empty(tr('No winner', 'Aucun gagnant'), tr('No eligible participant.', 'Aucun participant éligible.'))}` : ''}
+    <h2 class="section-title">${done ? tr('Final standings', 'Classement final') : tr('Live standings', 'Classement en direct')} <span class="muted small">(${e.participants} participant${e.participants === 1 ? '' : 's'})</span></h2>
     ${e.standings.length ? `<div class="card table-wrap"><table>
-      <thead><tr><th>#</th><th>${e.type === 'countries' ? 'Country' : 'Player'}</th><th class="num">${scoreHead}</th>${e.type === 'countries' ? '<th class="hide-sm">Players</th>' : ''}</tr></thead>
+      <thead><tr><th>#</th><th>${e.type === 'countries' ? tr('Country', 'Pays') : tr('Player', 'Joueur')}</th><th class="num">${scoreHead}</th>${e.type === 'countries' ? `<th class="hide-sm">${tr('Players', 'Joueurs')}</th>` : ''}</tr></thead>
       <tbody>${e.standings.map((r) => `<tr><td>${rank(r.rank)}</td>
         <td>${flag(r.country)}${r.player_id ? playerLink(r.player_id, r.name) : esc(r.name)}</td>
         <td class="num time">${esc(r.display)}</td>${e.type === 'countries' ? `<td class="hide-sm muted">${esc(r.detail || '')}</td>` : ''}</tr>`).join('')}</tbody></table></div>`
-    : empty('No participant yet', e.status === 'running' ? 'Be the first!' : '')}`,
+    : empty(tr('No participant yet', 'Aucun participant pour l’instant'), e.status === 'running' ? tr('Be the first!', 'Sois le premier !') : '')}`,
       };
     }
 
     function eventRules(route, { reviewHours = 24 }) {
       const o = v(L.owner); const contact = mail(L.contactEmail);
       return {
-        title: `Contest rules${suffix}`,
-        description: `Official rules of the ${SITE} contests: free entry, no purchase, cash prizes.`,
-        crumbs: [crumb('Events', '/events'), crumb('Contest rules', '/events/rules')],
+        title: `${tr('Contest rules', 'Règlement des concours')}${suffix}`, noindex: fr,
+        description: tr(`Official rules of the ${SITE} contests: free entry, no purchase, cash prizes.`, `Règlement officiel des concours ${SITE} : gratuits, sans obligation d’achat, lots en argent.`),
+        crumbs: [crumb(tr('Events', 'Concours'), h('/events')), crumb(tr('Contest rules', 'Règlement'), h('/events/rules'))],
         html: `
-    <div class="page-head"><div><h1>Contest rules</h1><p>Last updated: ${longDate(L.updated)} · <a class="player-link" href="#fr">Version française</a></p></div></div>
+    <div class="page-head"><div><h1>${tr('Contest rules', 'Règlement des concours')}</h1><p>${tr('Last updated', 'Dernière mise à jour')} : ${longDate(L.updated)} · <a class="player-link" href="#fr">Version française</a></p></div></div>
     <article class="card legal">
     <h2>1. Organizer</h2>
     <p>The contests are organized by ${o}, ${v(L.ownerAddress)} (contact: ${contact}), publisher of ${esc(L.siteName)} (${esc(L.siteUrl)}), a free, non-commercial, fan-made website. They are not sponsored, endorsed or administered by Nintendo, Discord or Reddit.</p>
@@ -862,12 +951,12 @@
       if (crumbs.length) {
         jsonLd.push({
           '@context': 'https://schema.org', '@type': 'BreadcrumbList',
-          itemListElement: [crumb('Home', '/'), ...crumbs].map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: `${L.siteUrl}${c.path}` })),
+          itemListElement: [crumb(tr('Home', 'Accueil'), h('/')), ...crumbs].map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: `${L.siteUrl}${c.path}` })),
         });
       }
       return { ...p, jsonLd, canonical: `${L.siteUrl}${canonicalPath(route)}` };
     }
 
-    return { parseRoute, canonicalPath, fromLegacyHash, page, url, esc, fmt, regionName, countryName, countryOptions, flag, DISCORD_ICON, comboCell, partPicker, PART_KINDS };
+    return { lang, tr, h, parseRoute, canonicalPath, fromLegacyHash, page, url, esc, fmt, regionName, countryName, countryOptions, flag, DISCORD_ICON, comboCell, partPicker, PART_KINDS };
   };
 }));

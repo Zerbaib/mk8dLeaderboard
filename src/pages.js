@@ -13,20 +13,52 @@ const version = (file) => crypto.createHash('sha1').update(fs.readFileSync(path.
 // The CSS is put directly in the page (no render-blocking request); scripts get a version for long caching
 const CSS = fs.readFileSync(path.join(PUBLIC, 'style.css'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '').replace(/\s{2,}/g, ' ');
-const TEMPLATE = fs.readFileSync(path.join(__dirname, 'template.html'), 'utf8')
+const TEMPLATE_EN = fs.readFileSync(path.join(__dirname, 'template.html'), 'utf8')
   .replace('<!--STYLE-->', () => `<style>${CSS}</style>`)
   .replace('<!--V_RENDER-->', version('render.js'))
   .replace('<!--V_APP-->', version('app.js'))
   // Logos get a version too, so browsers can keep them for a year
   .replace(/\/(logo-\d+\.webp)/g, (m, f) => `/${f}?v=${version(f)}`);
 
+// French template: same page with the menus translated and the links under /fr
+const FR_TEXT = [
+  ['<html lang="en">', '<html lang="fr">'],
+  ['aria-label="MK8DX Times home"', 'aria-label="Accueil MK8DX Times"'],
+  ['class="brand" href="/"', 'class="brand" href="/fr"'],
+  ['aria-label="Main"', 'aria-label="Menu principal"'],
+  ['href="/tracks" data-nav="tracks">Tracks', 'href="/fr/tracks" data-nav="tracks">Circuits'],
+  ['href="/players" data-nav="players">Players', 'href="/fr/players" data-nav="players">Joueurs'],
+  ['href="/countries" data-nav="countries">Countries', 'href="/fr/countries" data-nav="countries">Pays'],
+  ['href="/regions" data-nav="regions">Regions', 'href="/fr/regions" data-nav="regions">Régions'],
+  ['href="/events" data-nav="events">Events', 'href="/fr/events" data-nav="events">Concours'],
+  ['href="/account" id="accountLink" data-nav="account">Log in', 'href="/fr/account" id="accountLink" data-nav="account">Connexion'],
+  ['href="/submit"><span class="long">Submit a time</span><span class="short">+ Time</span>', 'href="/fr/submit"><span class="long">Envoyer un temps</span><span class="short">+ Temps</span>'],
+  ['aria-label="Legal"', 'aria-label="Informations légales"'],
+  ['href="/terms">Terms of Use', 'href="/fr/terms">Conditions d’utilisation'],
+  ['href="/privacy">Privacy Policy', 'href="/fr/privacy">Confidentialité'],
+  ['href="/legal">Legal Notice', 'href="/fr/legal">Mentions légales'],
+  ['href="/points">How points work', 'href="/fr/points">Calcul des points'],
+  ['id="cookieSettings">Cookie settings', 'id="cookieSettings">Gestion des cookies'],
+  ['Unofficial fan-made community leaderboard. Not affiliated with, endorsed or sponsored by Nintendo.', 'Classement communautaire non officiel, réalisé par des fans. Non affilié à Nintendo, ni approuvé ou sponsorisé par Nintendo.'],
+  ['Mario Kart is a trademark of Nintendo. All trademarks belong to their respective owners.', 'Mario Kart est une marque de Nintendo. Toutes les marques appartiennent à leurs propriétaires respectifs.'],
+];
+const TEMPLATE_FR = FR_TEXT.reduce((t, [en, fr]) => {
+  if (!t.includes(en)) throw new Error(`template.html: "${en}" not found for the French version`);
+  return t.replace(en, fr);
+}, TEMPLATE_EN);
+const TEMPLATES = { en: TEMPLATE_EN, fr: TEMPLATE_FR };
+
 module.exports = function createPages(meta) {
-  const R = createRenderer(meta);
+  // One renderer per language; R (English) parses the routes of both
+  const Rs = { en: createRenderer(meta, 'en'), fr: createRenderer(meta, 'fr') };
+  const R = Rs.en;
+  const langOf = (route) => (route && route.lang === 'fr' ? 'fr' : 'en');
   const base = meta.legal.siteUrl;
   const esc = R.esc;
 
   // Data needed by each view (the same data is served to the browser by /api/page)
   function loadData(route) {
+    const RL = Rs[langOf(route)];
     switch (route.view) {
       case 'home': return { recent: store.recentRecords(12), stats: store.stats() };
       case 'tracks': return { records: store.worldRecords({ cc: route.cc }) };
@@ -39,7 +71,7 @@ module.exports = function createPages(meta) {
         if (!p) p = store.db.prepare('SELECT id, name FROM players').all().find((x) => x.name.toLowerCase() === route.name.toLowerCase());
         if (!p && /^\d+$/.test(route.name)) p = store.db.prepare('SELECT id, name FROM players WHERE id = ?').get(Number(route.name));
         if (!p) return null;
-        if (p.name.toLowerCase() !== route.name.toLowerCase() || route.name !== route.name.toLowerCase()) return { redirect: R.url.player(p.name, route.cc) };
+        if (p.name.toLowerCase() !== route.name.toLowerCase() || route.name !== route.name.toLowerCase()) return { redirect: RL.url.player(p.name, route.cc) };
         return store.playerProfile(p.id);
       }
       case 'countries': return { rows: store.countryRanking({ cc: route.cc }) };
@@ -57,8 +89,8 @@ module.exports = function createPages(meta) {
     if (route.redirect) return { status: 301, redirect: route.redirect };
     let data = loadData(route);
     if (data?.redirect) return { status: 301, redirect: data.redirect };
-    if (!data) { route = { view: 'notfound' }; data = {}; }
-    return { status: route.view === 'notfound' ? 404 : 200, route, data };
+    if (!data) { route = { view: 'notfound', lang: route.lang }; data = {}; }
+    return { status: route.view === 'notfound' ? 404 : 200, route, data, search: search || '' };
   }
 
   // JSON inside <script>: "<" is escaped so the content can never close the tag
@@ -66,17 +98,28 @@ module.exports = function createPages(meta) {
 
   function html(resolved) {
     const { route, data } = resolved;
-    const p = R.page(route, data);
+    const lang = langOf(route);
+    const RL = Rs[lang];
+    const p = RL.page(route, data);
+    // The same page in the other language (hreflang for search engines, and the language switch)
+    const paths = { en: Rs.en.canonicalPath(route), fr: Rs.fr.canonicalPath(route) };
+    const other = lang === 'fr' ? 'en' : 'fr';
     // Preview image made for this page (track record, player stats…), or the generic one
     let ogImage = `${base}/og-image.png`;
     if (og.enabled && !p.noindex) {
-      try { ogImage = `${base}${og.urlFor(R.canonicalPath(route), og.specFor(route, data, p, R, meta))}`; } catch (e) { console.error('[og]', e.message); }
+      try { ogImage = `${base}${og.urlFor(RL.canonicalPath(route), og.specFor(route, data, p, RL, meta))}`; } catch (e) { console.error('[og]', e.message); }
     }
     const head = [
       `<title>${esc(p.title)}</title>`,
       `<meta name="description" content="${esc(p.description)}">`,
       p.noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(p.canonical)}">`,
+      ...(p.noindex || route.view === 'notfound' ? [] : [
+        `<link rel="alternate" hreflang="en" href="${esc(base + paths.en)}">`,
+        `<link rel="alternate" hreflang="fr" href="${esc(base + paths.fr)}">`,
+        `<link rel="alternate" hreflang="x-default" href="${esc(base + paths.en)}">`,
+      ]),
       '<meta property="og:type" content="website">',
+      `<meta property="og:locale" content="${lang === 'fr' ? 'fr_FR' : 'en_US'}">`,
       `<meta property="og:site_name" content="${esc(meta.legal.siteName)}">`,
       `<meta property="og:title" content="${esc(p.title)}">`,
       `<meta property="og:description" content="${esc(p.description)}">`,
@@ -91,7 +134,13 @@ module.exports = function createPages(meta) {
       ...p.jsonLd.map((j) => `<script type="application/ld+json">${safeJson(j)}</script>`),
     ].join('\n  ');
     const section = { track: 'tracks', player: 'players', event: 'events', eventRules: 'events' }[route.view] || route.view;
-    return TEMPLATE
+    // Language switch: same page (filters included) in the other language
+    const q = resolved.search || '';
+    const switchHref = (route.view === 'notfound' ? (other === 'fr' ? '/fr' : '/') : paths[other].split('?')[0]) + q;
+    const langLink = `<a class="lang-link" id="langSwitch" href="${esc(switchHref)}" hreflang="${other}" lang="${other}" title="${other === 'fr' ? 'Version française' : 'English version'}" aria-label="${other === 'fr' ? 'Version française' : 'English version'}">${other.toUpperCase()}</a>`;
+    return TEMPLATES[lang]
+      .replace('<!--LANG-->', () => langLink)
+      .replace('<!--LANG_FOOTER-->', () => `<a class="lang-footer" href="${esc(switchHref)}" hreflang="${other}" lang="${other}">${other === 'fr' ? 'Version française' : 'English version'}</a>`)
       .replace('<!--HEAD-->', () => head)
       .replace(`data-nav="${section}"`, `data-nav="${section}" class="active" aria-current="page"`)
       .replace('<!--APP-->', () => p.html)
@@ -101,7 +150,13 @@ module.exports = function createPages(meta) {
   // ---------- sitemap.xml ----------
   function sitemap() {
     const urls = [];
-    const add = (loc, lastmod, priority) => urls.push({ loc: `${base}${loc}`, lastmod, priority });
+    // Each page in English and in French, each listing both versions (hreflang)
+    const fr = (loc) => (loc === '/' ? '/fr' : `/fr${loc}`);
+    const add = (loc, lastmod, priority, frToo = true) => {
+      const alt = frToo ? [['en', loc], ['fr', fr(loc)], ['x-default', loc]] : [];
+      urls.push({ loc: `${base}${loc}`, lastmod, priority, alt });
+      if (frToo) urls.push({ loc: `${base}${fr(loc)}`, lastmod, priority, alt });
+    };
     const day = (d) => (d ? d.slice(0, 10) : undefined);
 
     const lastByTrack = Object.fromEntries(store.db.prepare(`SELECT track_id || ':' || cc AS k, MAX(reviewed_at) AS d
@@ -119,11 +174,13 @@ module.exports = function createPages(meta) {
     store.db.prepare(`SELECT p.id, p.name, MAX(s.reviewed_at) AS d FROM players p
       JOIN submissions s ON s.player_id = p.id AND s.status = 'approved' GROUP BY p.id ORDER BY p.id`).all()
       .forEach((p) => add(R.url.player(p.name), day(p.d), '0.5'));
-    ['/submit', '/points', '/terms', '/privacy', '/legal', '/events', '/events/rules'].forEach((u) => add(u, undefined, '0.3'));
+    ['/submit', '/points', '/events'].forEach((u) => add(u, undefined, '0.3'));
+    // Legal texts and contest rules only exist in English (the French pages are not indexed)
+    ['/terms', '/privacy', '/legal', '/events/rules'].forEach((u) => add(u, undefined, '0.3', false));
 
     return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<priority>${u.priority}</priority></url>`).join('\n')}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.alt.map(([l, h]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${esc(base + h)}"/>`).join('')}${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<priority>${u.priority}</priority></url>`).join('\n')}
 </urlset>
 `;
   }
@@ -141,10 +198,11 @@ Sitemap: ${base}/sitemap.xml
   async function ogImage(pathname, search) {
     const resolved = resolve(pathname === '/home' ? '/' : pathname, search);
     if (resolved.status !== 200) return null;
-    const p = R.page(resolved.route, resolved.data);
+    const RL = Rs[langOf(resolved.route)];
+    const p = RL.page(resolved.route, resolved.data);
     if (p.noindex) return null;
-    return og.image(og.specFor(resolved.route, resolved.data, p, R, meta));
+    return og.image(og.specFor(resolved.route, resolved.data, p, RL, meta));
   }
 
-  return { resolve, html, sitemap, robots, R, ogImage };
+  return { resolve, html, sitemap, robots, R, Rs, ogImage };
 };
