@@ -510,7 +510,7 @@ async function viewAccount(route) {
     <div class="account-grid">
       <section class="card card-pad">
         <h2 class="card-title">Profile</h2>
-        <p>${R.flag(p.country)}${esc(R.countryName(p.country))} · <a class="player-link" href="${url.player(p.id)}">View my public profile ›</a></p>
+        <p>${R.flag(p.country)}${esc(R.countryName(p.country))} · <a class="player-link" href="${url.player(p.name)}">View my public profile ›</a></p>
         <form id="rename" novalidate>
           <div id="msg-name"></div>
           <label for="name">Player name</label>
@@ -774,7 +774,7 @@ async function viewAdmin() {
         ${st.latestAccounts.length ? `<div class="card table-wrap"><table>
           <thead><tr><th>Player</th><th class="hide-sm">Discord</th><th>Created</th><th class="hide-sm">Last seen</th></tr></thead>
           <tbody>${st.latestAccounts.map((a) => `<tr>
-            <td>${R.flag(a.country)}<a class="player-link" href="${url.player(a.id)}">${esc(a.name)}</a></td>
+            <td>${R.flag(a.country)}<a class="player-link" href="${url.player(a.name)}">${esc(a.name)}</a></td>
             <td class="hide-sm muted">${a.discord_name ? `@${esc(a.discord_name)}` : '—'}</td>
             <td class="muted">${esc((a.created || '').slice(0, 10))}</td>
             <td class="hide-sm muted">${ago(a.last_seen)}</td></tr>`).join('')}</tbody></table></div>`

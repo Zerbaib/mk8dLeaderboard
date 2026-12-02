@@ -31,7 +31,16 @@ module.exports = function createPages(meta) {
       case 'tracks': return { records: store.worldRecords({ cc: route.cc }) };
       case 'track': return { rows: store.trackLeaderboard({ trackId: route.id, cc: route.cc, country: route.country || undefined, region: route.region || undefined }) };
       case 'players': return { rows: store.playerRanking({ cc: route.cc, country: route.country || undefined, region: route.region || undefined }) };
-      case 'player': return store.playerProfile(route.id);
+      case 'player': {
+        // By name (case-insensitive); old numeric URLs (/player/1) are redirected to the name
+        let p = store.db.prepare('SELECT id, name FROM players WHERE name = ? COLLATE NOCASE').get(route.name);
+        // Non-ASCII names (é, ö…): SQLite only ignores the case of ASCII letters
+        if (!p) p = store.db.prepare('SELECT id, name FROM players').all().find((x) => x.name.toLowerCase() === route.name.toLowerCase());
+        if (!p && /^\d+$/.test(route.name)) p = store.db.prepare('SELECT id, name FROM players WHERE id = ?').get(Number(route.name));
+        if (!p) return null;
+        if (p.name.toLowerCase() !== route.name.toLowerCase() || route.name !== route.name.toLowerCase()) return { redirect: R.url.player(p.name, route.cc) };
+        return store.playerProfile(p.id);
+      }
       case 'countries': return { rows: store.countryRanking({ cc: route.cc }) };
       case 'regions': return { rows: store.regionRanking({ cc: route.cc }) };
       case 'events': return { list: events.listEvents(30).map((e) => events.publicEvent(e, 0)) };
@@ -46,6 +55,7 @@ module.exports = function createPages(meta) {
     let route = R.parseRoute(pathname, search);
     if (route.redirect) return { status: 301, redirect: route.redirect };
     let data = loadData(route);
+    if (data?.redirect) return { status: 301, redirect: data.redirect };
     if (!data) { route = { view: 'notfound' }; data = {}; }
     return { status: route.view === 'notfound' ? 404 : 200, route, data };
   }
@@ -101,9 +111,9 @@ module.exports = function createPages(meta) {
       add(R.url.regions(cc), day(lastAll), '0.6');
       meta.tracks.forEach((t) => add(R.url.track(t.id, cc), day(lastByTrack[`${t.id}:${cc}`]), '0.8'));
     }
-    store.db.prepare(`SELECT p.id, MAX(s.reviewed_at) AS d FROM players p
+    store.db.prepare(`SELECT p.id, p.name, MAX(s.reviewed_at) AS d FROM players p
       JOIN submissions s ON s.player_id = p.id AND s.status = 'approved' GROUP BY p.id ORDER BY p.id`).all()
-      .forEach((p) => add(R.url.player(p.id), day(p.d), '0.5'));
+      .forEach((p) => add(R.url.player(p.name), day(p.d), '0.5'));
     ['/submit', '/points', '/terms', '/privacy', '/legal', '/events', '/events/rules'].forEach((u) => add(u, undefined, '0.3'));
 
     return `<?xml version="1.0" encoding="UTF-8"?>
