@@ -575,7 +575,10 @@ const kvSet = (key, value) => db.prepare('INSERT INTO kv (key, value) VALUES (?,
 // Discord accounts that should have each role, computed from the approved times
 function roleHolders() {
   const ids = (sql) => new Set(db.prepare(sql).all().map((r) => r.discord_id));
-  const verified = ids('SELECT discord_id FROM players WHERE discord_id IS NOT NULL');
+  // Verified: a player linked to Discord, or someone who proved their Discord with /verif on a time not rejected
+  // (a first time is still pending: the player is only created when it is approved)
+  const verified = ids(`SELECT discord_id FROM players WHERE discord_id IS NOT NULL
+    UNION SELECT discord_id FROM submissions WHERE discord_id IS NOT NULL AND verified_at IS NOT NULL AND status != 'rejected'`);
   // Current record (rank 1, ties included) / top 10 on at least one track and class
   const wr = ids(`${BEST_CTE} SELECT DISTINCT p.discord_id FROM scored JOIN players p ON p.id = scored.player_id
     WHERE world_rank = 1 AND p.discord_id IS NOT NULL`);
