@@ -93,7 +93,6 @@
     };
     const hasCombo = (r) => PART_KINDS.some(([k]) => r[k]);
     const comboCell = (r) => (hasCombo(r) ? `<span class="combo">${PART_KINDS.map(([k]) => partIcon(r[k])).join('')}</span>` : '<span class="muted">—</span>');
-    const comboText = (r) => PART_KINDS.map(([k]) => partById[r[k]]?.name).filter(Boolean).join(' · ');
 
     const recordsPill = (n) => (n ? `<span class="pill pill-wr">🏆 ${n}</span>` : '0');
     const empty = (title, text) => `<div class="card empty"><b>${title}</b>${text}</div>`;
@@ -107,7 +106,8 @@
       if (points.length < 2) return '';
       const W = 640; const H = 220; const P = { l: 64, r: 16, t: 14, b: 28 };
       const xs = points.map((p) => sqlDate(p.date).getTime());
-      const x0 = xs[0]; const x1 = Math.max(xs[xs.length - 1], Date.now()); const xr = (x1 - x0) || 1;
+      // The chart ends at the last time: no line drawn past it
+      const x0 = xs[0]; const x1 = xs[xs.length - 1]; const xr = (x1 - x0) || 1;
       const ys = points.map((p) => p.time_ms);
       const lo = Math.min(...ys); const hi = Math.max(...ys); const pad = Math.max((hi - lo) * 0.12, 50);
       const y0 = lo - pad; const y1 = hi + pad;
@@ -115,12 +115,11 @@
       const Y = (ms) => P.t + ((y1 - ms) / (y1 - y0)) * (H - P.t - P.b); // faster times lower on the chart
       let d = `M${X(xs[0]).toFixed(1)},${Y(ys[0]).toFixed(1)}`;
       for (let i = 1; i < points.length; i++) d += `H${X(xs[i]).toFixed(1)}V${Y(ys[i]).toFixed(1)}`;
-      d += `H${X(x1).toFixed(1)}`;
       // Round tick values (0.5 s, 1 s, 2 s, 5 s…)
       const step = [100, 200, 500, 1000, 2000, 5000, 10000, 20000, 30000, 60000].find((v) => (y1 - y0) / v <= 5) || 60000;
       const ticks = []; for (let t = Math.ceil(y0 / step) * step; t <= y1; t += step) ticks.push(t);
       const tickLabel = (t) => fmt(t).replace(/\.?0+$/, '');
-      const xTicks = xr > 86400000 ? [x0, x0 + xr / 2, x1] : [x0];
+      const xTicks = xr > 2 * 86400000 ? [x0, x0 + xr / 2, x1] : xr > 0 ? [x0, x1] : [x0];
       return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(caption)}">
         ${ticks.map((t) => `<line class="grid" x1="${P.l}" x2="${W - P.r}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}"/><text class="axis" x="${P.l - 8}" y="${(Y(t) + 4).toFixed(1)}" text-anchor="end">${tickLabel(t)}</text>`).join('')}
         ${xTicks.map((t, i) => `<text class="axis" x="${X(t).toFixed(1)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">${shortDate(new Date(t).toISOString().replace('T', ' ').slice(0, 19))}</text>`).join('')}
@@ -362,18 +361,15 @@
     }
 
     // Combos used by the fastest players of a track (full combos, then the most used part of each kind)
+    // Most used part of each kind among the top 10 times of the track
     function topCombos(t, cc, rows) {
-      const withCombo = rows.filter(hasCombo);
-      if (!withCombo.length) return '';
-      const top = withCombo.slice(0, 10);
-      const count = (k) => { const c = {}; withCombo.forEach((r) => { if (r[k]) c[r[k]] = (c[r[k]] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0]; };
-      return `<h2 class="section-title">${tr(`Best combos for ${esc(t.name)} ${cc}cc`, `Meilleurs combos sur ${esc(t.name)} ${cc}cc`)}</h2>
+      const top = rows.slice(0, 10).filter(hasCombo);
+      if (!top.length) return '';
+      const count = (k) => { const c = {}; top.forEach((r) => { if (r[k]) c[r[k]] = (c[r[k]] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0]; };
+      const MOST = { character: 'Personnage le plus utilisé', body: 'Carrosserie la plus utilisée', tires: 'Roues les plus utilisées', glider: 'Aile la plus utilisée' };
+      return `<h2 class="section-title">${tr(`Best combo for ${esc(t.name)} ${cc}cc`, `Meilleur combo sur ${esc(t.name)} ${cc}cc`)} <span class="muted small">${tr('(top 10)', '(top 10)')}</span></h2>
     <div class="combo-grid">${PART_KINDS.map(([k, label]) => { const best = count(k); return best ? `<div class="card combo-stat">${partIcon(best[0], 'part part-lg')}
-        <span><span class="muted small">${tr(`Most used ${label.toLowerCase()}`, ({ character: 'Personnage le plus utilisé', body: 'Carrosserie la plus utilisée', tires: 'Roues les plus utilisées', glider: 'Aile la plus utilisée' })[k])}</span><b>${esc(partById[best[0]]?.name)}</b><span class="muted small">${tr(`${best[1]} of ${withCombo.length} player${withCombo.length > 1 ? 's' : ''}`, `${best[1]} joueur${best[1] > 1 ? 's' : ''} sur ${withCombo.length}`)}</span></span></div>` : ''; }).join('')}</div>
-    <div class="card table-wrap"><table><thead><tr><th>#</th><th>${tr('Player', 'Joueur')}</th><th>Combo</th><th class="num">${tr('Time', 'Temps')}</th></tr></thead>
-      <tbody>${top.map((r) => `<tr><td>${rank(r.world_rank)}</td><td>${flag(r.country)}${playerLink(r.player_id, r.name, cc)}</td>
-        <td><span class="combo">${PART_KINDS.map(([k]) => partIcon(r[k])).join('')}</span> <span class="muted small hide-sm">${esc(comboText(r))}</span></td>
-        <td class="num time">${fmt(r.time_ms)}</td></tr>`).join('')}</tbody></table></div>`;
+        <span><span class="muted small">${tr(`Most used ${label.toLowerCase()}`, MOST[k])}</span><b>${esc(partById[best[0]]?.name)}</b><span class="muted small">${tr(`${best[1]} of ${top.length} player${top.length > 1 ? 's' : ''} in the top 10`, `${best[1]} joueur${best[1] > 1 ? 's' : ''} sur ${top.length} du top 10`)}</span></span></div>` : ''; }).join('')}</div>`;
     }
 
     function players(route, { rows }) {
