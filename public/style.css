@@ -433,3 +433,5 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .combo-row td { background: var(--bg-2); }
 .combo-form .combo-pickers { margin-bottom: 10px; }
 .combo-form .tp-list { max-height: 260px; }
+/* In the account table the list opens inside the row: a floating list would be cut by the table's scroll box */
+.combo-form .tp-panel { position: static; min-width: 0; margin-top: 6px; }
