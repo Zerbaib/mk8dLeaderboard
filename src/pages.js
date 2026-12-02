@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const store = require('./db');
 const events = require('./events');
+const og = require('./og');
 const createRenderer = require('../public/render');
 
 const crypto = require('crypto');
@@ -66,7 +67,11 @@ module.exports = function createPages(meta) {
   function html(resolved) {
     const { route, data } = resolved;
     const p = R.page(route, data);
-    const ogImage = `${base}/og-image.png`;
+    // Preview image made for this page (track record, player stats…), or the generic one
+    let ogImage = `${base}/og-image.png`;
+    if (og.enabled && !p.noindex) {
+      try { ogImage = `${base}${og.urlFor(R.canonicalPath(route), og.specFor(route, data, p, R, meta))}`; } catch (e) { console.error('[og]', e.message); }
+    }
     const head = [
       `<title>${esc(p.title)}</title>`,
       `<meta name="description" content="${esc(p.description)}">`,
@@ -132,5 +137,14 @@ Sitemap: ${base}/sitemap.xml
 `;
   }
 
-  return { resolve, html, sitemap, robots, R };
+  // PNG preview of a page, for /og/<path>.png
+  async function ogImage(pathname, search) {
+    const resolved = resolve(pathname === '/home' ? '/' : pathname, search);
+    if (resolved.status !== 200) return null;
+    const p = R.page(resolved.route, resolved.data);
+    if (p.noindex) return null;
+    return og.image(og.specFor(resolved.route, resolved.data, p, R, meta));
+  }
+
+  return { resolve, html, sitemap, robots, R, ogImage };
 };

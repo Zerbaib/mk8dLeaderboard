@@ -116,6 +116,19 @@ const pages = createPages(META);
 app.get('/api/meta', (req, res) => res.json(META));
 
 // ---------- Search engines ----------
+// Preview images of the pages for social networks (see src/og.js)
+app.get(/^\/og\/(.+)\.png$/, async (req, res) => {
+  const fallback = () => res.redirect(302, '/og-image.png');
+  try {
+    const q = new URLSearchParams(req.query); q.delete('v');
+    const png = await pages.ogImage(`/${req.params[0]}`, q.toString() ? `?${q}` : '');
+    if (!png) return fallback();
+    res.set('Cache-Control', 'public, max-age=86400').type('png').send(png);
+  } catch (e) {
+    console.error('[og] Preview image failed:', e.message);
+    fallback();
+  }
+});
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(pages.robots()));
 app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(pages.sitemap()));
 
