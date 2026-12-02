@@ -58,6 +58,20 @@
     const trackImage = (t, cls = 'track-img') => (t.image
       ? `<span class="${cls}"><img src="${esc(t.image)}" alt="" loading="lazy" decoding="async"></span>`
       : `<span class="${cls} track-ph" style="--c:${cupColor(t)}" aria-hidden="true"><b>${esc(initials(t.name))}</b></span>`);
+    // ---------- Combos (character, body, tires, glider) ----------
+    const PART_KINDS = [['character', 'Character'], ['body', 'Body'], ['tires', 'Tires'], ['glider', 'Glider']];
+    const partById = {};
+    Object.values(meta.parts || {}).forEach((list) => list.forEach((p) => { partById[p.id] = p; }));
+    const partIcon = (id, cls = 'part') => {
+      const p = partById[id];
+      if (!p) return '';
+      return p.image ? `<img class="${cls}" src="${esc(p.image)}" alt="${esc(p.name)}" title="${esc(p.name)}" width="28" height="28" loading="lazy" decoding="async">`
+        : `<span class="${cls} part-ph" title="${esc(p.name)}">${esc(p.name.slice(0, 2))}</span>`;
+    };
+    const hasCombo = (r) => PART_KINDS.some(([k]) => r[k]);
+    const comboCell = (r) => (hasCombo(r) ? `<span class="combo">${PART_KINDS.map(([k]) => partIcon(r[k])).join('')}</span>` : '<span class="muted">—</span>');
+    const comboText = (r) => PART_KINDS.map(([k]) => partById[r[k]]?.name).filter(Boolean).join(' · ');
+
     const recordsPill = (n) => (n ? `<span class="pill pill-wr">🏆 ${n}</span>` : '0');
     const empty = (title, text) => `<div class="card empty"><b>${title}</b>${text}</div>`;
     const sqlDate = (d) => new Date(`${String(d).replace(' ', 'T')}Z`);
@@ -280,16 +294,17 @@
         ${rank(i + 1)}<div class="name">${flag(top[i].country)}${playerLink(top[i].player_id, top[i].name, cc)}</div>
         <div class="time">${fmt(top[i].time_ms)}</div><div class="gap">${gap(top[i].time_ms, top[0].time_ms) || 'Record'}</div></div>`).join('')}</div>` : ''}
     ${rows.length ? `<div class="card table-wrap"><table>
-      <thead><tr><th>#</th><th>Player</th><th class="hide-sm">Region</th><th class="num">Time</th><th class="num hide-sm">Gap</th><th class="num">Points</th><th>Proof</th></tr></thead>
+      <thead><tr><th>#</th><th>Player</th><th class="hide-sm">Combo</th><th class="num">Time</th><th class="num hide-sm">Gap</th><th class="num">Points</th><th>Proof</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr>
         <td>${rank(filtered ? i + 1 : r.world_rank)}</td>
         <td>${flag(r.country)}${playerLink(r.player_id, r.name, cc)}${filtered ? ` <span class="pill">${ordinal(r.world_rank)} worldwide</span>` : ''}</td>
-        <td class="hide-sm muted">${esc(regionName(r.region))}</td>
+        <td class="hide-sm">${comboCell(r)}</td>
         <td class="num time">${fmt(r.time_ms)}</td>
         <td class="num gap hide-sm">${gap(r.time_ms, rows[0].time_ms)}</td>
         <td class="num">${num(r.points)}</td>
         <td>${proofCell(r)}</td></tr>`).join('')}</tbody></table></div>`
     : empty('No approved times', `No ${cc}cc time yet${filtered ? ' for this filter' : ''}. <a href="${url.submit(t.id)}">Submit yours!</a>`)}
+    ${!filtered ? topCombos(t, cc, rows) : ''}
     ${!filtered && history && history.length ? `<h2 class="section-title">${esc(t.name)} ${cc}cc record history</h2>
     <div class="card card-pad history">${progressChart(history.map((h) => ({ ...h, label: h.name })), `World record progression on ${t.name} ${cc}cc`)}
       <div class="table-wrap"><table><thead><tr><th>Date</th><th>Player</th><th class="num">Record</th><th class="num">Improvement</th></tr></thead>
@@ -298,6 +313,21 @@
         <td class="num gap">${h.improvement ? `−${secs(h.improvement)}` : 'First record'}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
     <p class="see-also">See also: <a href="${url.track(t.id, other)}">${esc(t.name)} ${other}cc leaderboard</a> · <a href="${url.tracks(cc)}">all ${cc}cc track records</a></p>`,
       };
+    }
+
+    // Combos used by the fastest players of a track (full combos, then the most used part of each kind)
+    function topCombos(t, cc, rows) {
+      const withCombo = rows.filter(hasCombo);
+      if (!withCombo.length) return '';
+      const top = withCombo.slice(0, 10);
+      const count = (k) => { const c = {}; withCombo.forEach((r) => { if (r[k]) c[r[k]] = (c[r[k]] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0]; };
+      return `<h2 class="section-title">Best combos for ${esc(t.name)} ${cc}cc</h2>
+    <div class="combo-grid">${PART_KINDS.map(([k, label]) => { const best = count(k); return best ? `<div class="card combo-stat">${partIcon(best[0], 'part part-lg')}
+        <span><span class="muted small">Most used ${label.toLowerCase()}</span><b>${esc(partById[best[0]]?.name)}</b><span class="muted small">${best[1]} of ${withCombo.length} player${withCombo.length > 1 ? 's' : ''}</span></span></div>` : ''; }).join('')}</div>
+    <div class="card table-wrap"><table><thead><tr><th>#</th><th>Player</th><th>Combo</th><th class="num">Time</th></tr></thead>
+      <tbody>${top.map((r) => `<tr><td>${rank(r.world_rank)}</td><td>${flag(r.country)}${playerLink(r.player_id, r.name, cc)}</td>
+        <td><span class="combo">${PART_KINDS.map(([k]) => partIcon(r[k])).join('')}</span> <span class="muted small hide-sm">${esc(comboText(r))}</span></td>
+        <td class="num time">${fmt(r.time_ms)}</td></tr>`).join('')}</tbody></table></div>`;
     }
 
     function players(route, { rows }) {
@@ -350,10 +380,10 @@
       <div class="card stat"><b>${wrs}</b><span>records</span></div>
     </div>
     ${list.length ? `<div class="card table-wrap"><table>
-      <thead><tr><th>Track</th><th class="hide-sm">Cup</th><th class="num">Time</th><th class="num">Rank</th><th class="num hide-sm">Gap to record</th><th class="num">Points</th><th>Proof</th></tr></thead>
+      <thead><tr><th>Track</th><th class="hide-sm">Combo</th><th class="num">Time</th><th class="num">Rank</th><th class="num hide-sm">Gap to record</th><th class="num">Points</th><th>Proof</th></tr></thead>
       <tbody>${list.map((r) => `<tr>
         <td><a class="player-link" href="${url.track(r.track_id, cc)}">${esc(trackById[r.track_id]?.name)}</a></td>
-        <td class="hide-sm muted">${esc(trackById[r.track_id]?.cup)}</td>
+        <td class="hide-sm">${comboCell(r)}</td>
         <td class="num time">${fmt(r.time_ms)}</td>
         <td class="num">${r.world_rank === 1 ? '<span class="pill pill-wr">🏆 Record</span>' : `${r.world_rank}/${r.total}`}</td>
         <td class="num gap hide-sm">${gap(r.time_ms, r.wr_ms) || '—'}</td>
@@ -451,6 +481,27 @@
       </div>`;
     }
 
+    // Combo part picker: same behaviour as the track picker, with a grid of icons and a "not specified" choice
+    function partPicker(kind, label, selected) {
+      const list = meta.parts?.[kind] || [];
+      const sel = partById[selected];
+      const opt = (p) => `<li class="tp-option" role="option" id="pp-${p.id}" data-id="${p.id}" data-name="${esc(p.name.toLowerCase())}" aria-selected="${p.id === selected}" tabindex="-1">
+              ${partIcon(p.id, 'part part-lg')}<span>${esc(p.name)}</span></li>`;
+      return `<div class="track-picker part-picker" data-kind="${kind}">
+        <input type="hidden" name="${kind}" value="${sel ? sel.id : ''}">
+        <button type="button" class="tp-button" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(label)}">
+          <span class="tp-current">${sel ? `${partIcon(sel.id, 'part part-lg')}<span>${esc(sel.name)}</span>` : `<span class="muted">${esc(label)}</span>`}</span><span class="tp-caret" aria-hidden="true">▾</span></button>
+        <div class="tp-panel" hidden>
+          <input class="tp-search" type="search" placeholder="Search…" aria-label="Search a ${esc(label.toLowerCase())}" autocomplete="off">
+          <ul class="tp-list part-grid" role="listbox" aria-label="${esc(label)}">
+            <li class="tp-option tp-none" role="option" id="pp-none-${kind}" data-id="" data-name="" aria-selected="${!sel}" tabindex="-1"><span class="muted">Not specified</span></li>
+            ${list.map(opt).join('')}
+            <li class="tp-empty" role="presentation" hidden>Nothing found</li>
+          </ul>
+        </div>
+      </div>`;
+    }
+
     // extra: { saved: last values typed in this browser, account: logged-in player }
     function submit(route, data, extra = {}) {
       const saved = extra.saved || {};
@@ -490,7 +541,10 @@
         <label id="proofFile" class="dropzone" style="display:none"><input type="file" name="proof_file" accept="image/*,video/*">
           <span id="fileLabel">Drop a screenshot or video here, or click to choose one (max 50 MB)</span></label>
         <div class="hint">Screenshot of the ghost / results screen, or a YouTube, Twitch or X video.</div></div>
-      <div class="field"><label for="comment">Comment <span class="muted">(optional)</span></label><textarea id="comment" name="comment" rows="2" maxlength="500" placeholder="Combo used, useful info…"></textarea></div>
+      <div class="field"><label>Combo <span class="muted">(optional)</span></label>
+        <div class="combo-pickers">${PART_KINDS.map(([k, label]) => partPicker(k, label, saved.combo?.[k])).join('')}</div>
+        <div class="hint">Shown next to your time, and used for the "best combos" of each track.</div></div>
+      <div class="field"><label for="comment">Comment <span class="muted">(optional)</span></label><textarea id="comment" name="comment" rows="2" maxlength="500" placeholder="Useful info for the moderators…"></textarea></div>
       <div class="notice">Once approved, your <b>player name, country, time and proof</b> are shown publicly on this site. ${account
     ? 'Your submission is sent to our moderators through Discord, with your Discord account.'
     : "You'll need a Discord account to confirm your submission; it is then sent to our moderators through Discord."} See the <a href="/privacy">Privacy Policy</a>.</div>
@@ -544,8 +598,8 @@
     </ul>
     <p>Any breach may lead to the removal of your times and a ban from submitting.</p>
     <h2>8. Intellectual property</h2>
-    <p>Mario Kart, Nintendo Switch and the names of tracks and cups are trademarks of Nintendo. The Site is a fan project, is not affiliated with, endorsed or sponsored by Nintendo${L.trackImages
-    ? '. Track preview images are screenshots of Mario Kart 8 Deluxe, © Nintendo, shown only to help identify the tracks; they will be removed on request of the rights holder'
+    <p>Mario Kart, Nintendo Switch and the names of tracks and cups are trademarks of Nintendo. The Site is a fan project, is not affiliated with, endorsed or sponsored by Nintendo${L.trackImages || L.partImages
+    ? '. Track preview images and combo icons (characters, vehicle parts) come from Mario Kart 8 Deluxe, © Nintendo, and are shown only to help identify the tracks and combos; they will be removed on request of the rights holder'
     : ', and does not use any game assets'}. All other elements of the Site (design, code, texts) belong to the Publisher, unless stated otherwise.</p>
     <h2>9. Liability</h2>
     <p>The Site and the leaderboards are provided "as is", for entertainment purposes only. The Publisher does not guarantee that the rankings are complete or error-free and cannot be held liable for any indirect damage resulting from the use of the Site. External links (videos, social networks) are under the sole responsibility of their publishers.</p>
@@ -565,7 +619,7 @@
     <p><b>When you submit a time</b> (all provided by you):</p>
     <ul>
       <li>player name and country (your world region, e.g. Europe, is deduced from your country);</li>
-      <li>track, engine class and time;</li>
+      <li>track, engine class, time and, if you give it, the combo you used;</li>
       <li>your proof: a link or an uploaded image/video — note that a proof may contain your in-game name, your voice or your image if you include them;</li>
       <li>an optional comment;</li>
       <li>your <b>Discord user ID and username</b>, when you confirm the submission with <code>/verif</code>;</li>
@@ -623,12 +677,13 @@
     <h2>Hosting</h2>
     <p><b>${v(L.hostName)}</b><br>${v(L.hostAddress)}</p>
     <h2>Nature of the site</h2>
-    <p>${esc(L.siteName)} is a free, non-commercial, fan-made community leaderboard. It is not affiliated with, endorsed or sponsored by Nintendo. Mario Kart and Nintendo Switch are trademarks of Nintendo. Track and cup names${L.trackImages ? ', and the track preview screenshots (© Nintendo),' : ''} are used only to identify the leaderboards.</p>
+    <p>${esc(L.siteName)} is a free, non-commercial, fan-made community leaderboard. It is not affiliated with, endorsed or sponsored by Nintendo. Mario Kart and Nintendo Switch are trademarks of Nintendo. Track and cup names${L.trackImages || L.partImages ? ', the track preview screenshots and the combo icons (© Nintendo),' : ''} are used only to identify the leaderboards and combos.</p>
     <h2>User content</h2>
     <p>Times and proofs are submitted by players and reviewed by volunteer moderators before publication. To report content that you believe is unlawful or infringes your rights, contact ${mail(L.contactEmail)} with the link to the page concerned and the reason for your request; it will be handled promptly.</p>
     <h2>Credits</h2>
     <p>World record data: <a href="https://mkwrs.com/mk8dx/" target="_blank" rel="noopener">mkwrs.com</a>.</p>${L.trackImages ? `
-    <p>Track images: in-game course icons of Mario Kart 8 Deluxe, © Nintendo, obtained from the <a href="https://www.mariowiki.com" target="_blank" rel="noopener">Super Mario Wiki</a>.</p>` : ''}
+    <p>Track images: in-game course icons of Mario Kart 8 Deluxe, © Nintendo, obtained from the <a href="https://www.mariowiki.com" target="_blank" rel="noopener">Super Mario Wiki</a>.</p>` : ''}${L.partImages ? `
+    <p>Combo icons (characters, bodies, tires, gliders): Mario Kart 8 Deluxe artwork, © Nintendo, obtained from the <a href="https://www.mariowiki.com" target="_blank" rel="noopener">Super Mario Wiki</a>.</p>` : ''}
     <p>Flags: <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noopener">flag-icons</a> (MIT licence). Fonts: Inter and Russo One (SIL Open Font License).</p>
     <p>See also the <a href="/terms">Terms of Use</a> and the <a href="/privacy">Privacy Policy</a>.</p>`);
     const points = () => legalPage('How points work', 'How the Mario Kart 8 Deluxe leaderboard points are calculated: 1,000 points for a record, proportional to the record time otherwise.', '/points', `
@@ -813,6 +868,6 @@
       return { ...p, jsonLd, canonical: `${L.siteUrl}${canonicalPath(route)}` };
     }
 
-    return { parseRoute, canonicalPath, fromLegacyHash, page, url, esc, fmt, regionName, countryName, countryOptions, flag, DISCORD_ICON };
+    return { parseRoute, canonicalPath, fromLegacyHash, page, url, esc, fmt, regionName, countryName, countryOptions, flag, DISCORD_ICON, comboCell, partPicker, PART_KINDS };
   };
 }));

@@ -5,6 +5,7 @@ const path = require('path');
 const store = require('./db');
 const discord = require('./discord');
 const { COUNTRY_BY_CODE } = require('./countries');
+const PARTS = require('./parts');
 
 const CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 const CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
@@ -158,6 +159,17 @@ function mount(app) {
     const country = clean(req.body?.country, 2).toUpperCase();
     if (!COUNTRY_BY_CODE[country]) return res.status(400).json({ error: 'Invalid country.' });
     reply(res, store.setAccountCountry(req.user.discord_id, country));
+  });
+
+  // Combo of one of my times (optional parts; unknown ids are ignored)
+  app.post('/api/account/combo', guard, (req, res) => {
+    const b = req.body || {};
+    const combo = {};
+    for (const [field, prefix] of [['character', 'c'], ['body', 'b'], ['tires', 't'], ['glider', 'g']]) {
+      const id = clean(b[field], 40);
+      combo[field] = id && PARTS.byId[id] && id.startsWith(`${prefix}-`) ? id : null;
+    }
+    reply(res, store.setSubmissionCombo(req.user.discord_id, Number(b.id), combo));
   });
 
   app.post('/api/account/delete', guard, (req, res) => {

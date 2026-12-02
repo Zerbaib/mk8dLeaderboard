@@ -10,7 +10,8 @@
     "delete-player": "node scripts/delete-player.js",
     "import-wrs": "node scripts/import-mkwrs.js",
     "test-webhook": "node scripts/test-webhook.js",
-    "download-track-images": "node scripts/download-track-images.js"
+    "download-track-images": "node scripts/download-track-images.js",
+    "download-part-images": "node scripts/download-part-images.js"
   },
   "repository": {
     "type": "git",
