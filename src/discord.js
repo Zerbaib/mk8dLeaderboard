@@ -8,6 +8,7 @@ const {
 const store = require('./db');
 const PARTS = require('./parts');
 const webhook = require('./webhook');
+const social = require('./social');
 const eventsBot = require('./eventsBot');
 const { COUNTRY_BY_CODE, REGION_BY_ID } = require('./countries');
 
@@ -211,7 +212,7 @@ async function handleInteraction(interaction) {
     }
     await refreshMessage(interaction, sub);
     // A time entering the top 10 is announced, and the players it overtakes are notified
-    if (ranking) webhook.announceRecord(sub, ranking);
+    if (ranking) { webhook.announceRecord(sub, ranking); social.announceRecord(sub, ranking); }
     let extra = '';
     if (ranking?.rank === 1) extra = ranking.tiedWith.length ? ' 🤝 **You tied the record!**' : ' 🏆 **It is the new record!**';
     else if (ranking) extra = ` 🔥 **You're now #${ranking.rank} on this track!**`;

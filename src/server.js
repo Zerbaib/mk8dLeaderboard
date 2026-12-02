@@ -306,5 +306,6 @@ app.use((req, res, next) => {
 app.listen(PORT, () => {
   console.log(`🏁 MK8DX Leaderboard running on http://localhost:${PORT}`);
   console.log(`[webhook] Record announcements: ${webhook.isEnabled() ? 'enabled' : 'disabled (DISCORD_RECORDS_WEBHOOK_URL not set)'}`);
+  console.log(`[social] Automatic posts: ${require('./social').status()}`);
   discord.start().catch((e) => console.error('[discord] Could not connect:', e.message));
 });
