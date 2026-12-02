@@ -260,6 +260,10 @@ const COMMANDS = [
   new SlashCommandBuilder().setName('sync-roles')
     .setDescription('Moderators: update the leaderboard roles (WR, former WR, top 10, verified) now')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles),
+  new SlashCommandBuilder().setName('roles-check')
+    .setDescription('Moderators: show which leaderboard roles a member should have and why they do not')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
+    .addUserOption((o) => o.setName('user').setDescription('Discord member to check').setRequired(true)),
   new SlashCommandBuilder().setName('manual-role')
     .setDescription('Admins: give a leaderboard role by hand (kept by the automatic sync)')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
@@ -341,6 +345,38 @@ async function handleCommand(interaction) {
         ? `🗑️ Manual **${ROLE_LABELS[key]}** removed for <@${target.id}>: they keep it only if the leaderboard gives it to them.`
         : `<@${target.id}> had no **${ROLE_LABELS[key]}** given by hand.`);
     }
+    return;
+  }
+
+  if (interaction.commandName === 'roles-check') {
+    if (!canModerate(interaction)) { await ephemeral('⛔ Only moderators can use this command.'); return; }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const target = interaction.options.getUser('user', true);
+    const guild = await getGuild();
+    const member = await guild.members.fetch(target.id).catch(() => null);
+    const me = await guild.members.fetchMe();
+    const holders = store.roleHolders();
+    const player = store.db.prepare('SELECT id, name FROM players WHERE discord_id = ?').get(target.id);
+    const lines = [
+      `**Server used for roles:** ${guild.name} (${guild.memberCount} members)`,
+      `**Site player:** ${player ? `${player.name} (#${player.id})` : 'none linked to this Discord account'}`,
+      `**Member of this server:** ${member ? 'yes' : '❌ no'}`,
+      `**Bot:** Manage Roles ${me.permissions.has(PermissionFlagsBits.ManageRoles) ? '✅' : '❌'}, highest role "${me.roles.highest.name}"`,
+      `**Members intent:** ${membersIntent ? '✅' : '❌'}`,
+      '',
+    ];
+    for (const [key, roleId] of Object.entries(ROLE_IDS)) {
+      if (!roleId) { lines.push(`• ${ROLE_LABELS[key]}: not configured`); continue; }
+      const role = guild.roles.cache.get(roleId);
+      const want = holders[key].has(target.id);
+      const has = member ? member.roles.cache.has(roleId) : false;
+      let note = '';
+      if (!role) note = ' ⚠️ role ID not found on this server (check .env)';
+      else if (role.position >= me.roles.highest.position) note = ' ⚠️ this role is above the bot\'s role: move the bot\'s role higher';
+      else if (role.managed) note = ' ⚠️ managed role (integration), cannot be given';
+      lines.push(`• ${ROLE_LABELS[key]} → ${role ? `"${role.name}"` : `\`${roleId}\``}: should have ${want ? '✅' : '—'}, has ${has ? '✅' : '—'}${note}`);
+    }
+    await interaction.editReply(lines.join('\n'));
     return;
   }
 

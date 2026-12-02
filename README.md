@@ -136,7 +136,7 @@ The bot can manage four roles (each one optional):
 - The verified role is given **right away** when an account is linked, and removed when the account is deleted.
 - When someone **joins the server** and already has an account with times, they get all their roles immediately.
 - The leaderboard roles are **recomputed every `ROLE_SYNC_HOURS` hours** (48 by default): a player who drops from 9th to 11th
-  loses the Top 10 role at the next sync. Moderators can run the sync at any time with **`/sync-roles`**.
+  loses the Top 10 role at the next sync. Moderators can run the sync at any time with **`/sync-roles`**. If a member does not get a role, **`/roles-check user`** shows what the site expects, what the member has, and what blocks it (role above the bot, wrong ID, member not on the server...).
 - Members without a linked account lose these roles at the next sync; bots are never touched.
 - **Roles given by hand** with **`/manual-role add user:@member role:<role>`** are never removed by the sync — useful for a
   former world record holder whose record is not in the site's history. `/manual-role remove` gives the decision back to
