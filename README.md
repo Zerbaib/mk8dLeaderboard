@@ -10,6 +10,10 @@ A time trial leaderboard for **Mario Kart 8 Deluxe** (150cc and 200cc, all 96 tr
   (Europe, North America, South America, Asia, Africa, Oceania — deduced automatically from the player's country).
 - Data is stored in a **SQLite** database (`data/leaderboard.db`).
 - Includes **Terms of Use**, **Privacy Policy** (GDPR), **Legal Notice** and a "How points work" page.
+- **Combos** (optional character, body, tires and glider, picked from icons) shown next to each time, with the best combos of each track.
+- **Record history** of each track and the **personal progression** of each player, with charts.
+- A **French version** of the whole site under `/fr`.
+- A custom **preview image** for each page on Discord, X, Reddit…, and optional **automatic posts of new records on X and Reddit**.
 
 ![Home](docs/home.png)
 
@@ -54,11 +58,17 @@ git pull && npm install && systemctl restart mk8dxtimes   # update
 Every page is rendered on the server, so search engines receive the complete content (no JavaScript needed),
 and the browser then navigates between pages without reloading.
 
-- Real addresses: `/tracks`, `/track/wii-rainbow-road/200cc`, `/players?cc=200`, `/player/12`, `/countries`, `/regions`…
+- Real addresses: `/tracks`, `/track/wii-rainbow-road/200cc`, `/players?cc=200`, `/player/zerbaib`, `/countries`, `/regions`…
+  Old player links like `/player/12` are redirected to the player's name.
   Old links like `/#/track/big-blue` are redirected automatically.
 - Each page has its own title, description and canonical URL
   (e.g. *"Wii Rainbow Road 200cc World Record – Mario Kart 8 Deluxe"*, with the current record in the description).
-- Social previews (Open Graph / Twitter cards) with `public/og-image.png`.
+- Social previews (Open Graph / Twitter cards): each page gets its own 1200×630 image, made on the fly by `src/og.js`
+  (`/og/track/big-blue/150cc.png`: track image, record time and holder; player pages: points and records; contests: prize).
+  The images are cached in memory and by browsers for a day; `public/og-image.png` is used if one cannot be made.
+- French version: every page also exists under `/fr` (`/fr/track/big-blue/150cc`…), with `hreflang` links between the
+  two versions (also in the sitemap) and a language switch in the header and the footer. The legal texts and the contest
+  rules are only written in English: their French pages show a notice and are not indexed. Track and cup names stay in English.
 - Structured data (schema.org): `WebSite`, `Organization`, `BreadcrumbList`, `ItemList` (track leaderboards), `ProfilePage` (players).
 - `/sitemap.xml` (all pages, with the date of the last approved time) and `/robots.txt`.
 
@@ -80,6 +90,18 @@ of names is in `public/tracks/README.md`. Formats: `.webp`, `.avif`, `.jpg`, `.j
 - New images are picked up within 2 minutes, without restarting. A missing image shows a placeholder in the cup colours.
 - The images are **ignored by git** (they are not published with the code): copy them to the server directly.
 - Track screenshots belong to Nintendo. When images are present, the Terms of Use and the Legal Notice say so automatically.
+
+## Combo images
+
+Players can add their combo (character, body, tires, glider) to a time, on the submission form or later on their account
+page. **`npm run download-part-images`** downloads the 129 part icons from the Super Mario Wiki into `public/parts/`
+(WebP, ~620 KB). Like the track images, they are ignored by git, picked up within 2 minutes, and a missing icon shows
+the first letters of the part's name. The list of parts is in `src/parts.js`.
+
+## Record history and progression
+
+Each track page shows how its record went down over time (chart and table), and each player page shows the player's
+personal bests on each track. Both are built from the approved submissions: nothing to configure.
 
 ## Importing the current world records
 
@@ -205,6 +227,23 @@ When the site starts, the log shows `[webhook] Record announcements: enabled` (o
 and each announcement is logged as `[webhook] Announced: ...`.
 Messages are queued 2 s apart to respect Discord's rate limit, and never ping anyone.
 
+## Automatic posts on X and Reddit (optional)
+
+When a moderator approves a **new world record** (or a tie), it can also be posted on X and on a subreddit, with a link
+to the track page (whose preview image shows the record). Each network is enabled only when its keys are in `.env`;
+`PUBLIC_URL` must be your `https://` address.
+
+- **X**: create an app on [developer.x.com](https://developer.x.com) with **Read and write** permissions, then put its
+  4 keys in `X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_SECRET` (generate the access token *after* setting the permissions).
+- **Reddit**: create a **script** app on [reddit.com/prefs/apps](https://www.reddit.com/prefs/apps) with the bot account,
+  then set `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`, `REDDIT_USERNAME`, `REDDIT_PASSWORD` and `REDDIT_SUBREDDIT`
+  (optionally `REDDIT_FLAIR_ID`). Only post in **a subreddit you moderate** (e.g. your own): automatic posts in other
+  subreddits break their rules.
+- `SOCIAL_POST_MAX_RANK=3` also posts new #2 and #3 times (default 1: records only).
+
+`npm run test-social` checks the keys (it logs in, but posts nothing) and shows an example of each text.
+The startup log shows `[social] Automatic posts: X on, Reddit on (r/...)`.
+
 ## Discord bot setup
 
 Interactive buttons require a **bot** (a plain webhook cannot receive button clicks).
@@ -279,6 +318,9 @@ What the code does to match the Privacy Policy:
 | `LOW_DISK_WARNING_MB` | A warning is logged every hour when less than this is free (default 500) |
 | `DISCORD_RECORDS_WEBHOOK_URL` | Webhook where new records are announced (optional) |
 | `DISCORD_INVITE_URL` | Public invite shown on the Terms page (optional) |
+| `X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_SECRET` | Automatic posts of new records on X (optional) |
+| `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`, `REDDIT_USERNAME`, `REDDIT_PASSWORD`, `REDDIT_SUBREDDIT`, `REDDIT_FLAIR_ID` | Automatic posts on your subreddit (optional) |
+| `SOCIAL_POST_MAX_RANK` | Ranks posted on X/Reddit (default 1 = records only) |
 | `LEGAL_SITE_URL` | Site address shown in the Terms of Use (defaults to `PUBLIC_URL`) |
 | `LEGAL_OWNER_NAME`, `LEGAL_OWNER_ADDRESS`, `LEGAL_CONTACT_EMAIL` | Publisher information |
 | `LEGAL_HOST_NAME`, `LEGAL_HOST_ADDRESS` | Hosting provider information |
@@ -306,8 +348,11 @@ src/template.html         HTML shell of every page
 src/db.js                 SQLite schema and leaderboard queries
 src/discord.js            Discord bot: posts submissions, Approve/Reject buttons
 src/tracks.js             The 96 tracks
+src/parts.js              Combo parts (characters, bodies, tires, gliders)
+src/og.js                 Preview images of the pages (1200×630 PNG)
+src/social.js             Automatic posts on X and Reddit
 src/countries.js          Countries and their world region
-public/render.js          Page rendering shared by the server and the browser (incl. legal pages)
+public/render.js          Page rendering shared by the server and the browser, in English and French (incl. legal pages)
 public/app.js             Browser: navigation, filters, submission form, Discord verification
 scripts/seed.js           Demo data
 scripts/delete-player.js  Erasure of a player's data
