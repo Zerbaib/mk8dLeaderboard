@@ -374,3 +374,22 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .event-prize { font: 400 24px 'Russo One', sans-serif; color: var(--yellow) !important; }
 .winners-table td:first-child { width: 48px; font-size: 22px; }
 .winners-table td:nth-child(2) { font-weight: 700; }
+/* Progress charts (record history, personal progression) */
+.chart { margin: 0 0 12px; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .line { fill: none; stroke: var(--yellow); stroke-width: 2; stroke-linejoin: round; }
+.chart .dot { fill: var(--yellow); stroke: var(--card); stroke-width: 2; }
+.chart .hit { fill: transparent; }
+.chart .pt:hover .dot { r: 6; }
+.chart figcaption { margin-top: 4px; }
+.history .table-wrap, .progress .table-wrap { max-height: 320px; overflow: auto; }
+.progress-list { display: grid; gap: 10px; }
+.progress { padding: 12px 16px; }
+.progress summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.progress summary::-webkit-details-marker { display: none; }
+.progress summary::after { content: '▾'; color: var(--muted); margin-left: 4px; }
+.progress[open] summary { margin-bottom: 12px; }
+.progress[open] summary::after { content: '▴'; }
+.progress-name { font-weight: 600; flex: 1; }

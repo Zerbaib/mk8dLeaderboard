@@ -60,6 +60,37 @@
       : `<span class="${cls} track-ph" style="--c:${cupColor(t)}" aria-hidden="true"><b>${esc(initials(t.name))}</b></span>`);
     const recordsPill = (n) => (n ? `<span class="pill pill-wr">🏆 ${n}</span>` : '0');
     const empty = (title, text) => `<div class="card empty"><b>${title}</b>${text}</div>`;
+    const sqlDate = (d) => new Date(`${String(d).replace(' ', 'T')}Z`);
+    const shortDate = (d) => sqlDate(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    const secs = (ms) => `${(ms / 1000).toFixed(3)}s`;
+
+    // Time progression as a step line (faster = lower). points: [{ date, time_ms, label }], oldest first.
+    // Each point has a tooltip; the same values are listed in a table next to the chart.
+    function progressChart(points, caption) {
+      if (points.length < 2) return '';
+      const W = 640; const H = 220; const P = { l: 64, r: 16, t: 14, b: 28 };
+      const xs = points.map((p) => sqlDate(p.date).getTime());
+      const x0 = xs[0]; const x1 = Math.max(xs[xs.length - 1], Date.now()); const xr = (x1 - x0) || 1;
+      const ys = points.map((p) => p.time_ms);
+      const lo = Math.min(...ys); const hi = Math.max(...ys); const pad = Math.max((hi - lo) * 0.12, 50);
+      const y0 = lo - pad; const y1 = hi + pad;
+      const X = (t) => P.l + ((t - x0) / xr) * (W - P.l - P.r);
+      const Y = (ms) => P.t + ((y1 - ms) / (y1 - y0)) * (H - P.t - P.b); // faster times lower on the chart
+      let d = `M${X(xs[0]).toFixed(1)},${Y(ys[0]).toFixed(1)}`;
+      for (let i = 1; i < points.length; i++) d += `H${X(xs[i]).toFixed(1)}V${Y(ys[i]).toFixed(1)}`;
+      d += `H${X(x1).toFixed(1)}`;
+      // Round tick values (0.5 s, 1 s, 2 s, 5 s…)
+      const step = [100, 200, 500, 1000, 2000, 5000, 10000, 20000, 30000, 60000].find((v) => (y1 - y0) / v <= 5) || 60000;
+      const ticks = []; for (let t = Math.ceil(y0 / step) * step; t <= y1; t += step) ticks.push(t);
+      const tickLabel = (t) => fmt(t).replace(/\.?0+$/, '');
+      const xTicks = xr > 86400000 ? [x0, x0 + xr / 2, x1] : [x0];
+      return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(caption)}">
+        ${ticks.map((t) => `<line class="grid" x1="${P.l}" x2="${W - P.r}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}"/><text class="axis" x="${P.l - 8}" y="${(Y(t) + 4).toFixed(1)}" text-anchor="end">${tickLabel(t)}</text>`).join('')}
+        ${xTicks.map((t, i) => `<text class="axis" x="${X(t).toFixed(1)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">${shortDate(new Date(t).toISOString().replace('T', ' ').slice(0, 19))}</text>`).join('')}
+        <path class="line" d="${d}"/>
+        ${points.map((p, i) => `<g class="pt"><circle class="hit" cx="${X(xs[i]).toFixed(1)}" cy="${Y(ys[i]).toFixed(1)}" r="12"/><circle class="dot" cx="${X(xs[i]).toFixed(1)}" cy="${Y(ys[i]).toFixed(1)}" r="4.5"/><title>${esc(`${fmt(p.time_ms)} · ${shortDate(p.date)}${p.label ? ` · ${p.label}` : ''}`)}</title></g>`).join('')}
+      </svg><figcaption class="muted small">${esc(caption)}</figcaption></figure>`;
+    }
 
     // Engine class switch: real links, so they work without JavaScript and can be crawled
     const ccToggle = (cc, hrefFor) => `<nav class="seg" aria-label="Engine class">${[150, 200].map((c) =>
@@ -220,7 +251,7 @@
       };
     }
 
-    function track(route, { rows }) {
+    function track(route, { rows, history }) {
       const t = trackById[route.id];
       const { cc, country, region } = route;
       const filtered = Boolean(country || region);
@@ -259,6 +290,12 @@
         <td class="num">${num(r.points)}</td>
         <td>${proofCell(r)}</td></tr>`).join('')}</tbody></table></div>`
     : empty('No approved times', `No ${cc}cc time yet${filtered ? ' for this filter' : ''}. <a href="${url.submit(t.id)}">Submit yours!</a>`)}
+    ${!filtered && history && history.length ? `<h2 class="section-title">${esc(t.name)} ${cc}cc record history</h2>
+    <div class="card card-pad history">${progressChart(history.map((h) => ({ ...h, label: h.name })), `World record progression on ${t.name} ${cc}cc`)}
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Player</th><th class="num">Record</th><th class="num">Improvement</th></tr></thead>
+      <tbody>${history.slice().reverse().map((h) => `<tr><td class="muted">${shortDate(h.date)}</td>
+        <td>${flag(h.country)}${playerLink(h.player_id, h.name, cc)}</td><td class="num time">${fmt(h.time_ms)}</td>
+        <td class="num gap">${h.improvement ? `−${secs(h.improvement)}` : 'First record'}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
     <p class="see-also">See also: <a href="${url.track(t.id, other)}">${esc(t.name)} ${other}cc leaderboard</a> · <a href="${url.tracks(cc)}">all ${cc}cc track records</a></p>`,
       };
     }
@@ -285,7 +322,7 @@
       };
     }
 
-    function player(route, { player: p, records }) {
+    function player(route, { player: p, records, history = [] }) {
       const { cc } = route;
       const list = records.filter((r) => r.cc === cc);
       const pts = list.reduce((a, r) => a + r.points, 0);
@@ -322,8 +359,31 @@
         <td class="num gap hide-sm">${gap(r.time_ms, r.wr_ms) || '—'}</td>
         <td class="num">${num(r.points)}</td>
         <td>${proofCell(r)}</td></tr>`).join('')}</tbody></table></div>`
-    : empty(`No ${cc}cc times`, 'This player has no approved time in this class yet.')}`,
+    : empty(`No ${cc}cc times`, 'This player has no approved time in this class yet.')}
+    ${progression(p, list, history.filter((h) => h.cc === cc), cc)}`,
       };
+    }
+
+    // Personal progression: tracks where the player improved their time at least once
+    function progression(p, list, history, cc) {
+      const byTrack = {};
+      history.forEach((h) => { (byTrack[h.track_id] = byTrack[h.track_id] || []).push(h); });
+      // Personal bests only (each time that beat the previous best)
+      const pbs = (id) => { const st = []; (byTrack[id] || []).forEach((h) => { if (!st.length || h.time_ms < st[st.length - 1].time_ms) st.push(h); }); return st; };
+      const tracksWithProgress = list.map((r) => r.track_id).filter((id) => pbs(id).length >= 2);
+      if (!tracksWithProgress.length) return '';
+      return `<h2 class="section-title">${esc(p.name)}'s progression</h2>
+    <div class="progress-list">${tracksWithProgress.map((id, i) => {
+        const steps = pbs(id);
+        const gain = steps[0].time_ms - steps[steps.length - 1].time_ms;
+        const t = trackById[id];
+        return `<details class="card progress"${i === 0 ? ' open' : ''}><summary>${t ? trackImage(t, 'tp-thumb') : ''}<span class="progress-name">${esc(t?.name || id)}</span>
+          <span class="muted small">${steps.length} personal best${steps.length > 1 ? 's' : ''}</span><span class="gap">${gain ? `−${secs(gain)}` : ''}</span></summary>
+          ${progressChart(steps, `${p.name}'s personal bests on ${t?.name || id} ${cc}cc`)}
+          <div class="table-wrap"><table><tbody>${steps.slice().reverse().map((h, j, arr) => `<tr><td class="muted">${shortDate(h.date)}</td>
+            <td class="num time">${fmt(h.time_ms)}</td><td class="num gap">${j < arr.length - 1 ? `−${secs(arr[j + 1].time_ms - h.time_ms)}` : 'First time'}</td></tr>`).join('')}</tbody></table></div>
+        </details>`;
+      }).join('')}</div>`;
     }
 
     function countries(route, { rows }) {

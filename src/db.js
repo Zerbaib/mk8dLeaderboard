@@ -407,6 +407,19 @@ function regionRanking({ cc }) {
     FROM per_player pp GROUP BY region ORDER BY points DESC`).all({ cc });
 }
 
+// Record history of a track: every approved time that beat the record of its time (ties are not new records)
+function recordHistory(trackId, cc) {
+  const rows = db.prepare(`SELECT s.time_ms, s.created_at AS date, p.id AS player_id, p.name, p.country
+    FROM submissions s JOIN players p ON p.id = s.player_id
+    WHERE s.track_id = ? AND s.cc = ? AND s.status = 'approved' ORDER BY s.created_at, s.id`).all(trackId, cc);
+  const out = [];
+  for (const r of rows) {
+    const prev = out[out.length - 1];
+    if (!prev || r.time_ms < prev.time_ms) out.push({ ...r, improvement: prev ? prev.time_ms - r.time_ms : null });
+  }
+  return out;
+}
+
 function worldRecords({ cc }) {
   return db.prepare(`${BEST_CTE}
     SELECT track_id, name, country, player_id, time_ms FROM scored
@@ -423,7 +436,10 @@ function playerProfile(playerId) {
     FROM scored WHERE player_id = ?`).all(playerId);
   const order = Object.fromEntries(TRACKS.map((t, i) => [t.id, i]));
   records.sort((a, b) => (order[a.track_id] - order[b.track_id]) || a.cc - b.cc);
-  return { player, records };
+  // Every approved time, oldest first: personal progression on each track
+  const history = db.prepare(`SELECT track_id, cc, time_ms, created_at AS date FROM submissions
+    WHERE player_id = ? AND status = 'approved' ORDER BY created_at, id`).all(playerId);
+  return { player, records, history };
 }
 
 function searchPlayers(q) {
@@ -691,7 +707,7 @@ function adminStats() {
 module.exports = {
   db, DB_PATH, checkpoint, parseTime, formatTime, TRACK_BY_ID,
   createSubmission, getSubmission, setSubmissionDiscord, unsentSubmissions, rankingChange, TOP, purgeRejected, purgeUnverified, issueCode, verifySubmission, claimError, linkPlayer, setDiscordMessage, approveSubmission, rejectSubmission,
-  trackLeaderboard, worldRecords, playerRanking, countryRanking, regionRanking, playerProfile, searchPlayers,
+  trackLeaderboard, recordHistory, worldRecords, playerRanking, countryRanking, regionRanking, playerProfile, searchPlayers,
   stats, recentRecords,
   createSession, getSession, touchSession, deleteSession, adminStats, roleHolders, kvGet, kvSet, addManualRole, removeManualRole, listManualRoles, accountPlayer, accountInfo, setupAccount, renameAccount, setAccountCountry, deleteAccount,
   RENAME_COOLDOWN_DAYS,
