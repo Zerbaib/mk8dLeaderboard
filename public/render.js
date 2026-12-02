@@ -60,7 +60,12 @@
     const plural = (n, one, many) => (n === 1 || (fr && n === 0) ? one : many);
     const L = meta.legal;
     const countryByCode = Object.fromEntries(meta.countries.map((c) => [c.code, c]));
-    const trackById = Object.fromEntries(meta.tracks.map((t) => [t.id, t]));
+    // Tracks and cups with their names in the page's language (nameEn kept for the search)
+    const TRACKS = fr ? meta.tracks.map((t) => ({ ...t, name: t.nameFr || t.name, cup: t.cupFr || t.cup, nameEn: t.name })) : meta.tracks;
+    const CUPS = fr && meta.cupsFr ? meta.cupsFr : meta.cups;
+    const trackById = Object.fromEntries(TRACKS.map((t) => [t.id, t]));
+    const trackName = (id) => trackById[id]?.name || id;
+    const searchName = (t) => esc(`${t.name} ${t.nameEn || ''}`.trim().toLowerCase());
     const regionById = Object.fromEntries(meta.regions.map((r) => [r.id, r]));
     // Country names in French come from the browser / Node (Intl), regions from this list
     let frNames = null;
@@ -279,7 +284,7 @@
     function tracks(route, { records }) {
       const { cc } = route;
       const wr = Object.fromEntries(records.map((r) => [r.track_id, r]));
-      const byCup = meta.cups.map((cup, i) => ({ cup, i, list: meta.tracks.filter((t) => t.cupIndex === i) }));
+      const byCup = CUPS.map((cup, i) => ({ cup, i, list: TRACKS.filter((t) => t.cupIndex === i) }));
       return {
         title: tr(`Mario Kart 8 Deluxe ${cc}cc World Records – All 96 Tracks${suffix}`, `Records du monde Mario Kart 8 Deluxe en ${cc}cc – Les 96 circuits${suffix}`),
         description: tr(`Current ${cc}cc time trial record on every Mario Kart 8 Deluxe track, from Mario Kart Stadium to the Booster Course Pass. Click a track for the full leaderboard.`,
@@ -294,7 +299,7 @@
         <h2><span style="color:${CUP_COLORS[i]}" aria-hidden="true">●</span>${esc(cup)}${i >= 12 ? ' <span class="pill">Booster Pass</span>' : ''}</h2>
         <div class="tracks">${list.map((t) => {
           const r = wr[t.id];
-          return `<a class="track" href="${url.track(t.id, cc)}" style="--c:${CUP_COLORS[i]}" data-name="${esc(t.name.toLowerCase())}">
+          return `<a class="track" href="${url.track(t.id, cc)}" style="--c:${CUP_COLORS[i]}" data-name="${searchName(t)}">
             ${trackImage(t)}
             <span class="track-body">
               <span class="track-name">${esc(t.name)}</span>
@@ -517,9 +522,9 @@
           <span class="tp-current" id="tpCurrent">${current(sel)}</span><span class="tp-caret" aria-hidden="true">▾</span></button>
         <div class="tp-panel" hidden>
           <input class="tp-search" type="search" placeholder="${tr('Search a track…', 'Chercher un circuit…')}" aria-label="${tr('Search a track', 'Chercher un circuit')}" autocomplete="off">
-          <ul class="tp-list" role="listbox" aria-labelledby="trackLabel">${meta.cups.map((cup, i) => `
-            <li class="tp-cup" role="presentation">${esc(cup)}</li>${meta.tracks.filter((t) => t.cupIndex === i).map((t) => `
-            <li class="tp-option" role="option" id="tp-${t.id}" data-id="${t.id}" data-name="${esc(t.name.toLowerCase())}" aria-selected="${t.id === selected}" tabindex="-1">
+          <ul class="tp-list" role="listbox" aria-labelledby="trackLabel">${CUPS.map((cup, i) => `
+            <li class="tp-cup" role="presentation">${esc(cup)}</li>${TRACKS.filter((t) => t.cupIndex === i).map((t) => `
+            <li class="tp-option" role="option" id="tp-${t.id}" data-id="${t.id}" data-name="${searchName(t)}" aria-selected="${t.id === selected}" tabindex="-1">
               ${trackImage(t, 'tp-thumb')}<span>${esc(t.name)}</span></li>`).join('')}`).join('')}
             <li class="tp-empty" role="presentation" hidden>${tr('No track found', 'Aucun circuit trouvé')}</li>
           </ul>
@@ -953,6 +958,6 @@
       return { ...p, jsonLd, canonical: `${L.siteUrl}${canonicalPath(route)}` };
     }
 
-    return { lang, tr, h, parseRoute, canonicalPath, fromLegacyHash, page, url, esc, fmt, regionName, countryName, countryOptions, flag, DISCORD_ICON, comboCell, partPicker, PART_KINDS };
+    return { lang, tr, h, trackById, trackName, parseRoute, canonicalPath, fromLegacyHash, page, url, esc, fmt, regionName, countryName, countryOptions, flag, DISCORD_ICON, comboCell, partPicker, PART_KINDS };
   };
 }));

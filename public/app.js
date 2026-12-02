@@ -532,7 +532,7 @@ async function viewAccount(route) {
   const APPROVED_SHOWN = 10;
   const showAllText = (n) => tr(`Show all ${n} approved times`, `Voir les ${n} temps validés`);
   const subRow = (x, hidden) => `<tr${hidden ? ' class="more-row" hidden' : ''}>
-        <td><a class="player-link" href="${url.track(x.track_id, x.cc)}">${esc(meta.tracks.find((t) => t.id === x.track_id)?.name || x.track_id)}</a></td>
+        <td><a class="player-link" href="${url.track(x.track_id, x.cc)}">${esc(R.trackName(x.track_id))}</a></td>
         <td><span class="pill pill-cc">${x.cc}cc</span></td>
         <td class="num time">${R.fmt(x.time_ms)}</td>
         <td><span class="status status-${x.status}">${STATUS[x.status]}</span>${x.reject_reason ? `<div class="hint">${esc(x.reject_reason)}</div>` : ''}</td>
@@ -790,7 +790,7 @@ async function viewAdmin() {
   }
   const st = await res.json();
   const tile = (value, label, note) => `<div class="card stat"><b>${nf(value)}</b><span>${label}</span>${note ? `<em>${note}</em>` : ''}</div>`;
-  const trackName = (id) => meta.tracks.find((t) => t.id === id)?.name || id;
+  const trackName = R.trackName;
   const STATUS_LABEL = { pending: '⏳ Pending', approved: '✅ Approved', rejected: '❌ Rejected' };
   $app.innerHTML = `
     <div class="page-head"><div><h1>Admin</h1><p>Updated ${new Date(st.generatedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · only visible to you</p></div>

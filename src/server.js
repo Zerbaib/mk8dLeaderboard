@@ -11,7 +11,7 @@ const createPages = require('./pages');
 const trackImages = require('./trackImages');
 const PARTS = require('./parts');
 const auth = require('./auth');
-const { TRACKS, TRACK_BY_ID, CUPS } = require('./tracks');
+const { TRACKS, TRACK_BY_ID, CUPS, CUPS_FR } = require('./tracks');
 const { COUNTRIES, COUNTRY_BY_CODE, REGIONS, REGION_BY_ID } = require('./countries');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -98,7 +98,7 @@ const ccOf = (v) => (Number(v) === 200 ? 200 : 150);
 const clean = (v, max = 100) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, max);
 
 // ---------- Metadata ----------
-const META = { tracks: TRACKS.map((t) => ({ ...t })), cups: CUPS, countries: COUNTRIES, regions: REGIONS, legal: LEGAL,
+const META = { tracks: TRACKS.map((t) => ({ ...t })), cups: CUPS, cupsFr: CUPS_FR, countries: COUNTRIES, regions: REGIONS, legal: LEGAL,
   parts: Object.fromEntries(Object.entries(PARTS.PARTS).map(([k, list]) => [k, list.map(({ id, name }) => ({ id, name }))])) };
 // Track images (public/tracks): scanned at start and every 2 minutes, so new images appear without a restart
 const scanTrackImages = () => {
