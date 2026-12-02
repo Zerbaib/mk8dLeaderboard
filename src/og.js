@@ -98,7 +98,9 @@ function cut(t, max) {
   return s.length <= max ? s : `${s.slice(0, max).replace(/\s+\S*$/, '')}…`;
 }
 
-const hash = (spec) => crypto.createHash('sha1').update(JSON.stringify(spec)).digest('hex').slice(0, 10);
+// Bump when the drawing changes, so social networks fetch the new images (their cache follows the URL)
+const LAYOUT_VERSION = 2;
+const hash = (spec) => crypto.createHash('sha1').update(JSON.stringify([LAYOUT_VERSION, spec])).digest('hex').slice(0, 10);
 
 // Text layer (Pango markup) rendered with the site's fonts
 async function text(markup, { font, fontfile, width, size }) {
@@ -155,14 +157,17 @@ async function render(spec) {
     layers.push({ input: big.data, left: textLeft, top: y }); y += big.info.height + 18;
   }
   let lineLeft = textLeft;
+  let flagBottom = 0;
   if (spec.flag && fs.existsSync(path.join(FLAGS, `${spec.flag.toLowerCase()}.svg`))) {
     const f = await sharp(path.join(FLAGS, `${spec.flag.toLowerCase()}.svg`), { density: 200 }).resize(48, 36).png().toBuffer();
-    layers.push({ input: f, left: textLeft, top: y + 2 }); lineLeft = textLeft + 62;
+    layers.push({ input: f, left: textLeft, top: y + 2 }); lineLeft = textLeft + 62; flagBottom = y + 38;
   }
   for (const [i, line] of (spec.lines || []).filter(Boolean).entries()) {
     if (y > H - 110) break;
     const l = await text(`<span foreground="${i === 0 ? '#eef1f7' : '#8f9bb3'}">${xml(line)}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 32, width: W - (i === 0 ? lineLeft : textLeft) - 64 });
     layers.push({ input: l.data, left: i === 0 ? lineLeft : textLeft, top: y }); y += l.info.height + 10;
+    // The next lines start well below the flag, which is taller than the text next to it
+    if (i === 0 && flagBottom) y = Math.max(y, flagBottom + 16);
   }
   return base.composite(layers).png({ compressionLevel: 9, palette: false }).toBuffer();
 }
