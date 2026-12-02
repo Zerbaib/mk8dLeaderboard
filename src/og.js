@@ -1,0 +1,183 @@
+// Social preview images (Open Graph, 1200x630) generated for each page: track record, player stats, contest...
+// Shown by Discord, Reddit, X, WhatsApp... when a link is shared. Needs the optional "sharp" package;
+// without it, the site keeps using the static public/og-image.png.
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+let sharp = null;
+try { sharp = require('sharp'); } catch { /* static image only */ }
+
+const ROOT = path.join(__dirname, '..');
+const zlib = require('zlib');
+
+// The text renderer (fontconfig) does not read WOFF files: the site's fonts are converted once to TTF in data/fonts
+function woffToTtf(woffPath, ttfPath) {
+  if (fs.existsSync(ttfPath)) return ttfPath;
+  const w = fs.readFileSync(woffPath);
+  if (w.toString('ascii', 0, 4) !== 'wOFF') throw new Error(`${woffPath} is not a WOFF file`);
+  const n = w.readUInt16BE(12);
+  const tables = [];
+  for (let i = 0; i < n; i++) {
+    const e = 44 + i * 20;
+    const off = w.readUInt32BE(e + 4); const comp = w.readUInt32BE(e + 8); const orig = w.readUInt32BE(e + 12);
+    const raw = w.subarray(off, off + comp);
+    tables.push({ tag: w.subarray(e, e + 4), checksum: w.readUInt32BE(e + 16), data: comp < orig ? zlib.inflateSync(raw) : raw });
+  }
+  const pow = 2 ** Math.floor(Math.log2(n));
+  const head = Buffer.alloc(12 + 16 * n);
+  w.copy(head, 0, 4, 8); // sfnt version
+  head.writeUInt16BE(n, 4); head.writeUInt16BE(pow * 16, 6); head.writeUInt16BE(Math.log2(pow), 8); head.writeUInt16BE(n * 16 - pow * 16, 10);
+  let offset = head.length; const parts = [head];
+  tables.forEach((t, i) => {
+    const r = 12 + i * 16;
+    t.tag.copy(head, r); head.writeUInt32BE(t.checksum, r + 4); head.writeUInt32BE(offset, r + 8); head.writeUInt32BE(t.data.length, r + 12);
+    const padded = Buffer.alloc((t.data.length + 3) & ~3); t.data.copy(padded);
+    parts.push(padded); offset += padded.length;
+  });
+  fs.mkdirSync(path.dirname(ttfPath), { recursive: true });
+  fs.writeFileSync(ttfPath, Buffer.concat(parts));
+  return ttfPath;
+}
+const FONT_DIR = path.join(ROOT, 'data', 'fonts');
+let FONT_TITLE; let FONT_TEXT;
+try {
+  FONT_TITLE = woffToTtf(path.join(ROOT, 'node_modules/@fontsource/russo-one/files/russo-one-latin-400-normal.woff'), path.join(FONT_DIR, 'RussoOne-Regular.ttf'));
+  FONT_TEXT = woffToTtf(path.join(ROOT, 'node_modules/@fontsource/inter/files/inter-latin-700-normal.woff'), path.join(FONT_DIR, 'Inter-Bold.ttf'));
+} catch (e) { console.error('[og] Fonts:', e.message); }
+const FLAGS = path.join(ROOT, 'node_modules/flag-icons/flags/4x3');
+const W = 1200; const H = 630;
+
+const xml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+
+// Description of the image of a page: { kicker, title, big, lines[], flag, image, initial }
+function specFor(route, data, page, R, meta) {
+  const site = meta.legal.siteName;
+  const strip = (t) => String(t).replace(/\s*[|–—-]\s*MK8DX Times$/, '').replace(` | ${site}`, '');
+  switch (route.view) {
+    case 'track': {
+      const t = meta.tracks.find((x) => x.id === route.id);
+      const wr = data.rows?.[0];
+      return {
+        kicker: `Mario Kart 8 Deluxe · ${t.cup}`, title: `${t.name} ${route.cc}cc`, image: t.image,
+        big: wr ? R.fmt(wr.time_ms) : null,
+        lines: wr ? [`World record by ${wr.name}`, `${data.rows.length} player${data.rows.length > 1 ? 's' : ''} ranked`] : ['No time yet: set the first record!'],
+        flag: wr?.country,
+      };
+    }
+    case 'player': {
+      const p = data.player; const list = (data.records || []).filter((r) => r.cc === route.cc);
+      const pts = list.reduce((a, r) => a + r.points, 0); const wrs = list.filter((r) => r.world_rank === 1).length;
+      return {
+        kicker: `Mario Kart 8 Deluxe ${route.cc}cc player`, title: p.name, initial: p.name[0].toUpperCase(), flag: p.country,
+        big: `${Math.round(pts).toLocaleString('en-US')} pts`,
+        lines: [`${list.length}/96 tracks · ${wrs} record${wrs === 1 ? '' : 's'}`, R.countryName(p.country)],
+      };
+    }
+    case 'home': {
+      const s = data.stats || {};
+      const n = (v) => Number(v || 0).toLocaleString('en-US');
+      return { kicker: 'Free community leaderboard', title: 'The Mario Kart 8 Deluxe time trial leaderboard', lines: [`${n(s.approved)} verified times · ${n(s.players)} players · ${n(s.countries)} countries`, 'All 96 tracks · 150cc & 200cc'] };
+    }
+    case 'event': {
+      const e = data.event;
+      return { kicker: 'Free contest · no purchase needed', title: `${e.title}`, big: e.prize, lines: [e.status === 'ended' && e.winners[0] ? `Winner: ${e.winners[0].name}` : 'Join on mk8dxtimes.com'] };
+    }
+    default:
+      return { kicker: 'Mario Kart 8 Deluxe', title: strip(page.title).replace(/^Mario Kart 8 Deluxe\s+/, ''), lines: [cut(page.description, 120)] };
+  }
+}
+
+// Shortens a text at a word boundary
+function cut(t, max) {
+  const s = String(t || '');
+  return s.length <= max ? s : `${s.slice(0, max).replace(/\s+\S*$/, '')}…`;
+}
+
+const hash = (spec) => crypto.createHash('sha1').update(JSON.stringify(spec)).digest('hex').slice(0, 10);
+
+// Text layer (Pango markup) rendered with the site's fonts
+async function text(markup, { font, fontfile, width, size }) {
+  return sharp({ text: { text: markup, font: `${font} ${size}`, fontfile, width, rgba: true, dpi: 72, wrap: 'word' } }).png().toBuffer({ resolveWithObject: true });
+}
+
+async function render(spec) {
+  const layers = [];
+  // Background: the track image, darkened, or the site's colours
+  let base;
+  const img = spec.image && path.join(ROOT, 'public', decodeURIComponent(spec.image.split('?')[0]));
+  if (img && fs.existsSync(img)) {
+    base = sharp(await sharp(img).resize(W, H, { fit: 'cover' }).blur(2).toBuffer());
+    layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#0d1017" stop-opacity=".96"/><stop offset=".65" stop-color="#0d1017" stop-opacity=".82"/><stop offset="1" stop-color="#0d1017" stop-opacity=".45"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#g)"/></svg>`) });
+  } else {
+    base = sharp(Buffer.from(`<svg width="${W}" height="${H}"><defs>
+      <radialGradient id="a" cx=".1" cy="-.1" r=".9"><stop offset="0" stop-color="#e5352b" stop-opacity=".35"/><stop offset="1" stop-color="#e5352b" stop-opacity="0"/></radialGradient>
+      <radialGradient id="b" cx="1" cy="0" r=".8"><stop offset="0" stop-color="#2d8cff" stop-opacity=".28"/><stop offset="1" stop-color="#2d8cff" stop-opacity="0"/></radialGradient></defs>
+      <rect width="${W}" height="${H}" fill="#0d1017"/><rect width="${W}" height="${H}" fill="url(#a)"/><rect width="${W}" height="${H}" fill="url(#b)"/></svg>`));
+  }
+  // Chequered strip at the bottom, like the site's header
+  const cells = Array.from({ length: 2 * (W / 15) }, (_, i) => { const x = (i % (W / 15)) * 15; const y = Math.floor(i / (W / 15)) * 15;
+    return (x / 15 + y / 15) % 2 ? '' : `<rect x="${x}" y="${H - 30 + y}" width="15" height="15" fill="#eef1f7" fill-opacity=".85"/>`; }).join('');
+  layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><rect y="${H - 30}" width="${W}" height="30" fill="#0d1017"/>${cells}</svg>`) });
+
+  // Logo + site name
+  const logo = path.join(ROOT, 'public', 'logo.png');
+  if (fs.existsSync(logo)) layers.push({ input: await sharp(logo).resize(72, 72, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(), left: 64, top: 52 });
+  const brand = await text('<span foreground="#eef1f7">MK8DX</span><span foreground="#ffc928">Times</span>', { font: 'Russo One', fontfile: FONT_TITLE, size: 38 });
+  layers.push({ input: brand.data, left: 150, top: 88 - Math.round(brand.info.height / 2) });
+  const domain = await text('<span foreground="#8f9bb3">mk8dxtimes.com</span>', { font: 'Inter', fontfile: FONT_TEXT, size: 26 });
+  layers.push({ input: domain.data, left: W - 64 - domain.info.width, top: 88 - Math.round(domain.info.height / 2) });
+
+  let y = 190;
+  const left = 64;
+  // Player initial in a circle
+  let textLeft = left;
+  if (spec.initial) {
+    layers.push({ input: Buffer.from(`<svg width="150" height="150"><defs><linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e5352b"/><stop offset="1" stop-color="#ff8a00"/></linearGradient></defs><circle cx="75" cy="75" r="72" fill="url(#c)"/></svg>`), left, top: y });
+    const ini = await text(`<span foreground="#ffffff">${xml(spec.initial)}</span>`, { font: 'Russo One', fontfile: FONT_TITLE, size: 80 });
+    layers.push({ input: ini.data, left: left + 75 - Math.round(ini.info.width / 2), top: y + 75 - Math.round(ini.info.height / 2) });
+    textLeft = left + 180;
+  }
+  const maxW = W - textLeft - 64;
+  if (spec.kicker) {
+    const k = await text(`<span foreground="#ffc928">${xml(spec.kicker.toUpperCase())}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 26, width: maxW });
+    layers.push({ input: k.data, left: textLeft, top: y }); y += k.info.height + 14;
+  }
+  const size = spec.title.length > 34 ? 60 : spec.title.length > 22 ? 72 : 88;
+  const title = await text(`<span foreground="#ffffff">${xml(spec.title)}</span>`, { font: 'Russo One', fontfile: FONT_TITLE, size, width: maxW });
+  layers.push({ input: title.data, left: textLeft, top: y }); y += title.info.height + 22;
+  if (spec.big) {
+    const big = await text(`<span foreground="#ffc928">${xml(spec.big)}</span>`, { font: 'Russo One', fontfile: FONT_TITLE, size: 64, width: maxW });
+    layers.push({ input: big.data, left: textLeft, top: y }); y += big.info.height + 18;
+  }
+  let lineLeft = textLeft;
+  if (spec.flag && fs.existsSync(path.join(FLAGS, `${spec.flag.toLowerCase()}.svg`))) {
+    const f = await sharp(path.join(FLAGS, `${spec.flag.toLowerCase()}.svg`), { density: 200 }).resize(48, 36).png().toBuffer();
+    layers.push({ input: f, left: textLeft, top: y + 2 }); lineLeft = textLeft + 62;
+  }
+  for (const [i, line] of (spec.lines || []).filter(Boolean).entries()) {
+    if (y > H - 110) break;
+    const l = await text(`<span foreground="${i === 0 ? '#eef1f7' : '#8f9bb3'}">${xml(line)}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 32, width: W - (i === 0 ? lineLeft : textLeft) - 64 });
+    layers.push({ input: l.data, left: i === 0 ? lineLeft : textLeft, top: y }); y += l.info.height + 10;
+  }
+  return base.composite(layers).png({ compressionLevel: 9, palette: false }).toBuffer();
+}
+
+// Small in-memory cache: the same image is asked again by every platform the link is shared on
+const cache = new Map();
+async function image(spec) {
+  const key = hash(spec);
+  if (cache.has(key)) return cache.get(key);
+  const png = await render(spec);
+  cache.set(key, png);
+  if (cache.size > 300) cache.delete(cache.keys().next().value);
+  return png;
+}
+
+// URL of the image of a page: /og/<path>.png (the home page is /og/home.png); v changes with the content
+function urlFor(canonicalPath, spec) {
+  const [p, q] = canonicalPath.split('?');
+  return `/og${p === '/' ? '/home' : p}.png?${q ? `${q}&` : ''}v=${hash(spec)}`;
+}
+
+module.exports = { enabled: Boolean(sharp), specFor, image, urlFor };

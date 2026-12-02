@@ -12,3 +12,4 @@ public/tracks/*
 # Combo part icons (Nintendo artwork): kept on the server, not in git
 public/parts/*
 !public/parts/README.md
+data/fonts/
