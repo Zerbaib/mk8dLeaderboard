@@ -14,10 +14,11 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script>
     // Old links of the form /#/track/xxx are moved to the new addresses before anything is shown
-    if (location.hash.indexOf('#/') === 0) {
+    (function () {
+      if (location.hash.indexOf('#/') !== 0) return;
       var h = location.hash.slice(1), m = /^\/track\/([^/?]+)$/.exec(h);
       location.replace(m ? '/track/' + m[1] + '/150cc' : h);
-    }
+    }());
   </script>
 </head>
 <body>
@@ -30,6 +31,7 @@
       <a href="/regions" data-nav="regions">Regions</a>
       <a href="/events" data-nav="events">Events</a>
     </nav>
+    <!--LANG-->
     <a class="account-link" href="/account" id="accountLink" data-nav="account">Log in</a>
     <a class="btn btn-primary btn-submit" href="/submit"><span class="long">Submit a time</span><span class="short">+ Time</span></a>
   </header>
@@ -44,6 +46,7 @@
       <a href="/privacy">Privacy Policy</a>
       <a href="/legal">Legal Notice</a>
       <a href="/points">How points work</a>
+      <!--LANG_FOOTER-->
       <button type="button" class="link-button" id="cookieSettings">Cookie settings</button>
     </nav>
     <p>Unofficial fan-made community leaderboard. Not affiliated with, endorsed or sponsored by Nintendo.</p>

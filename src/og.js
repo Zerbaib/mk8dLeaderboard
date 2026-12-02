@@ -53,6 +53,7 @@ const xml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // Description of the image of a page: { kicker, title, big, lines[], flag, image, initial }
 function specFor(route, data, page, R, meta) {
   const site = meta.legal.siteName;
+  const tr = R.tr || ((en) => en);
   const strip = (t) => String(t).replace(/\s*[|–—-]\s*MK8DX Times$/, '').replace(` | ${site}`, '');
   switch (route.view) {
     case 'track': {
@@ -61,7 +62,8 @@ function specFor(route, data, page, R, meta) {
       return {
         kicker: `Mario Kart 8 Deluxe · ${t.cup}`, title: `${t.name} ${route.cc}cc`, image: t.image,
         big: wr ? R.fmt(wr.time_ms) : null,
-        lines: wr ? [`World record by ${wr.name}`, `${data.rows.length} player${data.rows.length > 1 ? 's' : ''} ranked`] : ['No time yet: set the first record!'],
+        lines: wr ? [tr(`World record by ${wr.name}`, `Record du monde de ${wr.name}`), tr(`${data.rows.length} player${data.rows.length > 1 ? 's' : ''} ranked`, `${data.rows.length} joueur${data.rows.length > 1 ? 's' : ''} classé${data.rows.length > 1 ? 's' : ''}`)]
+          : [tr('No time yet: set the first record!', 'Aucun temps : établis le premier record !')],
         flag: wr?.country,
       };
     }
@@ -69,19 +71,21 @@ function specFor(route, data, page, R, meta) {
       const p = data.player; const list = (data.records || []).filter((r) => r.cc === route.cc);
       const pts = list.reduce((a, r) => a + r.points, 0); const wrs = list.filter((r) => r.world_rank === 1).length;
       return {
-        kicker: `Mario Kart 8 Deluxe ${route.cc}cc player`, title: p.name, initial: p.name[0].toUpperCase(), flag: p.country,
-        big: `${Math.round(pts).toLocaleString('en-US')} pts`,
-        lines: [`${list.length}/96 tracks · ${wrs} record${wrs === 1 ? '' : 's'}`, R.countryName(p.country)],
+        kicker: tr(`Mario Kart 8 Deluxe ${route.cc}cc player`, `Joueur Mario Kart 8 Deluxe ${route.cc}cc`), title: p.name, initial: p.name[0].toUpperCase(), flag: p.country,
+        big: `${Math.round(pts).toLocaleString(tr('en-US', 'fr-FR'))} pts`,
+        lines: [tr(`${list.length}/96 tracks · ${wrs} record${wrs === 1 ? '' : 's'}`, `${list.length}/96 circuits · ${wrs} record${wrs > 1 ? 's' : ''}`), R.countryName(p.country)],
       };
     }
     case 'home': {
       const s = data.stats || {};
-      const n = (v) => Number(v || 0).toLocaleString('en-US');
-      return { kicker: 'Free community leaderboard', title: 'The Mario Kart 8 Deluxe time trial leaderboard', lines: [`${n(s.approved)} verified times · ${n(s.players)} players · ${n(s.countries)} countries`, 'All 96 tracks · 150cc & 200cc'] };
+      const n = (v) => Number(v || 0).toLocaleString(tr('en-US', 'fr-FR'));
+      return tr({ kicker: 'Free community leaderboard', title: 'The Mario Kart 8 Deluxe time trial leaderboard', lines: [`${n(s.approved)} verified times · ${n(s.players)} players · ${n(s.countries)} countries`, 'All 96 tracks · 150cc & 200cc'] },
+        { kicker: 'Classement communautaire gratuit', title: 'Le classement contre-la-montre de Mario Kart 8 Deluxe', lines: [`${n(s.approved)} temps vérifiés · ${n(s.players)} joueurs · ${n(s.countries)} pays`, 'Les 96 circuits · 150cc et 200cc'] });
     }
     case 'event': {
       const e = data.event;
-      return { kicker: 'Free contest · no purchase needed', title: `${e.title}`, big: e.prize, lines: [e.status === 'ended' && e.winners[0] ? `Winner: ${e.winners[0].name}` : 'Join on mk8dxtimes.com'] };
+      return { kicker: tr('Free contest · no purchase needed', 'Concours gratuit · sans obligation d’achat'), title: `${e.title}`, big: e.prize,
+        lines: [e.status === 'ended' && e.winners[0] ? tr(`Winner: ${e.winners[0].name}`, `Gagnant : ${e.winners[0].name}`) : tr('Join on mk8dxtimes.com', 'Participe sur mk8dxtimes.com')] };
     }
     default:
       return { kicker: 'Mario Kart 8 Deluxe', title: strip(page.title).replace(/^Mario Kart 8 Deluxe\s+/, ''), lines: [cut(page.description, 120)] };

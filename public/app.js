@@ -2,8 +2,10 @@
    Pages are rendered by render.js, the same code the server uses to send complete HTML to search engines. */
 const $app = document.getElementById('app');
 const meta = JSON.parse(document.getElementById('site-meta').textContent);
-const R = window.MK8Render(meta);
-const { esc, url } = R;
+// The page's language (/fr/... is French): the renderer and the texts below follow it
+const LANG = document.documentElement.lang === 'fr' ? 'fr' : 'en';
+const R = window.MK8Render(meta, LANG);
+const { esc, url, tr, h } = R;
 const { DISCORD_ICON } = R;
 
 // ---------- Cookie consent ----------
@@ -58,9 +60,9 @@ function updateAccountLink() {
     const label = me.player ? me.player.name : me.user.name;
     a.innerHTML = `${me.user.avatar ? `<img src="${esc(me.user.avatar)}" alt="" width="28" height="28">` : ''}<span>${esc(label)}</span>`;
     a.classList.add('logged');
-    a.setAttribute('aria-label', 'My account');
+    a.setAttribute('aria-label', tr('My account', 'Mon compte'));
   } else {
-    a.textContent = 'Log in';
+    a.textContent = tr('Log in', 'Connexion');
     a.classList.remove('logged');
     a.removeAttribute('aria-label');
   }
@@ -68,7 +70,7 @@ function updateAccountLink() {
 async function postJson(href, body) {
   const r = await fetch(href, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || 'Something went wrong.');
+  if (!r.ok) throw new Error(data.error || tr('Something went wrong.', 'Une erreur est survenue.'));
   return data;
 }
 
@@ -86,6 +88,18 @@ function updateHead(p) {
   setMeta('meta[property="og:url"]', 'content', p.canonical);
   setMeta('meta[name="twitter:title"]', 'content', p.title);
   setMeta('meta[name="twitter:description"]', 'content', p.description);
+  updateLangLinks();
+}
+// Same page in the other language: the switch in the header and the hreflang links
+function updateLangLinks() {
+  const other = LANG === 'fr' ? 'en' : 'fr';
+  const bare = location.pathname.replace(/^\/fr(?=\/|$)/, '') || '/';
+  const path = (l) => (l === 'fr' ? (bare === '/' ? '/fr' : `/fr${bare}`) : bare);
+  const sw = document.getElementById('langSwitch');
+  const href = path(other) + location.search.replace(/[?&]new=1/, '');
+  if (sw) sw.setAttribute('href', href);
+  document.querySelector('.lang-footer')?.setAttribute('href', href);
+  ['en', 'fr', 'x-default'].forEach((l) => setMeta(`link[rel="alternate"][hreflang="${l}"]`, 'href', `${meta.legal.siteUrl}${path(l === 'x-default' ? 'en' : l)}`));
 }
 function updateNav(route) {
   const section = { track: 'tracks', player: 'players', event: 'events', eventRules: 'events' }[route.view] || route.view;
@@ -114,11 +128,16 @@ document.addEventListener('click', (e) => {
   if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   if (a.target || a.hasAttribute('download')) return;
   const href = a.getAttribute('href');
-  if (!href.startsWith('/') || href.startsWith('//') || /^\/(api|uploads|flags|fonts|auth)\//.test(href)) return;
+  if (!href.startsWith('/') || href.startsWith('//') || /^\/(api|uploads|flags|fonts|auth|og)\//.test(href)) return;
+  if ((/^\/fr(\/|$|\?)/.test(href) ? 'fr' : 'en') !== LANG) return; // other language: full page load
   e.preventDefault();
   if (href !== location.pathname + location.search) navigate(href);
 });
-window.addEventListener('popstate', () => render({ scroll: false }));
+window.addEventListener('popstate', () => {
+  // Back to a page of the other language: reload it in that language
+  if ((/^\/fr(\/|$)/.test(location.pathname) ? 'fr' : 'en') !== LANG) { location.reload(); return; }
+  render({ scroll: false });
+});
 
 let renderId = 0;
 async function render({ scroll = true } = {}) {
@@ -145,7 +164,7 @@ async function render({ scroll = true } = {}) {
     } catch (err) {
       if (id !== renderId) return;
       $app.classList.remove('loading');
-      $app.innerHTML = `<div class="card empty"><b>Connection error</b>${esc(err.message)}</div>`;
+      $app.innerHTML = `<div class="card empty"><b>${tr('Connection error', 'Erreur de connexion')}</b>${esc(err.message)}</div>`;
       return;
     }
     if (id !== renderId) return; // a newer navigation started meanwhile
@@ -179,25 +198,27 @@ function bind(route) {
 // ---------- Discord verification ----------
 function viewVerify(p) {
   const invite = p.discordInvite || meta.legal.discordInvite;
-  document.title = `Verify your submission | ${meta.legal.siteName}`;
+  document.title = `${tr('Verify your submission', 'Vérifie ton envoi')} | ${meta.legal.siteName}`;
   $app.innerHTML = `
-    <div class="page-head"><div><h1>Verify it's you</h1><p>Your time <b>${esc(p.time)}</b> as <b>${esc(p.player)}</b> is saved. Confirm it with Discord to send it to the moderators.</p></div></div>
+    <div class="page-head"><div><h1>${tr("Verify it's you", 'Vérifie que c’est toi')}</h1><p>${tr(`Your time <b>${esc(p.time)}</b> as <b>${esc(p.player)}</b> is saved. Confirm it with Discord to send it to the moderators.`,
+      `Ton temps <b>${esc(p.time)}</b> au nom de <b>${esc(p.player)}</b> est enregistré. Confirme-le avec Discord pour l’envoyer aux modérateurs.`)}</p></div></div>
     <div class="card card-pad form-card verify">
       <ol class="steps">
-        <li><span class="step-n">1</span><div><b>Join our Discord server</b>
-          <p class="muted">A new tab opened with the invitation. Already a member? Skip this step.</p>
-          ${invite ? `<a class="btn btn-discord" href="${esc(invite)}" target="_blank" rel="noopener">${DISCORD_ICON}Join the Discord</a>` : ''}</div></li>
-        <li><span class="step-n">2</span><div><b>Type <code>/verif</code> in any channel</b>
-          <p class="muted">The bot sends you a 6-digit code by private message (valid 10 minutes).</p></div></li>
-        <li><span class="step-n">3</span><div><b>Enter the code here</b>
+        <li><span class="step-n">1</span><div><b>${tr('Join our Discord server', 'Rejoins notre serveur Discord')}</b>
+          <p class="muted">${tr('A new tab opened with the invitation. Already a member? Skip this step.', 'Un nouvel onglet s’est ouvert avec l’invitation. Déjà membre ? Passe cette étape.')}</p>
+          ${invite ? `<a class="btn btn-discord" href="${esc(invite)}" target="_blank" rel="noopener">${DISCORD_ICON}${tr('Join the Discord', 'Rejoindre le Discord')}</a>` : ''}</div></li>
+        <li><span class="step-n">2</span><div><b>${tr('Type <code>/verif</code> in any channel', 'Tape <code>/verif</code> dans n’importe quel salon')}</b>
+          <p class="muted">${tr('The bot sends you a 6-digit code by private message (valid 10 minutes).', 'Le bot t’envoie un code à 6 chiffres en message privé (valable 10 minutes).')}</p></div></li>
+        <li><span class="step-n">3</span><div><b>${tr('Enter the code here', 'Entre le code ici')}</b>
           <form id="vform" class="code-row" novalidate>
-            <input id="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" aria-label="6-digit code">
-            <button class="btn btn-primary" id="vbtn" type="submit">Verify</button>
+            <input id="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" aria-label="${tr('6-digit code', 'Code à 6 chiffres')}">
+            <button class="btn btn-primary" id="vbtn" type="submit">${tr('Verify', 'Vérifier')}</button>
           </form></div></li>
       </ol>
       <div id="vmsg"></div>
-      <p class="muted small">Your player name will be linked to this Discord account: only you will be able to submit times under it. Unverified submissions are deleted after 24 hours.
-        <a href="/submit?new=1" id="vcancel">Cancel and submit another time</a></p>
+      <p class="muted small">${tr('Your player name will be linked to this Discord account: only you will be able to submit times under it. Unverified submissions are deleted after 24 hours.',
+        'Ton pseudo sera lié à ce compte Discord : toi seul pourras envoyer des temps à ce nom. Les envois non vérifiés sont supprimés après 24 heures.')}
+        <a href="${h('/submit')}?new=1" id="vcancel">${tr('Cancel and submit another time', 'Annuler et envoyer un autre temps')}</a></p>
     </div>`;
   const input = $app.querySelector('#code');
   input.focus();
@@ -206,8 +227,8 @@ function viewVerify(p) {
   $app.querySelector('#vform').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = $app.querySelector('#vmsg'); const btn = $app.querySelector('#vbtn');
-    if (!/^\d{6}$/.test(input.value)) { msg.innerHTML = '<div class="alert alert-err">The code has 6 digits.</div>'; return; }
-    btn.disabled = true; btn.textContent = 'Checking…';
+    if (!/^\d{6}$/.test(input.value)) { msg.innerHTML = `<div class="alert alert-err">${tr('The code has 6 digits.', 'Le code fait 6 chiffres.')}</div>`; return; }
+    btn.disabled = true; btn.textContent = tr('Checking…', 'Vérification…');
     try {
       const r = await fetch(`/api/submissions/${p.id}/verify`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: p.token, code: input.value }),
@@ -217,12 +238,13 @@ function viewVerify(p) {
       session.del('pendingVerify');
       localSet('discordJoined', '1');
       $app.querySelector('.verify').innerHTML = `
-        <div class="alert alert-ok">✅ Verified as <b>@${esc(data.discordName)}</b>. Your time <b>${esc(p.time)}</b> has been sent to the moderators.
-          You'll get a Discord DM when it's reviewed.</div>
-        <a class="btn btn-primary" href="/submit?new=1">Submit another time</a>`;
+        <div class="alert alert-ok">✅ ${tr(`Verified as <b>@${esc(data.discordName)}</b>. Your time <b>${esc(p.time)}</b> has been sent to the moderators.
+          You'll get a Discord DM when it's reviewed.`, `Vérifié en tant que <b>@${esc(data.discordName)}</b>. Ton temps <b>${esc(p.time)}</b> a été envoyé aux modérateurs.
+          Tu recevras un message privé Discord une fois qu’il sera vérifié.`)}</div>
+        <a class="btn btn-primary" href="${h('/submit')}?new=1">${tr('Submit another time', 'Envoyer un autre temps')}</a>`;
     } catch (err) {
       msg.innerHTML = `<div class="alert alert-err">${esc(err.message)}</div>`;
-      btn.disabled = false; btn.textContent = 'Verify';
+      btn.disabled = false; btn.textContent = tr('Verify', 'Vérifier');
     }
   });
 }
@@ -246,10 +268,10 @@ function bindTimeKeypad(input) {
   pad.className = 'time-pad';
   pad.hidden = true;
   pad.setAttribute('role', 'group');
-  pad.setAttribute('aria-label', 'Time keypad');
+  pad.setAttribute('aria-label', tr('Time keypad', 'Pavé de saisie du temps'));
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ':', '0', '.'];
   pad.innerHTML = `${keys.map((k) => `<button type="button" data-key="${k}" class="${/\d/.test(k) ? '' : 'sym'}">${k}</button>`).join('')}
-    <button type="button" data-key="back" class="back" aria-label="Delete">⌫</button>
+    <button type="button" data-key="back" class="back" aria-label="${tr('Delete', 'Effacer')}">⌫</button>
     <button type="button" data-key="ok" class="ok">OK</button>`;
   input.closest('.field').insertBefore(pad, input.nextSibling);
 
@@ -348,7 +370,7 @@ function bindTrackPicker(root) {
 async function showSubmit(route) {
   await mePromise;
   const account = me.user ? me.player : null;
-  if (me.user && !me.player) { navigate('/account', { replace: true }); return; }
+  if (me.user && !me.player) { navigate(h('/account'), { replace: true }); return; }
   const pending = session.get('pendingVerify');
   if (pending && !route.fresh && !account) { viewVerify(pending); return; }
   const saved = (() => { try { return JSON.parse(localGet('player', '{}')); } catch { return {}; } })();
@@ -361,7 +383,7 @@ async function showSubmit(route) {
   if (countrySel) {
     const showRegion = () => {
       const c = meta.countries.find((x) => x.code === countrySel.value);
-      form.querySelector('#regionHint').textContent = c ? `Region: ${R.regionName(c.region)}` : '';
+      form.querySelector('#regionHint').textContent = c ? `${tr('Region', 'Région')} : ${R.regionName(c.region)}` : '';
     };
     countrySel.addEventListener('change', showRegion); showRegion();
   }
@@ -382,7 +404,7 @@ async function showSubmit(route) {
     form.querySelector('#proofFile').style.display = proofMode === 'file' ? '' : 'none';
   }));
   const drop = form.querySelector('#proofFile'); const fileInput = drop.querySelector('input');
-  const showFile = () => { form.querySelector('#fileLabel').textContent = fileInput.files[0] ? `📎 ${fileInput.files[0].name}` : 'Drop a screenshot or video here, or click to choose one (max 50 MB)'; };
+  const showFile = () => { form.querySelector('#fileLabel').textContent = fileInput.files[0] ? `📎 ${fileInput.files[0].name}` : tr('Drop a screenshot or video here, or click to choose one (max 50 MB)', 'Dépose une capture ou une vidéo ici, ou clique pour en choisir une (50 Mo max)'); };
   fileInput.addEventListener('change', showFile);
   ['dragover', 'dragenter'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('drag'); }));
   ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('drag')));
@@ -394,13 +416,13 @@ async function showSubmit(route) {
     const fd = new FormData(form);
     if (proofMode === 'url') fd.delete('proof_file'); else fd.delete('proof_url');
     const error = (t) => { msg.innerHTML = `<div class="alert alert-err">${esc(t)}</div>`; msg.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
-    if (!account && !fd.get('country')) return error('Please select your country.');
-    if (!fd.get('track_id')) return error('Please select a track.');
+    if (!account && !fd.get('country')) return error(tr('Please select your country.', 'Choisis ton pays.'));
+    if (!fd.get('track_id')) return error(tr('Please select a track.', 'Choisis un circuit.'));
     const time = normalizeTime(fd.get('time'));
     form.time.value = time; fd.set('time', time);
-    if (!/^\d{1,2}:[0-5]\d[.,]\d{3}$/.test(time)) return error('Invalid time. Expected format: 1:45.123');
-    if (!form.accept_terms.checked) return error('You must accept the Terms of Use and the Privacy Policy.');
-    btn.disabled = true; btn.textContent = 'Sending…';
+    if (!/^\d{1,2}:[0-5]\d[.,]\d{3}$/.test(time)) return error(tr('Invalid time. Expected format: 1:45.123', 'Temps invalide. Format attendu : 1:45.123'));
+    if (!form.accept_terms.checked) return error(tr('You must accept the Terms of Use and the Privacy Policy.', 'Tu dois accepter les conditions d’utilisation et la politique de confidentialité.'));
+    btn.disabled = true; btn.textContent = tr('Sending…', 'Envoi…');
     // Open the Discord invite in a new tab. The tab must be opened during the click (popup blockers),
     // so it starts blank and is pointed at the invite once the submission is accepted.
     const invite = meta.legal.discordInvite;
@@ -417,52 +439,60 @@ async function showSubmit(route) {
         if (tab) { tab.opener = null; tab.location.href = invite; }
         const pending = { id: data.id, token: data.token, time: data.time, player: data.player, discordInvite: data.discordInvite };
         session.set('pendingVerify', pending);
-        if (location.search) history.replaceState(null, '', '/submit');
+        if (location.search) history.replaceState(null, '', h('/submit'));
         viewVerify(pending);
         window.scrollTo(0, 0);
         return;
       }
       if (tab) tab.close();
-      msg.innerHTML = `<div class="alert alert-ok">✅ Time <b>${esc(data.time)}</b> sent to the moderators (submission #${data.id}).
-        It will appear on the leaderboard once approved${account ? ': follow it on <a href="/account">your account page</a>' : ''}.</div>`;
+      msg.innerHTML = `<div class="alert alert-ok">✅ ${tr(`Time <b>${esc(data.time)}</b> sent to the moderators (submission #${data.id}).
+        It will appear on the leaderboard once approved${account ? ': follow it on <a href="/account">your account page</a>' : ''}.`,
+        `Temps <b>${esc(data.time)}</b> envoyé aux modérateurs (envoi n°${data.id}).
+        Il apparaîtra au classement une fois validé${account ? ` : suis-le sur <a href="${h('/account')}">ta page compte</a>` : ''}.`)}</div>`;
       form.time.value = ''; form.proof_url.value = ''; fileInput.value = ''; showFile(); form.comment.value = '';
       msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (err) {
       if (tab) tab.close();
       error(err.message);
-    } finally { btn.disabled = false; btn.textContent = 'Send for review'; }
+    } finally { btn.disabled = false; btn.textContent = tr('Send for review', 'Envoyer pour validation'); }
   });
 }
 
 // ---------- Account page ----------
-const LOGIN_ERRORS = {
+const LOGIN_ERRORS = LANG === 'fr' ? {
+  cancelled: 'Connexion annulée.',
+  state: 'Le lien de connexion a expiré, réessaie.',
+  discord: 'Discord n’a pas répondu, réessaie dans un instant.',
+  disabled: 'La connexion avec Discord n’est pas encore configurée sur ce site.',
+} : {
   cancelled: 'Login cancelled.',
   state: 'The login link expired, please try again.',
   discord: 'Discord did not answer, please try again in a moment.',
   disabled: 'Login with Discord is not configured on this site yet.',
 };
-const STATUS = { pending: '⏳ Pending', approved: '✅ Approved', rejected: '❌ Rejected' };
+const STATUS = LANG === 'fr' ? { pending: '⏳ En attente', approved: '✅ Validé', rejected: '❌ Refusé' } : { pending: '⏳ Pending', approved: '✅ Approved', rejected: '❌ Rejected' };
 
 async function viewAccount(route) {
   await loadMe();
-  document.title = `My account | ${meta.legal.siteName}`;
+  document.title = `${tr('My account', 'Mon compte')} | ${meta.legal.siteName}`;
   const errorBox = route.error && LOGIN_ERRORS[route.error] ? `<div class="alert alert-err">${LOGIN_ERRORS[route.error]}</div>` : '';
-  if (route.error) history.replaceState(null, '', '/account');
+  if (route.error) history.replaceState(null, '', h('/account'));
 
   if (!me.user) {
     $app.innerHTML = `
-    <div class="page-head"><div><h1>My account</h1><p>Log in with your Discord account: it is created automatically the first time.</p></div></div>
+    <div class="page-head"><div><h1>${tr('My account', 'Mon compte')}</h1><p>${tr('Log in with your Discord account: it is created automatically the first time.', 'Connecte-toi avec ton compte Discord : ton compte est créé automatiquement la première fois.')}</p></div></div>
     <div class="card card-pad form-card account-card">
       ${errorBox}
       <ul class="perks">
-        <li>Submit your times <b>without the <code>/verif</code> step</b></li>
-        <li>Follow the review of your submissions</li>
-        <li>Change your player name or country, or delete your account at any time</li>
+        <li>${tr('Submit your times <b>without the <code>/verif</code> step</b>', 'Envoie tes temps <b>sans l’étape <code>/verif</code></b>')}</li>
+        <li>${tr('Follow the review of your submissions', 'Suis la validation de tes envois')}</li>
+        <li>${tr('Change your player name or country, or delete your account at any time', 'Change ton pseudo ou ton pays, ou supprime ton compte quand tu veux')}</li>
       </ul>
       ${me.loginEnabled === false
-    ? '<div class="alert alert-err">Login with Discord is not configured on this site yet.</div>'
-    : `<a class="btn btn-discord btn-lg" href="/auth/discord?next=/account">${R.DISCORD_ICON}Log in with Discord</a>`}
-      <p class="muted small">We only receive your Discord ID, username and avatar — never your email or password. See the <a href="/privacy">Privacy Policy</a>.</p>
+    ? `<div class="alert alert-err">${LOGIN_ERRORS.disabled}</div>`
+    : `<a class="btn btn-discord btn-lg" href="/auth/discord?next=${h('/account')}">${R.DISCORD_ICON}${tr('Log in with Discord', 'Se connecter avec Discord')}</a>`}
+      <p class="muted small">${tr('We only receive your Discord ID, username and avatar — never your email or password. See the <a href="/privacy">Privacy Policy</a>.',
+        `Nous recevons seulement ton identifiant, ton nom d’utilisateur et ton avatar Discord — jamais ton e-mail ni ton mot de passe. Voir la <a href="${h('/privacy')}">politique de confidentialité</a>.`)}</p>
     </div>`;
     return;
   }
@@ -470,26 +500,26 @@ async function viewAccount(route) {
   const head = `
     <div class="page-head"><div class="profile-head">
       ${me.user.avatar ? `<img class="discord-avatar" src="${esc(me.user.avatar)}" alt="" width="64" height="64">` : `<div class="avatar" aria-hidden="true">${esc((me.player ? me.player.name : me.user.name)[0].toUpperCase())}</div>`}
-      <div><h1>${esc(me.player ? me.player.name : 'Welcome!')}</h1><p>Logged in with Discord as <b>@${esc(me.user.name)}</b></p></div>
-    </div><button class="btn" id="logout">Log out</button></div>`;
+      <div><h1>${esc(me.player ? me.player.name : tr('Welcome!', 'Bienvenue !'))}</h1><p>${tr('Logged in with Discord as', 'Connecté avec Discord en tant que')} <b>@${esc(me.user.name)}</b></p></div>
+    </div><button class="btn" id="logout">${tr('Log out', 'Déconnexion')}</button></div>`;
 
   if (!me.player) {
     $app.innerHTML = `${head}
     <form id="setup" class="card card-pad form-card" novalidate>
-      <h2 class="card-title">Choose your player name</h2>
-      <p class="muted">It is shown on the leaderboards. If you already submitted times with <code>/verif</code>, use the same name to get them back.</p>
+      <h2 class="card-title">${tr('Choose your player name', 'Choisis ton pseudo')}</h2>
+      <p class="muted">${tr('It is shown on the leaderboards. If you already submitted times with <code>/verif</code>, use the same name to get them back.', 'Il est affiché dans les classements. Si tu as déjà envoyé des temps avec <code>/verif</code>, utilise le même pseudo pour les récupérer.')}</p>
       <div id="msg"></div>
       <div class="row">
-        <div class="field"><label for="name">Player name</label><input id="name" name="name" required maxlength="32" placeholder="Your nickname"></div>
-        <div class="field"><label for="country">Country</label><select id="country" name="country" required>${R.countryOptions('', 'Select your country')}</select></div>
+        <div class="field"><label for="name">${tr('Player name', 'Pseudo')}</label><input id="name" name="name" required maxlength="32" placeholder="${tr('Your nickname', 'Ton pseudo')}"></div>
+        <div class="field"><label for="country">${tr('Country', 'Pays')}</label><select id="country" name="country" required>${R.countryOptions('', tr('Select your country', 'Choisis ton pays'))}</select></div>
       </div>
-      <button class="btn btn-primary" type="submit">Create my profile</button>
+      <button class="btn btn-primary" type="submit">${tr('Create my profile', 'Créer mon profil')}</button>
     </form>`;
     bindLogout();
     $app.querySelector('#setup').addEventListener('submit', (e) => {
       e.preventDefault();
       const f = e.target;
-      submitAction(f, '/api/account/setup', { name: f.elements.namedItem('name').value, country: f.elements.namedItem('country').value }, () => navigate('/account', { replace: true }));
+      submitAction(f, '/api/account/setup', { name: f.elements.namedItem('name').value, country: f.elements.namedItem('country').value }, () => navigate(h('/account'), { replace: true }));
     });
     return;
   }
@@ -500,56 +530,59 @@ async function viewAccount(route) {
   const toCheck = subs.filter((x) => x.status !== 'approved');
   const approved = subs.filter((x) => x.status === 'approved');
   const APPROVED_SHOWN = 10;
+  const showAllText = (n) => tr(`Show all ${n} approved times`, `Voir les ${n} temps validés`);
   const subRow = (x, hidden) => `<tr${hidden ? ' class="more-row" hidden' : ''}>
         <td><a class="player-link" href="${url.track(x.track_id, x.cc)}">${esc(meta.tracks.find((t) => t.id === x.track_id)?.name || x.track_id)}</a></td>
         <td><span class="pill pill-cc">${x.cc}cc</span></td>
         <td class="num time">${R.fmt(x.time_ms)}</td>
         <td><span class="status status-${x.status}">${STATUS[x.status]}</span>${x.reject_reason ? `<div class="hint">${esc(x.reject_reason)}</div>` : ''}</td>
         <td class="hide-sm muted">${esc((x.reviewed_at || x.created_at).slice(0, 10))}</td>
-        <td><button type="button" class="combo-edit" data-id="${x.id}" title="Edit the combo">${R.comboCell(x)}<span class="small">Edit</span></button></td></tr>`;
+        <td><button type="button" class="combo-edit" data-id="${x.id}" title="${tr('Edit the combo', 'Modifier le combo')}">${R.comboCell(x)}<span class="small">${tr('Edit', 'Modifier')}</span></button></td></tr>`;
   const counts = [
-    toCheck.filter((x) => x.status === 'pending').length && `${toCheck.filter((x) => x.status === 'pending').length} pending`,
-    toCheck.filter((x) => x.status === 'rejected').length && `${toCheck.filter((x) => x.status === 'rejected').length} rejected`,
-    approved.length && `${approved.length} approved`,
+    toCheck.filter((x) => x.status === 'pending').length && `${toCheck.filter((x) => x.status === 'pending').length} ${tr('pending', 'en attente')}`,
+    toCheck.filter((x) => x.status === 'rejected').length && `${toCheck.filter((x) => x.status === 'rejected').length} ${tr('rejected', 'refusé(s)')}`,
+    approved.length && `${approved.length} ${tr('approved', 'validé(s)')}`,
   ].filter(Boolean).join(' · ');
   $app.innerHTML = `${head}
     <div class="account-grid">
       <section class="card card-pad">
-        <h2 class="card-title">Profile</h2>
-        <p>${R.flag(p.country)}${esc(R.countryName(p.country))} · <a class="player-link" href="${url.player(p.name)}">View my public profile ›</a></p>
+        <h2 class="card-title">${tr('Profile', 'Profil')}</h2>
+        <p>${R.flag(p.country)}${esc(R.countryName(p.country))} · <a class="player-link" href="${url.player(p.name)}">${tr('View my public profile', 'Voir mon profil public')} ›</a></p>
         <form id="rename" novalidate>
           <div id="msg-name"></div>
-          <label for="name">Player name</label>
+          <label for="name">${tr('Player name', 'Pseudo')}</label>
           <div class="inline-form"><input id="name" name="name" maxlength="32" value="${esc(p.name)}" ${me.renameAt ? 'disabled' : ''}>
-            <button class="btn" type="submit" ${me.renameAt ? 'disabled' : ''}>Rename</button></div>
-          <div class="hint">${me.renameAt ? `You can change it again on ${esc(me.renameAt.slice(0, 10))}.` : `Your name can be changed once every ${me.renameDays} days. All your times follow.`}</div>
+            <button class="btn" type="submit" ${me.renameAt ? 'disabled' : ''}>${tr('Rename', 'Renommer')}</button></div>
+          <div class="hint">${me.renameAt ? tr(`You can change it again on ${esc(me.renameAt.slice(0, 10))}.`, `Tu pourras le changer à nouveau le ${esc(me.renameAt.slice(0, 10))}.`)
+    : tr(`Your name can be changed once every ${me.renameDays} days. All your times follow.`, `Ton pseudo peut être changé une fois tous les ${me.renameDays} jours. Tous tes temps suivent.`)}</div>
         </form>
         <form id="country-form" novalidate>
           <div id="msg-country"></div>
-          <label for="country">Country</label>
-          <div class="inline-form"><select id="country" name="country">${R.countryOptions(p.country, 'Select your country')}</select>
-            <button class="btn" type="submit">Save</button></div>
+          <label for="country">${tr('Country', 'Pays')}</label>
+          <div class="inline-form"><select id="country" name="country">${R.countryOptions(p.country, tr('Select your country', 'Choisis ton pays'))}</select>
+            <button class="btn" type="submit">${tr('Save', 'Enregistrer')}</button></div>
         </form>
       </section>
       <section class="card card-pad">
-        <h2 class="card-title">Submit</h2>
-        <p class="muted">You're logged in: your times go straight to the moderators, no <code>/verif</code> needed.</p>
-        <a class="btn btn-primary" href="/submit">Submit a time</a>
+        <h2 class="card-title">${tr('Submit', 'Envoyer')}</h2>
+        <p class="muted">${tr("You're logged in: your times go straight to the moderators, no <code>/verif</code> needed.", 'Tu es connecté : tes temps partent directement aux modérateurs, sans <code>/verif</code>.')}</p>
+        <a class="btn btn-primary" href="${h('/submit')}">${tr('Submit a time', 'Envoyer un temps')}</a>
       </section>
     </div>
-    <div class="section-row"><h2 class="section-title">My submissions</h2>${counts ? `<span class="muted small">${counts}</span>` : ''}</div>
+    <div class="section-row"><h2 class="section-title">${tr('My submissions', 'Mes envois')}</h2>${counts ? `<span class="muted small">${counts}</span>` : ''}</div>
     ${subs.length ? `<div class="card table-wrap"><table>
-      <thead><tr><th>Track</th><th>Class</th><th class="num">Time</th><th>Status</th><th class="hide-sm">Date</th><th>Combo</th></tr></thead>
+      <thead><tr><th>${tr('Track', 'Circuit')}</th><th>${tr('Class', 'Cylindrée')}</th><th class="num">${tr('Time', 'Temps')}</th><th>${tr('Status', 'Statut')}</th><th class="hide-sm">Date</th><th>Combo</th></tr></thead>
       <tbody>${[...toCheck, ...approved].map((x, i) => subRow(x, x.status === 'approved' && i - toCheck.length >= APPROVED_SHOWN)).join('')}</tbody></table>
-      ${approved.length > APPROVED_SHOWN ? `<button class="btn show-all" id="showAll" type="button" aria-expanded="false">Show all ${approved.length} approved times</button>` : ''}</div>`
-    : '<div class="card empty"><b>No submissions yet</b><a href="/submit">Submit your first time!</a></div>'}
+      ${approved.length > APPROVED_SHOWN ? `<button class="btn show-all" id="showAll" type="button" aria-expanded="false">${showAllText(approved.length)}</button>` : ''}</div>`
+    : `<div class="card empty"><b>${tr('No submissions yet', 'Aucun envoi pour l’instant')}</b><a href="${h('/submit')}">${tr('Submit your first time!', 'Envoie ton premier temps !')}</a></div>`}
     <section class="card card-pad danger-zone">
-      <h2 class="card-title">Delete my account</h2>
-      <p>This permanently deletes your profile, <b>all your times</b> (including approved ones and records) and your proof files. This cannot be undone.</p>
+      <h2 class="card-title">${tr('Delete my account', 'Supprimer mon compte')}</h2>
+      <p>${tr('This permanently deletes your profile, <b>all your times</b> (including approved ones and records) and your proof files. This cannot be undone.',
+        'Cela supprime définitivement ton profil, <b>tous tes temps</b> (y compris les temps validés et les records) et tes fichiers de preuve. C’est irréversible.')}</p>
       <form id="delete" novalidate>
         <div id="msg-delete"></div>
-        <label for="confirm">Type <b>${esc(p.name)}</b> to confirm</label>
-        <div class="inline-form"><input id="confirm" name="confirm" autocomplete="off"><button class="btn btn-danger" type="submit">Delete my account</button></div>
+        <label for="confirm">${tr('Type', 'Tape')} <b>${esc(p.name)}</b> ${tr('to confirm', 'pour confirmer')}</label>
+        <div class="inline-form"><input id="confirm" name="confirm" autocomplete="off"><button class="btn btn-danger" type="submit">${tr('Delete my account', 'Supprimer mon compte')}</button></div>
       </form>
     </section>`;
   bindLogout();
@@ -563,7 +596,7 @@ async function viewAccount(route) {
     editor.className = 'combo-row';
     editor.innerHTML = `<td colspan="6"><form class="combo-form" novalidate><div class="msg"></div>
       <div class="combo-pickers">${R.PART_KINDS.map(([k, label]) => R.partPicker(k, label, x[k])).join('')}</div>
-      <div class="inline-form"><button class="btn btn-primary" type="submit">Save the combo</button><button class="btn" type="button" data-cancel>Cancel</button></div></form></td>`;
+      <div class="inline-form"><button class="btn btn-primary" type="submit">${tr('Save the combo', 'Enregistrer le combo')}</button><button class="btn" type="button" data-cancel>${tr('Cancel', 'Annuler')}</button></div></form></td>`;
     row.after(editor);
     editor.querySelectorAll('.part-picker').forEach(bindTrackPicker);
     editor.querySelector('[data-cancel]').addEventListener('click', () => editor.remove());
@@ -575,7 +608,7 @@ async function viewAccount(route) {
         const data = await r.json();
         if (!r.ok) throw new Error(data.error);
         R.PART_KINDS.forEach(([k]) => { x[k] = body[k] || null; });
-        btn.innerHTML = `${R.comboCell(x)}<span class="small">Edit</span>`;
+        btn.innerHTML = `${R.comboCell(x)}<span class="small">${tr('Edit', 'Modifier')}</span>`;
         editor.remove();
       } catch (err) {
         editor.querySelector('.msg').innerHTML = `<div class="alert alert-err">${esc(err.message)}</div>`;
@@ -587,7 +620,7 @@ async function viewAccount(route) {
     const open = btn.getAttribute('aria-expanded') !== 'true';
     $app.querySelectorAll('.more-row').forEach((row) => { row.hidden = !open; });
     btn.setAttribute('aria-expanded', String(open));
-    btn.textContent = open ? 'Show less' : `Show all ${approved.length} approved times`;
+    btn.textContent = open ? tr('Show less', 'Voir moins') : showAllText(approved.length);
     if (!open) btn.closest('.card').scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
   $app.querySelector('#rename').addEventListener('submit', (e) => {
@@ -600,12 +633,12 @@ async function viewAccount(route) {
   });
   $app.querySelector('#delete').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!window.confirm('Delete your account and all your times? This cannot be undone.')) return;
+    if (!window.confirm(tr('Delete your account and all your times? This cannot be undone.', 'Supprimer ton compte et tous tes temps ? C’est irréversible.'))) return;
     submitAction(e.target, '/api/account/delete', { confirm: e.target.elements.namedItem('confirm').value }, async () => {
       session.del('pendingVerify');
       try { localStorage.removeItem('player'); } catch { /* ignore */ }
       await loadMe();
-      $app.innerHTML = '<div class="page-head"><div><h1>Account deleted</h1><p>Your profile and all your times have been deleted.</p></div></div><a class="btn" href="/">Back to the home page</a>';
+      $app.innerHTML = `<div class="page-head"><div><h1>${tr('Account deleted', 'Compte supprimé')}</h1><p>${tr('Your profile and all your times have been deleted.', 'Ton profil et tous tes temps ont été supprimés.')}</p></div></div><a class="btn" href="${h('/')}">${tr('Back to the home page', 'Retour à l’accueil')}</a>`;
     }, '#msg-delete');
   });
 }
@@ -627,7 +660,7 @@ function bindLogout() {
   $app.querySelector('#logout').addEventListener('click', async () => {
     try { await postJson('/auth/logout'); } catch { /* ignore */ }
     await loadMe();
-    navigate('/');
+    navigate(h('/'));
   });
 }
 
@@ -642,14 +675,14 @@ function showCookieBanner({ reason, next } = {}) {
   box.setAttribute('aria-labelledby', 'cookie-title');
   box.innerHTML = `
     <h2 id="cookie-title">🍪 Cookies</h2>
-    ${reason === 'login' ? '<p class="cookie-alert">Logging in with Discord needs a login cookie. Accept cookies to continue.</p>' : ''}
-    <p>We only use cookies to <b>keep you logged in with Discord</b>, and your browser's storage to <b>remember your player name and country</b> in the form.
-      No tracking, no advertising, no statistics.</p>
-    <p class="muted small">If you refuse, you can still browse and submit times with <code>/verif</code>, but you can't log in.
-      ${current ? `Current choice: <b>${current === 'accepted' ? 'accepted' : 'refused'}</b>. ` : ''}<a href="/privacy#cookies">Learn more</a></p>
+    ${reason === 'login' ? `<p class="cookie-alert">${tr('Logging in with Discord needs a login cookie. Accept cookies to continue.', 'La connexion avec Discord a besoin d’un cookie de connexion. Accepte les cookies pour continuer.')}</p>` : ''}
+    <p>${tr("We only use cookies to <b>keep you logged in with Discord</b>, and your browser's storage to <b>remember your player name and country</b> in the form.\n      No tracking, no advertising, no statistics.",
+      'Nous utilisons des cookies uniquement pour <b>te garder connecté avec Discord</b>, et le stockage de ton navigateur pour <b>retenir ton pseudo et ton pays</b> dans le formulaire. Aucun pistage, aucune publicité, aucune statistique.')}</p>
+    <p class="muted small">${tr("If you refuse, you can still browse and submit times with <code>/verif</code>, but you can't log in.", 'Si tu refuses, tu peux quand même naviguer et envoyer des temps avec <code>/verif</code>, mais pas te connecter.')}
+      ${current ? `${tr('Current choice', 'Choix actuel')} : <b>${current === 'accepted' ? tr('accepted', 'accepté') : tr('refused', 'refusé')}</b>. ` : ''}<a href="/privacy#cookies">${tr('Learn more', 'En savoir plus')}</a></p>
     <div class="cookie-actions">
-      <button class="btn btn-choice" type="button" data-choice="refused">Refuse</button>
-      <button class="btn btn-choice" type="button" data-choice="accepted">Accept</button>
+      <button class="btn btn-choice" type="button" data-choice="refused">${tr('Refuse', 'Refuser')}</button>
+      <button class="btn btn-choice" type="button" data-choice="accepted">${tr('Accept', 'Accepter')}</button>
     </div>`;
   document.body.appendChild(box);
   // Focus after the next paint: avoids forcing a layout while the page is being built
