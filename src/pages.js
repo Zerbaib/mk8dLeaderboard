@@ -29,7 +29,7 @@ module.exports = function createPages(meta) {
     switch (route.view) {
       case 'home': return { recent: store.recentRecords(12), stats: store.stats() };
       case 'tracks': return { records: store.worldRecords({ cc: route.cc }) };
-      case 'track': return { rows: store.trackLeaderboard({ trackId: route.id, cc: route.cc, country: route.country || undefined, region: route.region || undefined }) };
+      case 'track': return { rows: store.trackLeaderboard({ trackId: route.id, cc: route.cc, country: route.country || undefined, region: route.region || undefined }), history: store.recordHistory(route.id, route.cc) };
       case 'players': return { rows: store.playerRanking({ cc: route.cc, country: route.country || undefined, region: route.region || undefined }) };
       case 'player': {
         // By name (case-insensitive); old numeric URLs (/player/1) are redirected to the name
