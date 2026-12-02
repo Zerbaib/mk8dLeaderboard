@@ -31,7 +31,8 @@
     tracks: (cc) => withQuery('/tracks', { cc: ccParam(cc) }),
     track: (id, cc = 150, f = {}) => withQuery(`/track/${id}/${Number(cc) === 200 ? 200 : 150}cc`, { country: f.country, region: f.region }),
     players: (cc, f = {}) => withQuery('/players', { cc: ccParam(cc), country: f.country, region: f.region }),
-    player: (id, cc) => withQuery(`/player/${id}`, { cc: ccParam(cc) }),
+    // Player pages use the name (lowercase): /player/zerbaib
+    player: (name, cc) => withQuery(`/player/${encodeURIComponent(String(name).toLowerCase())}`, { cc: ccParam(cc) }),
     countries: (cc) => withQuery('/countries', { cc: ccParam(cc) }),
     regions: (cc) => withQuery('/regions', { cc: ccParam(cc) }),
     submit: (track) => withQuery('/submit', { track }),
@@ -47,7 +48,7 @@
 
     const flag = (code) => (code ? `<img class="flag" src="/flags/${esc(code.toLowerCase())}.svg" alt="${esc(countryName(code))}" title="${esc(countryName(code))}" width="22" height="15" loading="lazy">` : '');
     const rank = (r) => `<span class="rank rank-${r <= 3 ? r : 'x'}">${r}</span>`;
-    const playerLink = (id, name, cc) => `<a class="player-link" href="${url.player(id, cc)}">${esc(name)}</a>`;
+    const playerLink = (id, name, cc) => `<a class="player-link" href="${url.player(name, cc)}">${esc(name)}</a>`;
     const proofHref = (r) => r.proof_url || (r.proof_file ? `/uploads/${r.proof_file}` : null);
     const proofCell = (r) => { const h = proofHref(r); return h ? `<a class="proof" href="${esc(h)}" target="_blank" rel="noopener noreferrer nofollow">View ▸</a>` : ''; };
     // Track image, or a placeholder in the cup's colours when public/tracks has no image for it
@@ -85,7 +86,7 @@
         if (n === 3 && /^(150|200)cc$/.test(p2)) return { view: 'track', id: p1, cc: parseInt(p2, 10), country, region };
       }
       if (n === 1 && p0 === 'players') return { view: 'players', cc, country, region };
-      if (n === 2 && p0 === 'player' && /^\d+$/.test(p1)) return { view: 'player', id: Number(p1), cc };
+      if (n === 2 && p0 === 'player' && p1) return { view: 'player', name: p1, cc };
       if (n === 1 && p0 === 'countries') return { view: 'countries', cc };
       if (n === 1 && p0 === 'regions') return { view: 'regions', cc };
       if (n === 1 && p0 === 'submit') return { view: 'submit', track: trackById[q.get('track')] ? q.get('track') : '', fresh: q.has('new') };
@@ -105,7 +106,7 @@
         case 'tracks': return url.tracks(route.cc);
         case 'track': return url.track(route.id, route.cc);
         case 'players': return url.players(route.cc);
-        case 'player': return url.player(route.id, route.cc);
+        case 'player': return url.player(route.name, route.cc);
         case 'countries': return url.countries(route.cc);
         case 'regions': return url.regions(route.cc);
         case 'events': return '/events';
@@ -238,7 +239,7 @@
         jsonLd: rows.length ? [{
           '@context': 'https://schema.org', '@type': 'ItemList', name: `${t.name} ${cc}cc leaderboard – Mario Kart 8 Deluxe`,
           numberOfItems: rows.length,
-          itemListElement: rows.slice(0, 10).map((r, i) => ({ '@type': 'ListItem', position: i + 1, name: `${r.name} – ${fmt(r.time_ms)}`, url: `${L.siteUrl}${url.player(r.player_id, cc)}` })),
+          itemListElement: rows.slice(0, 10).map((r, i) => ({ '@type': 'ListItem', position: i + 1, name: `${r.name} – ${fmt(r.time_ms)}`, url: `${L.siteUrl}${url.player(r.name, cc)}` })),
         }] : [],
         html: `
     <div class="page-head"><div><p class="crumbs"><a class="player-link" href="${url.tracks(cc)}">← Tracks</a> · Mario Kart 8 Deluxe · ${esc(t.cup)}</p>
@@ -293,7 +294,7 @@
       return {
         title: `${p.name} – Mario Kart 8 Deluxe ${cc}cc Times & Records${suffix}`,
         description: `${p.name} (${countryName(p.country)}) on the Mario Kart 8 Deluxe time trial leaderboard: ${list.length} track${list.length === 1 ? '' : 's'} in ${cc}cc, ${wrs} record${wrs === 1 ? '' : 's'}, ${num(pts)} points.`,
-        crumbs: [crumb('Players', url.players(cc)), crumb(p.name, url.player(p.id, cc))],
+        crumbs: [crumb('Players', url.players(cc)), crumb(p.name, url.player(p.name, cc))],
         jsonLd: [{
           '@context': 'https://schema.org', '@type': 'ProfilePage', dateCreated: `${p.created_at.replace(' ', 'T')}Z`,
           mainEntity: {
@@ -305,7 +306,7 @@
     <div class="page-head"><div class="profile-head">
         <div class="avatar" aria-hidden="true">${esc(p.name[0].toUpperCase())}</div>
         <div><h1>${esc(p.name)}</h1><p>${flag(p.country)}${esc(countryName(p.country))} · ${esc(regionName(p.region))}</p></div>
-      </div>${ccToggle(cc, (c) => url.player(p.id, c))}</div>
+      </div>${ccToggle(cc, (c) => url.player(p.name, c))}</div>
     <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
       <div class="card stat"><b>${num(pts)}</b><span>${cc}cc points</span></div>
       <div class="card stat"><b>${list.length}/96</b><span>tracks played</span></div>
