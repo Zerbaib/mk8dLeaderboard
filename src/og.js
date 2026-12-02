@@ -57,7 +57,7 @@ function specFor(route, data, page, R, meta) {
   const strip = (t) => String(t).replace(/\s*[|–—-]\s*MK8DX Times$/, '').replace(` | ${site}`, '');
   switch (route.view) {
     case 'track': {
-      const t = meta.tracks.find((x) => x.id === route.id);
+      const t = (R.trackById && R.trackById[route.id]) || meta.tracks.find((x) => x.id === route.id);
       const wr = data.rows?.[0];
       return {
         kicker: `Mario Kart 8 Deluxe · ${t.cup}`, title: `${t.name} ${route.cc}cc`, image: t.image,

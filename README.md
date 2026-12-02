@@ -68,7 +68,7 @@ and the browser then navigates between pages without reloading.
   The images are cached in memory and by browsers for a day; `public/og-image.png` is used if one cannot be made.
 - French version: every page also exists under `/fr` (`/fr/track/big-blue/150cc`…), with `hreflang` links between the
   two versions (also in the sitemap) and a language switch in the header and the footer. The legal texts and the contest
-  rules are only written in English: their French pages show a notice and are not indexed. Track and cup names stay in English.
+  rules are only written in English: their French pages show a notice and are not indexed. Track and cup names use the official names of the French version of the game (`src/tracks.js`); the track search accepts both languages.
 - Structured data (schema.org): `WebSite`, `Organization`, `BreadcrumbList`, `ItemList` (track leaderboards), `ProfilePage` (players).
 - `/sitemap.xml` (all pages, with the date of the last approved time) and `/robots.txt`.
 
