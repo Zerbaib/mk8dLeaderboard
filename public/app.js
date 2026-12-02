@@ -278,8 +278,9 @@ function bindTimeKeypad(input) {
 }
 
 // ---------- Track picker (submission form) ----------
+// Track picker, also used for the combo part pickers
 function bindTrackPicker(root) {
-  const input = root.querySelector('input[name="track_id"]');
+  const input = root.querySelector('input[type="hidden"]');
   const button = root.querySelector('.tp-button');
   const panel = root.querySelector('.tp-panel');
   const search = root.querySelector('.tp-search');
@@ -307,7 +308,7 @@ function bindTrackPicker(root) {
       while (el && el.classList.contains('tp-option')) { if (!el.hidden) any = true; el = el.nextElementSibling; }
       c.hidden = !any;
     });
-    emptyRow.hidden = visible().length > 0;
+    if (emptyRow) emptyRow.hidden = visible().length > 0;
     setActive(0);
   };
   const open = () => {
@@ -326,7 +327,8 @@ function bindTrackPicker(root) {
   const choose = (o) => {
     input.value = o.dataset.id;
     options.forEach((x) => x.setAttribute('aria-selected', String(x === o)));
-    root.querySelector('.tp-current').innerHTML = o.innerHTML;
+    // "Not specified" shows the placeholder only
+    root.querySelector('.tp-current').innerHTML = o.dataset.id ? o.innerHTML : `<span class="muted">${esc(button.getAttribute('aria-label'))}</span>`;
     close();
   };
 
@@ -365,6 +367,7 @@ async function showSubmit(route) {
   }
 
   bindTrackPicker(form.querySelector('#trackPicker'));
+  form.querySelectorAll('.part-picker').forEach(bindTrackPicker);
   bindTimeKeypad(form.querySelector('#time'));
 
   form.querySelectorAll('#ccSeg button').forEach((b) => b.addEventListener('click', () => {
@@ -406,8 +409,10 @@ async function showSubmit(route) {
       const r = await fetch('/api/submissions', { method: 'POST', body: fd });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error);
-      localSet('player', JSON.stringify(account ? { ...saved, cc: Number(fd.get('cc')) }
-        : { player_name: fd.get('player_name'), country: fd.get('country'), cc: Number(fd.get('cc')) }));
+      // The combo is remembered too: most players use the same one on many tracks
+      const combo = Object.fromEntries(['character', 'body', 'tires', 'glider'].map((k) => [k, fd.get(k) || '']));
+      localSet('player', JSON.stringify(account ? { ...saved, cc: Number(fd.get('cc')), combo }
+        : { player_name: fd.get('player_name'), country: fd.get('country'), cc: Number(fd.get('cc')), combo }));
       if (data.verifyRequired) {
         if (tab) { tab.opener = null; tab.location.href = invite; }
         const pending = { id: data.id, token: data.token, time: data.time, player: data.player, discordInvite: data.discordInvite };
@@ -500,7 +505,8 @@ async function viewAccount(route) {
         <td><span class="pill pill-cc">${x.cc}cc</span></td>
         <td class="num time">${R.fmt(x.time_ms)}</td>
         <td><span class="status status-${x.status}">${STATUS[x.status]}</span>${x.reject_reason ? `<div class="hint">${esc(x.reject_reason)}</div>` : ''}</td>
-        <td class="hide-sm muted">${esc((x.reviewed_at || x.created_at).slice(0, 10))}</td></tr>`;
+        <td class="hide-sm muted">${esc((x.reviewed_at || x.created_at).slice(0, 10))}</td>
+        <td><button type="button" class="combo-edit" data-id="${x.id}" title="Edit the combo">${R.comboCell(x)}<span class="small">Edit</span></button></td></tr>`;
   const counts = [
     toCheck.filter((x) => x.status === 'pending').length && `${toCheck.filter((x) => x.status === 'pending').length} pending`,
     toCheck.filter((x) => x.status === 'rejected').length && `${toCheck.filter((x) => x.status === 'rejected').length} rejected`,
@@ -533,7 +539,7 @@ async function viewAccount(route) {
     </div>
     <div class="section-row"><h2 class="section-title">My submissions</h2>${counts ? `<span class="muted small">${counts}</span>` : ''}</div>
     ${subs.length ? `<div class="card table-wrap"><table>
-      <thead><tr><th>Track</th><th>Class</th><th class="num">Time</th><th>Status</th><th class="hide-sm">Date</th></tr></thead>
+      <thead><tr><th>Track</th><th>Class</th><th class="num">Time</th><th>Status</th><th class="hide-sm">Date</th><th>Combo</th></tr></thead>
       <tbody>${[...toCheck, ...approved].map((x, i) => subRow(x, x.status === 'approved' && i - toCheck.length >= APPROVED_SHOWN)).join('')}</tbody></table>
       ${approved.length > APPROVED_SHOWN ? `<button class="btn show-all" id="showAll" type="button" aria-expanded="false">Show all ${approved.length} approved times</button>` : ''}</div>`
     : '<div class="card empty"><b>No submissions yet</b><a href="/submit">Submit your first time!</a></div>'}
@@ -547,6 +553,35 @@ async function viewAccount(route) {
       </form>
     </section>`;
   bindLogout();
+  // Combo of a time: an editor row opens under the time
+  $app.querySelectorAll('.combo-edit').forEach((btn) => btn.addEventListener('click', () => {
+    const row = btn.closest('tr');
+    if (row.nextElementSibling?.classList.contains('combo-row')) { row.nextElementSibling.remove(); return; }
+    $app.querySelectorAll('.combo-row').forEach((r) => r.remove());
+    const x = subs.find((s) => String(s.id) === btn.dataset.id);
+    const editor = document.createElement('tr');
+    editor.className = 'combo-row';
+    editor.innerHTML = `<td colspan="6"><form class="combo-form" novalidate><div class="msg"></div>
+      <div class="combo-pickers">${R.PART_KINDS.map(([k, label]) => R.partPicker(k, label, x[k])).join('')}</div>
+      <div class="inline-form"><button class="btn btn-primary" type="submit">Save the combo</button><button class="btn" type="button" data-cancel>Cancel</button></div></form></td>`;
+    row.after(editor);
+    editor.querySelectorAll('.part-picker').forEach(bindTrackPicker);
+    editor.querySelector('[data-cancel]').addEventListener('click', () => editor.remove());
+    editor.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = { id: x.id, ...Object.fromEntries(R.PART_KINDS.map(([k]) => [k, editor.querySelector(`input[name="${k}"]`).value])) };
+      try {
+        const r = await fetch('/api/account/combo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error);
+        R.PART_KINDS.forEach(([k]) => { x[k] = body[k] || null; });
+        btn.innerHTML = `${R.comboCell(x)}<span class="small">Edit</span>`;
+        editor.remove();
+      } catch (err) {
+        editor.querySelector('.msg').innerHTML = `<div class="alert alert-err">${esc(err.message)}</div>`;
+      }
+    });
+  }));
   $app.querySelector('#showAll')?.addEventListener('click', (e) => {
     const btn = e.currentTarget;
     const open = btn.getAttribute('aria-expanded') !== 'true';

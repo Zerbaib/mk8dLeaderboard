@@ -9,6 +9,7 @@ const discord = require('./discord');
 const webhook = require('./webhook');
 const createPages = require('./pages');
 const trackImages = require('./trackImages');
+const PARTS = require('./parts');
 const auth = require('./auth');
 const { TRACKS, TRACK_BY_ID, CUPS } = require('./tracks');
 const { COUNTRIES, COUNTRY_BY_CODE, REGIONS, REGION_BY_ID } = require('./countries');
@@ -97,12 +98,17 @@ const ccOf = (v) => (Number(v) === 200 ? 200 : 150);
 const clean = (v, max = 100) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, max);
 
 // ---------- Metadata ----------
-const META = { tracks: TRACKS.map((t) => ({ ...t })), cups: CUPS, countries: COUNTRIES, regions: REGIONS, legal: LEGAL };
+const META = { tracks: TRACKS.map((t) => ({ ...t })), cups: CUPS, countries: COUNTRIES, regions: REGIONS, legal: LEGAL,
+  parts: Object.fromEntries(Object.entries(PARTS.PARTS).map(([k, list]) => [k, list.map(({ id, name }) => ({ id, name }))])) };
 // Track images (public/tracks): scanned at start and every 2 minutes, so new images appear without a restart
 const scanTrackImages = () => {
   const n = trackImages.scan(META.tracks);
   if (n !== LEGAL.trackImages) console.log(`[tracks] ${n}/${META.tracks.length} track image(s) found in public/tracks`);
   LEGAL.trackImages = n;
+  // Combo part icons (public/parts)
+  const parts = Object.values(META.parts).reduce((sum, list) => sum + trackImages.scan(list, trackImages.PARTS_DIR, '/parts'), 0);
+  if (parts !== LEGAL.partImages) console.log(`[parts] ${parts} combo part image(s) found in public/parts`);
+  LEGAL.partImages = parts;
 };
 scanTrackImages();
 setInterval(scanTrackImages, 2 * 60 * 1000).unref();
@@ -145,6 +151,12 @@ app.post('/api/submissions', (req, res) => {
     const timeMs = store.parseTime(b.time);
     const proofUrl = clean(b.proof_url, 500) || null;
     const comment = clean(b.comment, 500) || null;
+    // Optional combo: each part must be a known id of the right kind
+    const combo = {};
+    for (const [field, prefix] of [['character', 'c'], ['body', 'b'], ['tires', 't'], ['glider', 'g']]) {
+      const id = clean(b[field], 40);
+      combo[field] = id && PARTS.byId[id] && id.startsWith(`${prefix}-`) ? id : null;
+    }
 
     if (playerName.length < 2) return fail(400, 'Your player name must be at least 2 characters long.');
     if (!COUNTRY_BY_CODE[country]) return fail(400, 'Invalid country.');
@@ -164,7 +176,7 @@ app.post('/api/submissions', (req, res) => {
     const token = needsVerification ? crypto.randomBytes(24).toString('hex') : null;
     let sub = store.createSubmission({
       player_name: playerName, country, track_id: trackId, cc, time_ms: timeMs,
-      proof_url: proofUrl, proof_file: req.file ? req.file.filename : null, comment, verify_token: token,
+      proof_url: proofUrl, proof_file: req.file ? req.file.filename : null, comment, verify_token: token, ...combo,
     });
     if (account) {
       sub = store.setSubmissionDiscord(sub.id, req.user.discord_id, req.user.discord_name);

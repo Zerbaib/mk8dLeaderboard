@@ -6,6 +6,7 @@ const {
   SlashCommandBuilder,
 } = require('discord.js');
 const store = require('./db');
+const PARTS = require('./parts');
 const webhook = require('./webhook');
 const eventsBot = require('./eventsBot');
 const { COUNTRY_BY_CODE, REGION_BY_ID } = require('./countries');
@@ -67,6 +68,8 @@ function buildEmbed(sub) {
   }
   const link = proofLink(sub);
   if (link) embed.addFields({ name: 'Proof', value: link });
+  const combo = ['character', 'body', 'tires', 'glider'].map((k) => PARTS.byId[sub[k]]?.name).filter(Boolean);
+  if (combo.length) embed.addFields({ name: 'Combo', value: combo.join(' · ') });
   if (sub.comment) embed.addFields({ name: 'Comment', value: sub.comment.slice(0, 1000) });
   if (sub.status !== 'pending') {
     embed.addFields({ name: 'Reviewed by', value: sub.reviewed_by || '—', inline: true });

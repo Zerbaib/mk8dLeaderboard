@@ -7,9 +7,10 @@ const DIR = path.join(__dirname, '..', 'public', 'tracks');
 const EXTS = ['webp', 'avif', 'jpg', 'jpeg', 'png'];
 
 // Fills track.image ('/tracks/<file>?v=<mtime>' or null) on the given track objects; returns how many were found
-function scan(tracks) {
+// (also used for the combo part images: scan(parts, PARTS_DIR, '/parts'))
+function scan(tracks, dir = DIR, base = '/tracks') {
   let files = [];
-  try { files = fs.readdirSync(DIR); } catch { /* no folder yet */ }
+  try { files = fs.readdirSync(dir); } catch { /* no folder yet */ }
   const byId = {};
   for (const f of files) {
     const m = /^(.+)\.([a-z0-9]+)$/i.exec(f);
@@ -19,17 +20,18 @@ function scan(tracks) {
     // If several formats exist for one track, the first in EXTS wins
     if (!prev || EXTS.indexOf(m[2].toLowerCase()) < EXTS.indexOf(prev.ext)) {
       let v = 0;
-      try { v = Math.round(fs.statSync(path.join(DIR, f)).mtimeMs); } catch { /* ignore */ }
+      try { v = Math.round(fs.statSync(path.join(dir, f)).mtimeMs); } catch { /* ignore */ }
       byId[id] = { file: f, ext: m[2].toLowerCase(), v };
     }
   }
   let count = 0;
   for (const t of tracks) {
     const img = byId[t.id];
-    t.image = img ? `/tracks/${encodeURIComponent(img.file)}?v=${img.v}` : null;
+    t.image = img ? `${base}/${encodeURIComponent(img.file)}?v=${img.v}` : null;
     if (img) count++;
   }
   return count;
 }
 
-module.exports = { scan, DIR, EXTS };
+const PARTS_DIR = path.join(__dirname, '..', 'public', 'parts');
+module.exports = { scan, DIR, PARTS_DIR, EXTS };

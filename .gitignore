@@ -8,3 +8,7 @@ uploads/*
 # Track images (Nintendo screenshots): kept on the server, not in git
 public/tracks/*
 !public/tracks/README.md
+
+# Combo part icons (Nintendo artwork): kept on the server, not in git
+public/parts/*
+!public/parts/README.md

@@ -59,6 +59,8 @@ function addColumn(table, column, definition) {
 addColumn('submissions', 'verify_token', 'TEXT');
 addColumn('submissions', 'verify_attempts', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('submissions', 'discord_id', 'TEXT');
+// Combo used (optional): ids from src/parts.js
+for (const c of ['character', 'body', 'tires', 'glider']) addColumn('submissions', c, 'TEXT');
 addColumn('submissions', 'discord_name', 'TEXT');
 if (addColumn('submissions', 'verified_at', 'TEXT')) {
   // Submissions made before verification existed are considered verified
@@ -123,14 +125,14 @@ function formatTime(ms) {
 
 // ---------- Submissions ----------
 const insertSubmission = db.prepare(`
-  INSERT INTO submissions (player_name, country, track_id, cc, time_ms, proof_url, proof_file, comment, verify_token, verified_at)
-  VALUES (@player_name, @country, @track_id, @cc, @time_ms, @proof_url, @proof_file, @comment, @verify_token, @verified_at)
+  INSERT INTO submissions (player_name, country, track_id, cc, time_ms, proof_url, proof_file, comment, verify_token, verified_at, character, body, tires, glider)
+  VALUES (@player_name, @country, @track_id, @cc, @time_ms, @proof_url, @proof_file, @comment, @verify_token, @verified_at, @character, @body, @tires, @glider)
 `);
 
 // `verify_token` is null for submissions that do not need a Discord verification (imports, bot disabled)
 function createSubmission(data) {
   const info = insertSubmission.run({
-    verify_token: null, ...data, verified_at: data.verify_token ? null : new Date().toISOString().slice(0, 19).replace('T', ' '),
+    verify_token: null, character: null, body: null, tires: null, glider: null, ...data, verified_at: data.verify_token ? null : new Date().toISOString().slice(0, 19).replace('T', ' '),
   });
   return getSubmission(info.lastInsertRowid);
 }
@@ -336,7 +338,7 @@ const BEST_CTE = `
     FROM submissions s WHERE s.status = 'approved'
   ),
   pb AS (
-    SELECT b.id, b.player_id, b.track_id, b.cc, b.time_ms, b.proof_url, b.proof_file, b.reviewed_at,
+    SELECT b.id, b.player_id, b.track_id, b.cc, b.time_ms, b.proof_url, b.proof_file, b.reviewed_at, b.character, b.body, b.tires, b.glider,
            p.name, p.country, COALESCE(cr.region, 'other') AS region
     FROM best b JOIN players p ON p.id = b.player_id
     LEFT JOIN country_regions cr ON cr.code = p.country
@@ -365,7 +367,7 @@ function trackLeaderboard({ trackId, cc, country, region, limit = 200 }) {
   const where = ['track_id = @trackId', 'cc = @cc', ...filters({ country, region }, params)];
   return db.prepare(`${BEST_CTE}
     SELECT id, player_id, name, country, region, time_ms, proof_url, proof_file, reviewed_at, world_rank, wr_ms,
-           ${POINTS_EXPR} AS points
+           character, body, tires, glider, ${POINTS_EXPR} AS points
     FROM scored WHERE ${where.join(' AND ')}
     ORDER BY time_ms, reviewed_at LIMIT @limit`).all(params);
 }
@@ -431,7 +433,7 @@ function playerProfile(playerId) {
     FROM players p LEFT JOIN country_regions cr ON cr.code = p.country WHERE p.id = ?`).get(playerId);
   if (!player) return null;
   const records = db.prepare(`${BEST_CTE}
-    SELECT id, track_id, cc, time_ms, proof_url, proof_file, reviewed_at, world_rank, wr_ms, ${POINTS_EXPR} AS points,
+    SELECT id, track_id, cc, time_ms, proof_url, proof_file, reviewed_at, world_rank, wr_ms, character, body, tires, glider, ${POINTS_EXPR} AS points,
            (SELECT COUNT(*) FROM scored s2 WHERE s2.track_id = scored.track_id AND s2.cc = scored.cc) AS total
     FROM scored WHERE player_id = ?`).all(playerId);
   const order = Object.fromEntries(TRACKS.map((t, i) => [t.id, i]));
@@ -516,7 +518,7 @@ const validName = (name) => {
 // What the account page needs
 function accountInfo(discordId) {
   const player = accountPlayer(discordId);
-  const submissions = db.prepare(`SELECT id, track_id, cc, time_ms, status, reject_reason, created_at, reviewed_at
+  const submissions = db.prepare(`SELECT id, track_id, cc, time_ms, status, reject_reason, created_at, reviewed_at, character, body, tires, glider
     FROM submissions WHERE discord_id = ? OR (player_id IS NOT NULL AND player_id = ?)
     ORDER BY id DESC LIMIT 2000`).all(discordId, player ? player.id : -1);
   let renameAt = null;
@@ -525,6 +527,15 @@ function accountInfo(discordId) {
     if (next > Date.now()) renameAt = new Date(next).toISOString();
   }
   return { player, submissions, renameAt };
+}
+
+// Sets the combo of one of the account's own submissions
+function setSubmissionCombo(discordId, id, combo) {
+  const player = accountPlayer(discordId);
+  const r = db.prepare(`UPDATE submissions SET character = @character, body = @body, tires = @tires, glider = @glider
+    WHERE id = @id AND (discord_id = @discordId OR (player_id IS NOT NULL AND player_id = @playerId))`)
+    .run({ ...combo, id, discordId, playerId: player ? player.id : -1 });
+  return r.changes ? { ok: true } : { status: 404, error: 'Submission not found.' };
 }
 
 // First login: chooses a player name (or claims an existing one, with the same rules as /verif)
@@ -706,7 +717,7 @@ function adminStats() {
 
 module.exports = {
   db, DB_PATH, checkpoint, parseTime, formatTime, TRACK_BY_ID,
-  createSubmission, getSubmission, setSubmissionDiscord, unsentSubmissions, rankingChange, TOP, purgeRejected, purgeUnverified, issueCode, verifySubmission, claimError, linkPlayer, setDiscordMessage, approveSubmission, rejectSubmission,
+  createSubmission, setSubmissionCombo, getSubmission, setSubmissionDiscord, unsentSubmissions, rankingChange, TOP, purgeRejected, purgeUnverified, issueCode, verifySubmission, claimError, linkPlayer, setDiscordMessage, approveSubmission, rejectSubmission,
   trackLeaderboard, recordHistory, worldRecords, playerRanking, countryRanking, regionRanking, playerProfile, searchPlayers,
   stats, recentRecords,
   createSession, getSession, touchSession, deleteSession, adminStats, roleHolders, kvGet, kvSet, addManualRole, removeManualRole, listManualRoles, accountPlayer, accountInfo, setupAccount, renameAccount, setAccountCountry, deleteAccount,
