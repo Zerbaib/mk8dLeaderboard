@@ -88,8 +88,12 @@
       : `<span class="${cls} track-ph" style="--c:${cupColor(t)}" aria-hidden="true"><b>${esc(initials(t.name))}</b></span>`);
     // ---------- Combos (character, body, tires, glider) ----------
     const PART_KINDS = [['character', tr('Character', 'Personnage')], ['body', tr('Body', 'Carrosserie')], ['tires', tr('Tires', 'Roues')], ['glider', tr('Glider', 'Aile')]];
+    // Combo parts with their names in the page's language; the search accepts both languages
+    const PARTS = Object.fromEntries(Object.entries(meta.parts || {}).map(([k, list]) => [k, list.map((p) => ({
+      ...p, name: fr ? p.nameFr || p.name : p.name, search: `${p.name} ${p.nameFr || ''}`.toLowerCase(),
+    }))]));
     const partById = {};
-    Object.values(meta.parts || {}).forEach((list) => list.forEach((p) => { partById[p.id] = p; }));
+    Object.values(PARTS).forEach((list) => list.forEach((p) => { partById[p.id] = p; }));
     const partIcon = (id, cls = 'part') => {
       const p = partById[id];
       if (!p) return '';
@@ -534,9 +538,9 @@
 
     // Combo part picker: same behaviour as the track picker, with a grid of icons and a "not specified" choice
     function partPicker(kind, label, selected) {
-      const list = meta.parts?.[kind] || [];
+      const list = PARTS[kind] || [];
       const sel = partById[selected];
-      const opt = (p) => `<li class="tp-option" role="option" id="pp-${p.id}" data-id="${p.id}" data-name="${esc(p.name.toLowerCase())}" aria-selected="${p.id === selected}" tabindex="-1">
+      const opt = (p) => `<li class="tp-option" role="option" id="pp-${p.id}" data-id="${p.id}" data-name="${esc(p.search)}" aria-selected="${p.id === selected}" tabindex="-1">
               ${partIcon(p.id, 'part part-lg')}<span>${esc(p.name)}</span></li>`;
       return `<div class="track-picker part-picker" data-kind="${kind}">
         <input type="hidden" name="${kind}" value="${sel ? sel.id : ''}">
