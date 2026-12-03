@@ -164,13 +164,15 @@ app.post('/api/submissions', (req, res) => {
     const timeMs = store.parseTime(b.time);
     const proofUrl = clean(b.proof_url, 500) || null;
     const comment = clean(b.comment, 500) || null;
-    // Optional combo: each part must be a known id of the right kind
+    // Optional combo, but complete if given (character, body, tires and glider): each part must be a known id of the right kind
     const combo = {};
     for (const [field, prefix] of [['character', 'c'], ['body', 'b'], ['tires', 't'], ['glider', 'g']]) {
       const id = clean(b[field], 40);
       combo[field] = id && PARTS.byId[id] && id.startsWith(`${prefix}-`) ? id : null;
     }
 
+    const parts = Object.values(combo).filter(Boolean).length;
+    if (parts && parts < 4) return fail(400, 'Choose the full combo (character, body, tires and glider), or none.');
     if (playerName.length < 2) return fail(400, 'Your player name must be at least 2 characters long.');
     if (!COUNTRY_BY_CODE[country]) return fail(400, 'Invalid country.');
     if (!TRACK_BY_ID[trackId]) return fail(400, 'Invalid track.');

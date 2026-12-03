@@ -421,6 +421,8 @@ async function showSubmit(route) {
     const time = normalizeTime(fd.get('time'));
     form.time.value = time; fd.set('time', time);
     if (!/^\d{1,2}:[0-5]\d[.,]\d{3}$/.test(time)) return error(tr('Invalid time. Expected format: 1:45.123', 'Temps invalide. Format attendu : 1:45.123'));
+    const parts = ['character', 'body', 'tires', 'glider'].filter((k) => fd.get(k)).length;
+    if (parts && parts < 4) return error(tr('Choose the full combo (character, body, tires and glider), or none.', 'Choisis le combo complet (personnage, carrosserie, roues et aile), ou aucun.'));
     if (!form.accept_terms.checked) return error(tr('You must accept the Terms of Use and the Privacy Policy.', 'Tu dois accepter les conditions d’utilisation et la politique de confidentialité.'));
     btn.disabled = true; btn.textContent = tr('Sending…', 'Envoi…');
     // Open the Discord invite in a new tab. The tab must be opened during the click (popup blockers),
@@ -530,8 +532,8 @@ async function viewAccount(route) {
   const toCheck = subs.filter((x) => x.status !== 'approved');
   const approved = subs.filter((x) => x.status === 'approved');
   const APPROVED_SHOWN = 10;
-  // A combo can only be added to a time that has none: once set, it is locked
-  const hasCombo = (x) => R.PART_KINDS.some(([k]) => x[k]);
+  // A complete combo is locked; a time without one (or with an incomplete one) can get it once
+  const hasCombo = (x) => R.PART_KINDS.every(([k]) => x[k]);
   const showAllText = (n) => tr(`Show all ${n} approved times`, `Voir les ${n} temps validés`);
   const subRow = (x, hidden) => `<tr${hidden ? ' class="more-row" hidden' : ''}>
         <td><a class="player-link" href="${url.track(x.track_id, x.cc)}">${esc(R.trackName(x.track_id))}</a></td>
@@ -608,7 +610,7 @@ async function viewAccount(route) {
       e.preventDefault();
       const body = { id: x.id, ...Object.fromEntries(R.PART_KINDS.map(([k]) => [k, editor.querySelector(`input[name="${k}"]`).value])) };
       const msg = editor.querySelector('.msg');
-      if (!R.PART_KINDS.some(([k]) => body[k])) { msg.innerHTML = `<div class="alert alert-err">${tr('Choose at least one part of the combo.', 'Choisis au moins une pièce du combo.')}</div>`; return; }
+      if (!R.PART_KINDS.every(([k]) => body[k])) { msg.innerHTML = `<div class="alert alert-err">${tr('Choose the full combo: character, body, tires and glider.', 'Choisis le combo complet : personnage, carrosserie, roues et aile.')}</div>`; return; }
       try {
         const r = await fetch('/api/account/combo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const data = await r.json();
