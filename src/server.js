@@ -99,7 +99,7 @@ const clean = (v, max = 100) => String(v || '').trim().replace(/\s+/g, ' ').slic
 
 // ---------- Metadata ----------
 const META = { tracks: TRACKS.map((t) => ({ ...t })), cups: CUPS, cupsFr: CUPS_FR, countries: COUNTRIES, regions: REGIONS, legal: LEGAL,
-  parts: Object.fromEntries(Object.entries(PARTS.PARTS).map(([k, list]) => [k, list.map(({ id, name }) => ({ id, name }))])) };
+  parts: Object.fromEntries(Object.entries(PARTS.PARTS).map(([k, list]) => [k, list.map(({ id, name, nameFr }) => ({ id, name, nameFr }))])) };
 // Track images (public/tracks): scanned at start and every 2 minutes, so new images appear without a restart
 const scanTrackImages = () => {
   const n = trackImages.scan(META.tracks);
