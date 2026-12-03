@@ -530,12 +530,17 @@ function accountInfo(discordId) {
 }
 
 // Sets the combo of one of the account's own submissions
+// The combo of a time can be added once, only to a time that has none: it cannot be changed afterwards
 function setSubmissionCombo(discordId, id, combo) {
+  if (!Object.values(combo).some(Boolean)) return { error: 'Choose at least one part of the combo.' };
   const player = accountPlayer(discordId);
+  const own = db.prepare(`SELECT character, body, tires, glider FROM submissions
+    WHERE id = ? AND (discord_id = ? OR (player_id IS NOT NULL AND player_id = ?))`).get(id, discordId, player ? player.id : -1);
+  if (!own) return { status: 404, error: 'Submission not found.' };
+  if (own.character || own.body || own.tires || own.glider) return { status: 409, error: 'The combo of this time is already set and cannot be changed.' };
   const r = db.prepare(`UPDATE submissions SET character = @character, body = @body, tires = @tires, glider = @glider
-    WHERE id = @id AND (discord_id = @discordId OR (player_id IS NOT NULL AND player_id = @playerId))`)
-    .run({ ...combo, id, discordId, playerId: player ? player.id : -1 });
-  return r.changes ? { ok: true } : { status: 404, error: 'Submission not found.' };
+    WHERE id = @id AND character IS NULL AND body IS NULL AND tires IS NULL AND glider IS NULL`).run({ ...combo, id });
+  return r.changes ? { ok: true } : { status: 409, error: 'The combo of this time is already set and cannot be changed.' };
 }
 
 // First login: chooses a player name (or claims an existing one, with the same rules as /verif)

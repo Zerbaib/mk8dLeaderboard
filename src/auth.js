@@ -141,7 +141,7 @@ function mount(app) {
     next();
   };
   const clean = (v, max) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, max);
-  const reply = (res, r) => (r.error ? res.status(400).json({ error: r.error }) : res.json({ ok: true }));
+  const reply = (res, r) => (r.error ? res.status(r.status || 400).json({ error: r.error }) : res.json({ ok: true }));
 
   app.post('/api/account/setup', guard, (req, res) => {
     const country = clean(req.body?.country, 2).toUpperCase();
