@@ -596,7 +596,7 @@
         <div class="hint">${tr('Screenshot of the ghost / results screen, or a YouTube, Twitch or X video.', 'Capture de l’écran du fantôme / des résultats, ou vidéo YouTube, Twitch ou X.')}</div></div>
       <div class="field"><label>Combo <span class="muted">(${tr('optional', 'facultatif')})</span></label>
         <div class="combo-pickers">${PART_KINDS.map(([k, label]) => partPicker(k, label, saved.combo?.[k])).join('')}</div>
-        <div class="hint">${tr('Shown next to your time, and used for the "best combos" of each track.', 'Affiché à côté de ton temps, et utilisé pour les « meilleurs combos » de chaque circuit.')}</div></div>
+        <div class="hint">${tr('Shown next to your time, and used for the "best combos" of each track. It cannot be changed once the time is sent.', 'Affiché à côté de ton temps, et utilisé pour les « meilleurs combos » de chaque circuit. Il ne pourra plus être modifié une fois le temps envoyé.')}</div></div>
       <div class="field"><label for="comment">${tr('Comment', 'Commentaire')} <span class="muted">(${tr('optional', 'facultatif')})</span></label><textarea id="comment" name="comment" rows="2" maxlength="500" placeholder="${tr('Useful info for the moderators…', 'Infos utiles pour les modérateurs…')}"></textarea></div>
       <div class="notice">${tr('Once approved, your <b>player name, country, time and proof</b> are shown publicly on this site.', 'Une fois validés, ton <b>pseudo, ton pays, ton temps et ta preuve</b> sont affichés publiquement sur ce site.')} ${account
     ? tr('Your submission is sent to our moderators through Discord, with your Discord account.', 'Ton envoi est transmis à nos modérateurs via Discord, avec ton compte Discord.')

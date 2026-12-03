@@ -530,6 +530,8 @@ async function viewAccount(route) {
   const toCheck = subs.filter((x) => x.status !== 'approved');
   const approved = subs.filter((x) => x.status === 'approved');
   const APPROVED_SHOWN = 10;
+  // A combo can only be added to a time that has none: once set, it is locked
+  const hasCombo = (x) => R.PART_KINDS.some(([k]) => x[k]);
   const showAllText = (n) => tr(`Show all ${n} approved times`, `Voir les ${n} temps validés`);
   const subRow = (x, hidden) => `<tr${hidden ? ' class="more-row" hidden' : ''}>
         <td><a class="player-link" href="${url.track(x.track_id, x.cc)}">${esc(R.trackName(x.track_id))}</a></td>
@@ -537,7 +539,8 @@ async function viewAccount(route) {
         <td class="num time">${R.fmt(x.time_ms)}</td>
         <td><span class="status status-${x.status}">${STATUS[x.status]}</span>${x.reject_reason ? `<div class="hint">${esc(x.reject_reason)}</div>` : ''}</td>
         <td class="hide-sm muted">${esc((x.reviewed_at || x.created_at).slice(0, 10))}</td>
-        <td><button type="button" class="combo-edit" data-id="${x.id}" title="${tr('Edit the combo', 'Modifier le combo')}">${R.comboCell(x)}<span class="small">${tr('Edit', 'Modifier')}</span></button></td></tr>`;
+        <td>${hasCombo(x) ? R.comboCell(x)
+    : `<button type="button" class="combo-edit" data-id="${x.id}" title="${tr('Add the combo', 'Ajouter le combo')}">${R.comboCell(x)}<span class="small">${tr('Add', 'Ajouter')}</span></button>`}</td></tr>`;
   const counts = [
     toCheck.filter((x) => x.status === 'pending').length && `${toCheck.filter((x) => x.status === 'pending').length} ${tr('pending', 'en attente')}`,
     toCheck.filter((x) => x.status === 'rejected').length && `${toCheck.filter((x) => x.status === 'rejected').length} ${tr('rejected', 'refusé(s)')}`,
@@ -596,6 +599,7 @@ async function viewAccount(route) {
     editor.className = 'combo-row';
     editor.innerHTML = `<td colspan="6"><form class="combo-form" novalidate><div class="msg"></div>
       <div class="combo-pickers">${R.PART_KINDS.map(([k, label]) => R.partPicker(k, label, x[k])).join('')}</div>
+      <p class="hint">${tr('Once saved, the combo of this time can no longer be changed.', 'Une fois enregistré, le combo de ce temps ne pourra plus être modifié.')}</p>
       <div class="inline-form"><button class="btn btn-primary" type="submit">${tr('Save the combo', 'Enregistrer le combo')}</button><button class="btn" type="button" data-cancel>${tr('Cancel', 'Annuler')}</button></div></form></td>`;
     row.after(editor);
     editor.querySelectorAll('.part-picker').forEach(bindTrackPicker);
@@ -603,12 +607,14 @@ async function viewAccount(route) {
     editor.querySelector('form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const body = { id: x.id, ...Object.fromEntries(R.PART_KINDS.map(([k]) => [k, editor.querySelector(`input[name="${k}"]`).value])) };
+      const msg = editor.querySelector('.msg');
+      if (!R.PART_KINDS.some(([k]) => body[k])) { msg.innerHTML = `<div class="alert alert-err">${tr('Choose at least one part of the combo.', 'Choisis au moins une pièce du combo.')}</div>`; return; }
       try {
         const r = await fetch('/api/account/combo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const data = await r.json();
         if (!r.ok) throw new Error(data.error);
         R.PART_KINDS.forEach(([k]) => { x[k] = body[k] || null; });
-        btn.innerHTML = `${R.comboCell(x)}<span class="small">${tr('Edit', 'Modifier')}</span>`;
+        btn.replaceWith(document.createRange().createContextualFragment(R.comboCell(x)));
         editor.remove();
       } catch (err) {
         editor.querySelector('.msg').innerHTML = `<div class="alert alert-err">${esc(err.message)}</div>`;
