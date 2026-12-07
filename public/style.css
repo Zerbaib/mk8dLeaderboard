@@ -464,5 +464,7 @@ body.modal-open { overflow: hidden; }
   text-decoration: none; cursor: pointer; white-space: nowrap; transition: border-color .15s, background .15s; }
 .share-link:hover, .share-link:focus-visible { border-color: var(--muted); background: var(--card-2); }
 .share-ico { flex: none; }
+.share-copy { grid-column: 1 / -1; }
+.share-msg { margin: 0 0 10px; font-size: 13px; }
 @media (max-width: 480px) { .share-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .share-box .hint { margin: 0; }
