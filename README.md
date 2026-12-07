@@ -184,6 +184,11 @@ Four contest types, started from Discord by an admin (Manage Server permission o
 
 - `/event start type days prize [track cc winners]` starts a contest and posts it in `DISCORD_ANNOUNCE_CHANNEL_ID`.
 - `/event status`, `/event end id` (close submissions now), `/event draw id` (draw now), `/event cancel id`.
+- **Automatic Track of the Week**: `/event auto on` starts one right away (or when the running one closes), then a new
+  one every week as soon as the previous one closes: random track (never the same track twice in a row), random engine
+  class, prize `AUTO_TRACK_PRIZE` (default `€15 Nintendo eShop gift card`), `AUTO_TRACK_DAYS` days (default 7).
+  `/event auto off` stops it (the current one still runs until its end). `/event status` shows whether it is on.
+  Ending or cancelling an automatic one starts the next one within a minute while it is on.
 - Fully automatic: at the end date submissions close (announcement), then after `EVENT_REVIEW_HOURS` (24 h) the results are drawn,
   announced, and each winner gets a **unique winning code** by DM. The admins get the same codes by DM.
 - The bot creates one role per contest type (e.g. "🏁 Track of the Week Winner") and moves it to the latest winners.
@@ -314,6 +319,7 @@ What the code does to match the Privacy Policy:
 | `DISCORD_VERIFIED_ROLE_ID`, `DISCORD_WR_ROLE_ID`, `DISCORD_FORMER_WR_ROLE_ID`, `DISCORD_TOP10_ROLE_ID` | Roles given automatically (optional) |
 | `DISCORD_ANNOUNCE_CHANNEL_ID` | Channel where contests and their results are announced |
 | `EVENT_REVIEW_HOURS` | Time between the end of a contest and its draw (default 24) |
+| `AUTO_TRACK_PRIZE`, `AUTO_TRACK_DAYS` | Prize and duration of the automatic Track of the Week (default `€15 Nintendo eShop gift card`, 7 days) |
 | `ROLE_SYNC_HOURS` | Hours between two role syncs (default 48) |
 | `LOW_DISK_WARNING_MB` | A warning is logged every hour when less than this is free (default 500) |
 | `DISCORD_RECORDS_WEBHOOK_URL` | Webhook where new records are announced (optional) |

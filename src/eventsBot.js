@@ -33,6 +33,9 @@ const EVENT_COMMAND = new SlashCommandBuilder().setName('event')
     .addIntegerOption((o) => o.setName('cc').setDescription('Engine class (Track of the Week only)').addChoices({ name: '150cc', value: 150 }, { name: '200cc', value: 200 }))
     .addIntegerOption((o) => o.setName('winners').setDescription('Number of winners (1-3, default 1)').setMinValue(1).setMaxValue(3)))
   .addSubcommand((c) => c.setName('status').setDescription('Running contests and their leaders'))
+  .addSubcommand((c) => c.setName('auto').setDescription('Automatic Track of the Week (random track and class, every week)')
+    .addStringOption((o) => o.setName('mode').setDescription('Turn it on or off').setRequired(true)
+      .addChoices({ name: 'On', value: 'on' }, { name: 'Off', value: 'off' })))
   .addSubcommand((c) => c.setName('end').setDescription('Close the submissions of a contest now (results after the review time)')
     .addIntegerOption((o) => o.setName('id').setDescription('Contest number').setRequired(true)))
   .addSubcommand((c) => c.setName('draw').setDescription('Draw the results of a contest now (skips the review time)')
@@ -156,6 +159,12 @@ async function tick() {
       .setFooter({ text: `Contest #${e.id}` }));
   }
   for (const e of toFinalize) await finalize(e.id);
+  // Automatic Track of the Week: the next one starts as soon as the previous one closes
+  const next = ev.startAutoTrack();
+  if (next) {
+    console.log(`[events] Automatic Track of the Week #${next.id} started: ${next.title}`);
+    await announce(startEmbed(next));
+  }
 }
 
 // ---------- Invite tracking ----------
@@ -202,14 +211,26 @@ async function handle(interaction) {
     await reply(`✅ Contest #${e.id} started: **${e.title}**. Announced${ANNOUNCE_CHANNEL_ID ? ` in <#${ANNOUNCE_CHANNEL_ID}>` : ' (no announcement channel set!)'}${eventUrl(e) ? ` · ${eventUrl(e)}` : ''}`);
     return;
   }
+  if (sub === 'auto') {
+    const on = interaction.options.getString('mode', true) === 'on';
+    ev.setAutoTrack(on);
+    if (!on) { await reply('⏹️ Automatic Track of the Week turned **off**. The current one (if any) still runs until its end.'); return; }
+    const running = ev.activeEvents().find((e) => e.type === 'track' && e.status === 'running');
+    await tick();
+    await reply(`🔁 Automatic Track of the Week turned **on**: a random track and class every ${ev.AUTO_DAYS} days, never the same track twice in a row. Prize: **${ev.AUTO_PRIZE}**.
+`
+      + (running ? `The first automatic one starts when #${running.id} (${running.title}) closes.` : 'The first one has just started and been announced.'));
+    return;
+  }
   if (sub === 'status') {
     const active = ev.activeEvents();
-    if (!active.length) { await reply('No contest running.'); return; }
+    const autoLine = `🔁 Automatic Track of the Week: **${ev.autoTrackEnabled() ? 'on' : 'off'}**`;
+    if (!active.length) { await reply(`No contest running.\n${autoLine}`); return; }
     const lines = active.map((e) => {
       const top = ev.standings(e).slice(0, 3).map((r, i) => `${i + 1}. ${r.name || 'Discord member'} (${r.display})`).join(' · ') || 'no participant yet';
       return `**#${e.id} ${e.title}** — ${e.status === 'running' ? `ends <t:${unix(e.ends_at)}:R>` : `results <t:${unix(e.results_at)}:R>`}\n${top}`;
     });
-    await reply(lines.join('\n\n'));
+    await reply(`${lines.join('\n\n')}\n\n${autoLine}`);
     return;
   }
   const id = interaction.options.getInteger('id', true);

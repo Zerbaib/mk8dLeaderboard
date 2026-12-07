@@ -2,7 +2,7 @@
 // This file holds the data and the rules; the Discord side (commands, announcements, roles, DMs) is in eventsBot.js.
 const crypto = require('crypto');
 const store = require('./db');
-const { TRACK_BY_ID } = require('./tracks');
+const { TRACKS, TRACK_BY_ID } = require('./tracks');
 const { COUNTRY_BY_CODE } = require('./countries');
 
 const { db } = store;
@@ -98,7 +98,8 @@ function createEvent({ type, days, prize, trackId = null, cc = null, winners = 1
   } else { trackId = null; cc = null; }
   if (type === 'countries') winners = 1;
   winners = Math.min(Math.max(Number(winners) || 1, 1), 3);
-  const clash = activeEvents().find((e) => e.type === type);
+  // One running contest of each type (the previous one may still be in its review time)
+  const clash = activeEvents().find((e) => e.type === type && e.status === 'running');
   if (clash) return { error: `A ${TYPES[type].label} event is already running (#${clash.id}). End or cancel it first.` };
 
   const now = Date.now();
@@ -113,6 +114,29 @@ function createEvent({ type, days, prize, trackId = null, cc = null, winners = 1
     }
     return getEvent(info.lastInsertRowid);
   })();
+}
+
+// ---------- Automatic Track of the Week ----------
+// When it is on, a new Track of the Week starts as soon as the previous one closes: random track (never the same
+// track twice in a row), random engine class, AUTO_TRACK_DAYS days, prize AUTO_TRACK_PRIZE.
+const AUTO_KEY = 'auto_track_of_the_week';
+const AUTO_PRIZE = (process.env.AUTO_TRACK_PRIZE || '€15 Nintendo eShop gift card').trim();
+const AUTO_DAYS = Math.min(Math.max(Number(process.env.AUTO_TRACK_DAYS) || 7, 1), 90);
+const autoTrackEnabled = () => store.kvGet(AUTO_KEY) === '1';
+const setAutoTrack = (on) => store.kvSet(AUTO_KEY, on ? '1' : '0');
+
+function pickRandomTrack() {
+  const last = db.prepare("SELECT track_id FROM events WHERE type = 'track' AND track_id IS NOT NULL ORDER BY id DESC LIMIT 1").get();
+  const pool = TRACKS.filter((t) => t.id !== last?.track_id);
+  return { trackId: pool[crypto.randomInt(pool.length)].id, cc: crypto.randomInt(2) ? 200 : 150 };
+}
+
+// Starts the next automatic Track of the Week if it is on and none is running. Returns the new event or null.
+function startAutoTrack() {
+  if (!autoTrackEnabled()) return null;
+  if (activeEvents().some((e) => e.type === 'track' && e.status === 'running')) return null;
+  const e = createEvent({ type: 'track', days: AUTO_DAYS, prize: AUTO_PRIZE, ...pickRandomTrack(), winners: 1, createdBy: 'auto' });
+  return e.error ? null : e;
 }
 
 // Ends the submissions now (results after the review time)
@@ -264,6 +288,6 @@ function publicEvent(e, limit = 20) {
 }
 
 module.exports = {
-  TYPES, REVIEW_HOURS, toMs, getEvent, activeEvents, listEvents, createEvent, closeEvent, cancelEvent, standings,
+  TYPES, REVIEW_HOURS, AUTO_PRIZE, AUTO_DAYS, autoTrackEnabled, setAutoTrack, pickRandomTrack, startAutoTrack, toMs, getEvent, activeEvents, listEvents, createEvent, closeEvent, cancelEvent, standings,
   finalizeEvent, eventWinners, markDmSent, previousWinnersOfType, dueEvents, setReviewing, recordJoin, publicEvent,
 };

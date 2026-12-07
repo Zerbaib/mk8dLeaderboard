@@ -31,7 +31,7 @@ const LEGAL = {
   hostAddress: process.env.LEGAL_HOST_ADDRESS || '[Hosting provider address]',
   discordInvite: process.env.DISCORD_INVITE_URL || '',
   rejectedRetentionDays: Number(process.env.REJECTED_RETENTION_DAYS || 30),
-  updated: '2026-11-16',
+  updated: '2026-12-07',
 };
 
 const ALLOWED_EXT = /\.(png|jpe?g|gif|webp|mp4|mov|webm|mkv)$/i;
