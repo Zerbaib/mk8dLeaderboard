@@ -464,7 +464,13 @@ body.modal-open { overflow: hidden; }
   text-decoration: none; cursor: pointer; white-space: nowrap; transition: border-color .15s, background .15s; }
 .share-link:hover, .share-link:focus-visible { border-color: var(--muted); background: var(--card-2); }
 .share-ico { flex: none; }
-.share-copy { grid-column: 1 / -1; }
+.share-copy { grid-column: span 2; }
+.share-link[aria-expanded="true"] { border-color: #ff0069; }
+.share-ig { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -2px 0 10px; padding: 10px;
+  border-radius: 12px; border: 1px solid rgba(255, 0, 105, .45); background: rgba(255, 0, 105, .08); }
+.share-ig[hidden] { display: none; }
+.share-ig > span { display: inline-flex; align-items: center; gap: 8px; flex: 1 1 100%; font-size: 13px; font-weight: 600; }
+.share-ig .share-link { flex: 1; }
 .share-msg { margin: 0 0 10px; font-size: 13px; }
-@media (max-width: 480px) { .share-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .share-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } .share-copy { grid-column: span 1; } }
 .share-box .hint { margin: 0; }

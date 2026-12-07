@@ -68,7 +68,7 @@ and the browser then navigates between pages without reloading.
   The images are cached in memory and by browsers for a day; `public/og-image.png` is used if one cannot be made.
 - Share button on every approved time (podium, track and player tables, account page): it opens a window with an image
   of the time made by `src/shareImage.js` (`/share/<id>.png?format=post|story&lang=en|fr`: 1080×1350 for posts, 1080×1920
-  for stories), to download or send with the phone's share menu (Instagram, Snapchat, TikTok…), plus buttons for X, TikTok (Story image sent to the phone, or downloaded),
+  for stories), to download or send with the phone's share menu (Instagram, Snapchat, TikTok…), plus buttons for X, Instagram (Story or Post) and TikTok (image sent to the phone, or downloaded),
   Facebook, Reddit, WhatsApp and Bluesky. `/api/share/<id>` gives the time, rank and gap used by the window.
 - French version: every page also exists under `/fr` (`/fr/track/big-blue/150cc`…), with `hreflang` links between the
   two versions (also in the sitemap) and a language switch in the header and the footer. The legal texts and the contest
