@@ -99,12 +99,29 @@ function cut(t, max) {
 }
 
 // Bump when the drawing changes, so social networks fetch the new images (their cache follows the URL)
-const LAYOUT_VERSION = 2;
+const LAYOUT_VERSION = 3;
 const hash = (spec) => crypto.createHash('sha1').update(JSON.stringify([LAYOUT_VERSION, spec])).digest('hex').slice(0, 10);
 
 // Text layer (Pango markup) rendered with the site's fonts
 async function text(markup, { font, fontfile, width, size }) {
   return sharp({ text: { text: markup, font: `${font} ${size}`, fontfile, width, rgba: true, dpi: 72, wrap: 'word' } }).png().toBuffer({ resolveWithObject: true });
+}
+
+// Vertical centre of the capital letters in a text image of this font and size (to centre a flag on a name)
+const capCache = new Map();
+async function capCenter(font, fontfile, size) {
+  const key = `${font} ${size}`;
+  if (!capCache.has(key)) {
+    const ref = await text('<span foreground="#ffffff">H</span>', { font, fontfile, size });
+    const { info } = await sharp(ref.data).trim({ threshold: 10 }).toBuffer({ resolveWithObject: true });
+    capCache.set(key, -info.trimOffsetTop + info.height / 2);
+  }
+  return capCache.get(key);
+}
+// Tops of a flag of height flagH and of the text next to it, so that the flag is centred on the capitals
+async function alignFlag(y, flagH, font, fontfile, size) {
+  const shift = Math.round(flagH / 2 - await capCenter(font, fontfile, size));
+  return shift >= 0 ? { flagTop: y, textTop: y + shift } : { flagTop: y - shift, textTop: y };
 }
 
 async function render(spec) {
@@ -160,7 +177,8 @@ async function render(spec) {
   let flagBottom = 0;
   if (spec.flag && fs.existsSync(path.join(FLAGS, `${spec.flag.toLowerCase()}.svg`))) {
     const f = await sharp(path.join(FLAGS, `${spec.flag.toLowerCase()}.svg`), { density: 200 }).resize(48, 36).png().toBuffer();
-    layers.push({ input: f, left: textLeft, top: y + 2 }); lineLeft = textLeft + 62; flagBottom = y + 38;
+    const { flagTop, textTop } = await alignFlag(y, 36, 'Inter', FONT_TEXT, 32);
+    layers.push({ input: f, left: textLeft, top: flagTop }); lineLeft = textLeft + 62; flagBottom = flagTop + 36; y = textTop;
   }
   for (const [i, line] of (spec.lines || []).filter(Boolean).entries()) {
     if (y > H - 110) break;
@@ -192,5 +210,5 @@ function urlFor(canonicalPath, spec) {
 module.exports = {
   enabled: Boolean(sharp), specFor, image, urlFor,
   // Shared with src/shareImage.js
-  sharp, text, xml, ROOT, FLAGS, fonts: () => ({ FONT_TITLE, FONT_TEXT }),
+  sharp, text, xml, ROOT, FLAGS, alignFlag, fonts: () => ({ FONT_TITLE, FONT_TEXT }),
 };

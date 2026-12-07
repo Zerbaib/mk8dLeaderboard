@@ -81,14 +81,15 @@ async function render(info, meta, format = 'post', lang = 'en') {
   layers.push({ input: time.data, left: M - 6, top: y }); y += time.info.height + (story ? 46 : 24);
 
   // Player: flag and name
-  let nameLeft = M;
+  let nameLeft = M; let nameTop = y; let flagBottom = y;
   const flagFile = info.country && path.join(FLAGS, `${info.country.toLowerCase()}.svg`);
   if (flagFile && fs.existsSync(flagFile)) {
-    layers.push({ input: await sharp(flagFile, { density: 300 }).resize(72, 54).png().toBuffer(), left: M, top: y + 4 });
-    nameLeft = M + 92;
+    const { flagTop, textTop } = await og.alignFlag(y, 54, 'Inter', FONT_TEXT, 52);
+    layers.push({ input: await sharp(flagFile, { density: 300 }).resize(72, 54).png().toBuffer(), left: M, top: flagTop });
+    nameLeft = M + 92; nameTop = textTop; flagBottom = flagTop + 54;
   }
   const name = await text(`<span foreground="#eef1f7">${xml(info.name)}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 52, width: W - nameLeft - M });
-  layers.push({ input: name.data, left: nameLeft, top: y }); y += Math.max(name.info.height, 62) + (story ? 44 : 26);
+  layers.push({ input: name.data, left: nameLeft, top: nameTop }); y = Math.max(nameTop + name.info.height, flagBottom) + (story ? 44 : 26);
 
   // Rank badge (+ gap to the record)
   const isWr = info.rank === 1;
