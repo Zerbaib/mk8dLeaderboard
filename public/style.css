@@ -435,3 +435,31 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .combo-form .tp-list { max-height: 260px; }
 /* In the account table the list opens inside the row: a floating list would be cut by the table's scroll box */
 .combo-form .tp-panel { position: static; min-width: 0; margin-top: 6px; }
+
+/* ---------- Share ---------- */
+.proof-cell { white-space: nowrap; }
+.share-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 6px; vertical-align: middle;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--card-2); color: var(--muted); cursor: pointer; transition: color .15s, border-color .15s; }
+.share-btn:hover, .share-btn:focus-visible { color: var(--yellow); border-color: var(--yellow); }
+body.modal-open { overflow: hidden; }
+.share-overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(5, 7, 12, .78); backdrop-filter: blur(4px); }
+.share-box { position: relative; width: min(460px, 100%); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px 22px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.share-box h2 { margin: 0 0 12px; font: 400 20px 'Russo One', sans-serif; }
+.share-close { position: absolute; top: 10px; right: 12px; width: 34px; height: 34px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--muted); font-size: 26px; line-height: 1; cursor: pointer; }
+.share-close:hover { color: var(--text); background: var(--card-2); }
+.share-formats { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--line); }
+.share-formats button { border: 0; border-radius: 999px; padding: 6px 14px; background: transparent; color: var(--muted); font: 600 13px Inter, sans-serif; cursor: pointer; }
+.share-formats button[aria-pressed="true"] { background: var(--card-2); color: var(--text); }
+.share-preview { display: flex; justify-content: center; margin-bottom: 14px; }
+.share-preview img { display: block; width: 100%; max-width: 300px; aspect-ratio: 4 / 5; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); }
+.share-preview.story img { max-width: 220px; aspect-ratio: 9 / 16; }
+.share-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.share-actions .btn { flex: 1 1 180px; }
+.share-links { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.share-link { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-2); color: var(--text);
+  font: 600 13px Inter, sans-serif; text-decoration: none; cursor: pointer; }
+.share-link:hover { border-color: var(--muted); }
+.share-box .hint { margin: 0; }

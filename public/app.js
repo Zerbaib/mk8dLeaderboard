@@ -117,6 +117,8 @@ function navigate(href, { replace = false } = {}) {
 }
 
 document.addEventListener('click', (e) => {
+  const share = e.target.closest('[data-share]');
+  if (share) { e.preventDefault(); openShare(share.dataset.share, share); return; }
   // Logging in sets a cookie: only once cookies are accepted
   const login = e.target.closest('a[href^="/auth/discord"]');
   if (login && consent.get() !== 'accepted') {
@@ -128,7 +130,7 @@ document.addEventListener('click', (e) => {
   if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   if (a.target || a.hasAttribute('download')) return;
   const href = a.getAttribute('href');
-  if (!href.startsWith('/') || href.startsWith('//') || /^\/(api|uploads|flags|fonts|auth|og)\//.test(href)) return;
+  if (!href.startsWith('/') || href.startsWith('//') || /^\/(api|uploads|flags|fonts|auth|og|share)\//.test(href)) return;
   if ((/^\/fr(\/|$|\?)/.test(href) ? 'fr' : 'en') !== LANG) return; // other language: full page load
   e.preventDefault();
   if (href !== location.pathname + location.search) navigate(href);
@@ -539,7 +541,7 @@ async function viewAccount(route) {
         <td><a class="player-link" href="${url.track(x.track_id, x.cc)}">${esc(R.trackName(x.track_id))}</a></td>
         <td><span class="pill pill-cc">${x.cc}cc</span></td>
         <td class="num time">${R.fmt(x.time_ms)}</td>
-        <td><span class="status status-${x.status}">${STATUS[x.status]}</span>${x.reject_reason ? `<div class="hint">${esc(x.reject_reason)}</div>` : ''}</td>
+        <td><span class="status status-${x.status}">${STATUS[x.status]}</span>${x.status === 'approved' ? ` ${R.shareBtn(x)}` : ''}${x.reject_reason ? `<div class="hint">${esc(x.reject_reason)}</div>` : ''}</td>
         <td class="hide-sm muted">${esc((x.reviewed_at || x.created_at).slice(0, 10))}</td>
         <td>${hasCombo(x) ? R.comboCell(x)
     : `<button type="button" class="combo-edit" data-id="${x.id}" title="${tr('Add the combo', 'Ajouter le combo')}">${R.comboCell(x)}<span class="small">${tr('Add', 'Ajouter')}</span></button>`}</td></tr>`;
@@ -670,6 +672,85 @@ function bindLogout() {
     await loadMe();
     navigate(h('/'));
   });
+}
+
+// ---------- Share a time (image for Instagram, Snapchat, X, TikTok...) ----------
+async function openShare(id, opener) {
+  let info;
+  try {
+    const r = await fetch(`/api/share/${encodeURIComponent(id)}`);
+    if (!r.ok) throw new Error();
+    info = await r.json();
+  } catch { return; }
+  document.getElementById('share-modal')?.remove();
+  const track = R.trackName(info.track_id);
+  const link = `${meta.legal.siteUrl}${url.track(info.track_id, info.cc)}`;
+  const rankText = info.rank === 1 ? tr('world record', 'record du monde') : tr(`#${info.rank} of ${info.total}`, `${info.rank}${info.rank === 1 ? 'er' : 'e'} sur ${info.total}`);
+  const text = tr(`🏁 ${info.time} on ${track} ${info.cc}cc in Mario Kart 8 Deluxe (${rankText}) by ${info.name} on MK8DX Times`,
+    `🏁 ${info.time} sur ${track} ${info.cc}cc dans Mario Kart 8 Deluxe (${rankText}) par ${info.name} sur MK8DX Times`);
+  const canNative = typeof navigator.share === 'function';
+  const enc = encodeURIComponent;
+  const links = [
+    ['X', `https://x.com/intent/post?text=${enc(text)}&url=${enc(link)}`],
+    ['Facebook', `https://www.facebook.com/sharer/sharer.php?u=${enc(link)}`],
+    ['Reddit', `https://www.reddit.com/submit?url=${enc(link)}&title=${enc(text)}`],
+    ['WhatsApp', `https://wa.me/?text=${enc(`${text} ${link}`)}`],
+    ['Bluesky', `https://bsky.app/intent/compose?text=${enc(`${text} ${link}`)}`],
+  ];
+  const box = document.createElement('div');
+  box.id = 'share-modal';
+  box.className = 'share-overlay';
+  box.innerHTML = `<div class="share-box" role="dialog" aria-modal="true" aria-labelledby="share-title">
+    <button type="button" class="share-close" aria-label="${tr('Close', 'Fermer')}">×</button>
+    <h2 id="share-title">${tr('Share this time', 'Partager ce temps')}</h2>
+    <div class="share-formats" role="group" aria-label="${tr('Image format', 'Format de l’image')}">
+      <button type="button" data-fmt="post" aria-pressed="true">${tr('Post', 'Post')} <span class="muted small">4:5</span></button>
+      <button type="button" data-fmt="story" aria-pressed="false">Story <span class="muted small">9:16</span></button>
+    </div>
+    <div class="share-preview"><img alt="${esc(tr(`Image of ${info.name}'s time on ${track}`, `Image du temps de ${info.name} sur ${track}`))}"></div>
+    <div class="share-actions">
+      ${canNative ? `<button type="button" class="btn btn-primary" id="shareNative">${R.SHARE_ICON} ${tr('Share…', 'Partager…')}</button>` : ''}
+      <a class="btn ${canNative ? '' : 'btn-primary'}" id="shareDl" download>⬇ ${tr('Download the image', 'Télécharger l’image')}</a>
+    </div>
+    <div class="share-links">${links.map(([n, href]) => `<a class="share-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('')}
+      <button type="button" class="share-link" id="shareCopy">${tr('Copy link', 'Copier le lien')}</button></div>
+    <p class="hint">${tr('Instagram, Snapchat, TikTok: download the image (or use Share… on your phone) and post it from the app. The Story format fits stories.',
+      'Instagram, Snapchat, TikTok : télécharge l’image (ou utilise Partager… sur ton téléphone) et publie-la depuis l’appli. Le format Story est fait pour les stories.')}</p>
+  </div>`;
+  document.body.appendChild(box);
+  document.body.classList.add('modal-open');
+  const img = box.querySelector('img');
+  const dl = box.querySelector('#shareDl');
+  let file = null; let fmt = 'post';
+  const src = (f, extra = '') => `/share/${info.id}.png?format=${f}&lang=${LANG}${extra}`;
+  // The image is fetched ahead, so that the Share button can hand it to the phone right away
+  const setFormat = (f) => {
+    fmt = f; file = null;
+    box.querySelectorAll('[data-fmt]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fmt === f)));
+    box.querySelector('.share-preview').classList.toggle('story', f === 'story');
+    img.src = src(f);
+    dl.href = src(f, '&download=1');
+    const want = f;
+    if (canNative) fetch(src(f)).then((r) => r.blob()).then((b) => { if (fmt === want) file = new File([b], `mk8dxtimes-${info.id}-${want}.png`, { type: 'image/png' }); }).catch(() => {});
+  };
+  setFormat('post');
+  const close = () => { box.remove(); document.body.classList.remove('modal-open'); document.removeEventListener('keydown', onKey); opener?.focus?.({ preventScroll: true }); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  box.addEventListener('click', (e) => { if (e.target === box) close(); });
+  box.querySelector('.share-close').addEventListener('click', close);
+  box.querySelectorAll('[data-fmt]').forEach((b) => b.addEventListener('click', () => setFormat(b.dataset.fmt)));
+  box.querySelector('#shareNative')?.addEventListener('click', async () => {
+    try {
+      if (file && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text: `${text} ${link}` });
+      else await navigator.share({ text, url: link });
+    } catch { /* cancelled */ }
+  });
+  const copy = box.querySelector('#shareCopy');
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(link); copy.textContent = tr('Link copied ✓', 'Lien copié ✓'); } catch { prompt(tr('Copy this link:', 'Copie ce lien :'), link); }
+  });
+  requestAnimationFrame(() => box.querySelector('.share-close').focus({ preventScroll: true }));
 }
 
 // ---------- Cookie banner ----------

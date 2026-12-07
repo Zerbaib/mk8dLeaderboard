@@ -78,6 +78,9 @@
     const rank = (r) => `<span class="rank rank-${r <= 3 ? r : 'x'}">${r}</span>`;
     const playerLink = (id, name, cc) => `<a class="player-link" href="${url.player(name, cc)}">${esc(name)}</a>`;
     const proofHref = (r) => r.proof_url || (r.proof_file ? `/uploads/${r.proof_file}` : null);
+    // Share button of a time (opens the share window in the browser)
+    const SHARE_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M18 16.1c-.8 0-1.4.3-2 .8l-7.1-4.2c.1-.2.1-.5.1-.7s0-.5-.1-.7L16 7.2c.5.5 1.2.8 2 .8 1.7 0 3-1.3 3-3s-1.3-3-3-3-3 1.3-3 3c0 .2 0 .5.1.7L8 9.8C7.5 9.3 6.8 9 6 9c-1.7 0-3 1.3-3 3s1.3 3 3 3c.8 0 1.5-.3 2-.8l7.1 4.2c-.1.2-.1.4-.1.6 0 1.6 1.3 2.9 2.9 2.9s2.9-1.3 2.9-2.9-1.2-2.9-2.8-2.9z"/></svg>';
+    const shareBtn = (r) => (r.id ? `<button type="button" class="share-btn" data-share="${r.id}" title="${tr('Share this time', 'Partager ce temps')}" aria-label="${tr('Share this time', 'Partager ce temps')}">${SHARE_ICON}</button>` : '');
     const proofCell = (r) => { const href = proofHref(r); return href ? `<a class="proof" href="${esc(href)}" target="_blank" rel="noopener noreferrer nofollow">${tr('View', 'Voir')} ▸</a>` : ''; };
     // Track image, or a placeholder in the cup's colours when public/tracks has no image for it
     const cupColor = (t) => CUP_COLORS[t.cupIndex] || '#e5352b';
@@ -345,7 +348,7 @@
       <div class="toolbar"><select id="country" aria-label="${tr('Country', 'Pays')}">${countryOptions(country)}</select>${regionSelect(region)}${ccToggle(cc, (c) => url.track(t.id, c, { country, region }))}</div></div>
     ${rows.length >= 3 ? `<div class="podium">${[1, 0, 2].map((i) => `<div class="card ${i === 0 ? 'p1' : ''}">
         ${rank(i + 1)}<div class="name">${flag(top[i].country)}${playerLink(top[i].player_id, top[i].name, cc)}</div>
-        <div class="time">${fmt(top[i].time_ms)}</div><div class="gap">${gap(top[i].time_ms, top[0].time_ms) || tr('Record', 'Record')}</div></div>`).join('')}</div>` : ''}
+        <div class="time">${fmt(top[i].time_ms)}</div><div class="gap">${gap(top[i].time_ms, top[0].time_ms) || tr('Record', 'Record')}${shareBtn(top[i])}</div></div>`).join('')}</div>` : ''}
     ${rows.length ? `<div class="card table-wrap"><table>
       <thead><tr><th>#</th><th>${tr('Player', 'Joueur')}</th><th class="hide-sm">Combo</th><th class="num">${tr('Time', 'Temps')}</th><th class="num hide-sm">${tr('Gap', 'Écart')}</th><th class="num">Points</th><th>${tr('Proof', 'Preuve')}</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr>
@@ -355,7 +358,7 @@
         <td class="num time">${fmt(r.time_ms)}</td>
         <td class="num gap hide-sm">${gap(r.time_ms, rows[0].time_ms)}</td>
         <td class="num">${num(r.points)}</td>
-        <td>${proofCell(r)}</td></tr>`).join('')}</tbody></table></div>`
+        <td class="proof-cell">${proofCell(r)}${shareBtn(r)}</td></tr>`).join('')}</tbody></table></div>`
     : empty(tr('No approved times', 'Aucun temps validé'), tr(`No ${cc}cc time yet${filtered ? ' for this filter' : ''}. <a href="${url.submit(t.id)}">Submit yours!</a>`,
       `Aucun temps en ${cc}cc pour l’instant${filtered ? ' avec ce filtre' : ''}. <a href="${url.submit(t.id)}">Envoie le tien !</a>`))}
     ${!filtered ? topCombos(t, cc, rows) : ''}
@@ -441,7 +444,7 @@
         <td class="num">${r.world_rank === 1 ? '<span class="pill pill-wr">🏆 Record</span>' : `${r.world_rank}/${r.total}`}</td>
         <td class="num gap hide-sm">${gap(r.time_ms, r.wr_ms) || '—'}</td>
         <td class="num">${num(r.points)}</td>
-        <td>${proofCell(r)}</td></tr>`).join('')}</tbody></table></div>`
+        <td class="proof-cell">${proofCell(r)}${shareBtn(r)}</td></tr>`).join('')}</tbody></table></div>`
     : empty(tr(`No ${cc}cc times`, `Aucun temps en ${cc}cc`), tr('This player has no approved time in this class yet.', 'Ce joueur n’a pas encore de temps validé dans cette cylindrée.'))}
     ${progression(p, list, history.filter((h) => h.cc === cc), cc)}`,
       };
@@ -970,6 +973,6 @@
       return { ...p, jsonLd, canonical: `${L.siteUrl}${canonicalPath(route)}` };
     }
 
-    return { lang, tr, h, trackById, trackName, parseRoute, canonicalPath, fromLegacyHash, page, url, esc, fmt, regionName, countryName, countryOptions, flag, DISCORD_ICON, comboCell, partPicker, PART_KINDS };
+    return { lang, tr, h, trackById, trackName, parseRoute, canonicalPath, fromLegacyHash, page, url, esc, fmt, regionName, countryName, countryOptions, flag, DISCORD_ICON, comboCell, partPicker, PART_KINDS, shareBtn, SHARE_ICON };
   };
 }));

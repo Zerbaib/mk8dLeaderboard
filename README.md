@@ -66,6 +66,10 @@ and the browser then navigates between pages without reloading.
 - Social previews (Open Graph / Twitter cards): each page gets its own 1200×630 image, made on the fly by `src/og.js`
   (`/og/track/big-blue/150cc.png`: track image, record time and holder; player pages: points and records; contests: prize).
   The images are cached in memory and by browsers for a day; `public/og-image.png` is used if one cannot be made.
+- Share button on every approved time (podium, track and player tables, account page): it opens a window with an image
+  of the time made by `src/shareImage.js` (`/share/<id>.png?format=post|story&lang=en|fr`: 1080×1350 for posts, 1080×1920
+  for stories), to download or send with the phone's share menu (Instagram, Snapchat, TikTok…), plus links for X,
+  Facebook, Reddit, WhatsApp and Bluesky. `/api/share/<id>` gives the time, rank and gap used by the window.
 - French version: every page also exists under `/fr` (`/fr/track/big-blue/150cc`…), with `hreflang` links between the
   two versions (also in the sitemap) and a language switch in the header and the footer. The legal texts and the contest
   rules are only written in English: their French pages show a notice and are not indexed. Track and cup names use the official names of the French version of the game (`src/tracks.js`); the track search accepts both languages.

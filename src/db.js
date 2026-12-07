@@ -444,6 +444,19 @@ function playerProfile(playerId) {
   return { player, records, history };
 }
 
+// A single approved time, for its share image: rank of this time among the players' best times on the track
+function shareInfo(id) {
+  const s = db.prepare(`SELECT s.id, s.track_id, s.cc, s.time_ms, s.created_at, s.character, s.body, s.tires, s.glider,
+      p.id AS player_id, p.name, p.country
+    FROM submissions s JOIN players p ON p.id = s.player_id WHERE s.id = ? AND s.status = 'approved'`).get(id);
+  if (!s) return null;
+  const others = db.prepare(`SELECT player_id, MIN(time_ms) AS best FROM submissions
+    WHERE status = 'approved' AND track_id = ? AND cc = ? AND player_id != ? GROUP BY player_id`).all(s.track_id, s.cc, s.player_id);
+  const rank = 1 + others.filter((o) => o.best < s.time_ms).length;
+  const wr = Math.min(s.time_ms, ...others.map((o) => o.best));
+  return { ...s, rank, total: others.length + 1, wr_ms: wr, tied: others.some((o) => o.best === s.time_ms) };
+}
+
 function searchPlayers(q) {
   return db.prepare('SELECT id, name, country FROM players WHERE name LIKE ? ORDER BY name LIMIT 20')
     .all(`%${q}%`);
@@ -724,7 +737,7 @@ function adminStats() {
 module.exports = {
   db, DB_PATH, checkpoint, parseTime, formatTime, TRACK_BY_ID,
   createSubmission, setSubmissionCombo, getSubmission, setSubmissionDiscord, unsentSubmissions, rankingChange, TOP, purgeRejected, purgeUnverified, issueCode, verifySubmission, claimError, linkPlayer, setDiscordMessage, approveSubmission, rejectSubmission,
-  trackLeaderboard, recordHistory, worldRecords, playerRanking, countryRanking, regionRanking, playerProfile, searchPlayers,
+  trackLeaderboard, recordHistory, shareInfo, worldRecords, playerRanking, countryRanking, regionRanking, playerProfile, searchPlayers,
   stats, recentRecords,
   createSession, getSession, touchSession, deleteSession, adminStats, roleHolders, kvGet, kvSet, addManualRole, removeManualRole, listManualRoles, accountPlayer, accountInfo, setupAccount, renameAccount, setAccountCountry, deleteAccount,
   RENAME_COOLDOWN_DAYS,

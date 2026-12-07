@@ -189,4 +189,8 @@ function urlFor(canonicalPath, spec) {
   return `/og${p === '/' ? '/home' : p}.png?${q ? `${q}&` : ''}v=${hash(spec)}`;
 }
 
-module.exports = { enabled: Boolean(sharp), specFor, image, urlFor };
+module.exports = {
+  enabled: Boolean(sharp), specFor, image, urlFor,
+  // Shared with src/shareImage.js
+  sharp, text, xml, ROOT, FLAGS, fonts: () => ({ FONT_TITLE, FONT_TEXT }),
+};
