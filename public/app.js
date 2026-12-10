@@ -1127,6 +1127,14 @@ async function viewAdmin() {
       <div class="card stat"><b>${mb(st.storage.uploads.bytes)}</b><span>proof files</span><em>${nf(st.storage.uploads.files)} files</em></div>
     </div>`;
   })() : ''}
+    ${st.mkc?.enabled ? `<h2 class="section-title">MKCentral <span class="muted small">(cache)</span></h2>
+    <div class="stats stats-4">
+      ${tile(st.mkc.found, 'players with an MKC profile', `${nf(st.mkc.cached)} Discord accounts checked`)}
+      ${tile(st.mkc.waiting, 'not checked yet', st.mkc.stale ? `${nf(st.mkc.stale)} to refresh (> 7 days)` : 'the others are up to date')}
+      ${tile(st.mkc.lastHour, 'requests to MKCentral in the last hour', `max ${nf(st.mkc.maxPerHour)} per hour`)}
+      <div class="card stat${st.mkc.pausedUntil ? ' stat-alert' : ''}"><b>${st.mkc.pausedUntil ? 'Paused' : 'OK'}</b><span>MKCentral access</span><em>${st.mkc.pausedUntil ? `after an error, until ${new Date(st.mkc.pausedUntil).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : `${nf(st.mkc.errors)} error(s) since the start`}</em></div>
+    </div>` : ''}
+
     <h2 class="section-title">Server update</h2>
     <div id="update-log"><div class="card empty"><b>Loading…</b></div></div>
 

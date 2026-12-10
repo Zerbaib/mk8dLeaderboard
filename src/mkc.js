@@ -7,9 +7,14 @@ const store = require('./db');
 const { db } = store;
 const API = 'https://mkcentral.com/api/registry/players';
 const ENABLED = String(process.env.MKCENTRAL || 'on').toLowerCase() !== 'off';
-const MAX_AGE = 7 * 24 * 60 * 60 * 1000; // a profile is fetched again after 7 days
-const SWEEP_EVERY = 10 * 60 * 1000;      // background refresh of the linked players
-const SWEEP_SIZE = 10;                   // profiles per sweep (1.5 s apart)
+// Cache: every page (badge, form, Discord role) reads the database, never MKCentral. MKCentral is only asked
+// when a profile is missing or older than MAX_AGE, within an hourly budget, and not at all for a while after an error.
+const MAX_AGE = 7 * 24 * 60 * 60 * 1000;  // a profile (or "no profile") is fetched again after 7 days
+const SWEEP_EVERY = 10 * 60 * 1000;       // background refresh of the linked players
+const SWEEP_SIZE = 5;                     // profiles per sweep (2 s apart): 30 per hour at most
+const MAX_PER_HOUR = Number(process.env.MKCENTRAL_MAX_PER_HOUR || 60); // HTTP requests to MKCentral per hour, everything included
+const PAUSE_MIN = 30 * 60 * 1000;         // after an error: no request for 30 min, doubled at each new error (6 h max)
+const PAUSE_MAX = 6 * 60 * 60 * 1000;
 
 db.exec(`CREATE TABLE IF NOT EXISTS mkc_profiles (
   discord_id TEXT PRIMARY KEY,
@@ -45,24 +50,61 @@ function holders() {
 let changed = () => {};
 const onChange = (fn) => { changed = fn; };
 
-let lastError = 0;
-// Fetches the profile of a Discord account and stores it (also "no profile"). Network errors keep the old data.
-async function refresh(discordId) {
-  if (!ENABLED || !/^\d{5,25}$/.test(String(discordId || ''))) return null;
+// ---------- Requests to MKCentral: hourly budget + pause after errors ----------
+const sent = [];         // times of the requests of the last hour
+let pausedUntil = 0;
+let pause = PAUSE_MIN;
+const stats = { requests: 0, skipped: 0, errors: 0 };
+const available = () => {
+  while (sent.length && sent[0] < Date.now() - 3600000) sent.shift();
+  return Date.now() >= pausedUntil && sent.length < MAX_PER_HOUR;
+};
+
+async function mkcFetch(url) {
+  if (!available()) { stats.skipped += 1; throw Object.assign(new Error('skipped (budget or pause)'), { skipped: true }); }
+  sent.push(Date.now());
+  stats.requests += 1;
+  let res = null; let netError = null;
   try {
-    const res = await fetch(`${API}?discord_id=${discordId}`, {
-      headers: HEADERS,
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
+  } catch (e) {
+    netError = e;
+  }
+  if (!res || res.status === 429 || res.status >= 500) {
+    // MKCentral unreachable, overloaded or asking to slow down: stop asking for a while
+    const retryAfter = res ? Number(res.headers.get('retry-after')) : 0;
+    const wait = retryAfter > 0 ? Math.min(retryAfter * 1000, PAUSE_MAX) : pause;
+    pausedUntil = Date.now() + wait;
+    pause = Math.min(pause * 2, PAUSE_MAX);
+    stats.errors += 1;
+    const why = res ? `HTTP ${res.status}` : `unreachable (${netError.message})`;
+    console.warn(`[mkc] MKCentral ${why}: no request for ${Math.round(wait / 60000)} min`);
+    throw new Error(why);
+  }
+  pause = PAUSE_MIN;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+const inFlight = new Map(); // one request at a time per Discord account
+// Fetches the profile of a Discord account and stores it (also "no profile"). Errors keep the old data.
+function refresh(discordId) {
+  if (!ENABLED || !/^\d{5,25}$/.test(String(discordId || ''))) return Promise.resolve(null);
+  const key = String(discordId);
+  if (!inFlight.has(key)) inFlight.set(key, doRefresh(key).finally(() => inFlight.delete(key)));
+  return inFlight.get(key);
+}
+
+let lastError = 0;
+async function doRefresh(discordId) {
+  try {
+    const data = await mkcFetch(`${API}?discord_id=${discordId}`);
     const before = db.prepare('SELECT mkc_id FROM mkc_profiles WHERE discord_id = ?').get(String(discordId));
     let p = (data.player_list || []).find((x) => String(x.discord?.discord_id) === String(discordId));
     const visible = p && !p.is_hidden && !p.is_shadow && !p.is_banned;
     if (visible) {
       // the list has no teams: full profile of the player
-      const full = await fetch(`${API}/${Number(p.id)}`, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
-      if (full.ok) p = { ...p, ...(await full.json()) };
+      p = { ...p, ...(await mkcFetch(`${API}/${Number(p.id)}`)) };
     }
     // team: the MK8DX roster first (150cc before 200cc), else none
     const rosters = visible ? (p.rosters || []).filter((r) => r.game === 'mk8dx') : [];
@@ -83,15 +125,15 @@ async function refresh(discordId) {
     if (Boolean(before?.mkc_id) !== Boolean(visible)) changed(String(discordId));
     return get(discordId);
   } catch (e) {
-    if (Date.now() - lastError > 60 * 60 * 1000) console.warn(`[mkc] MKCentral lookup failed: ${e.message}`);
-    lastError = Date.now();
+    if (!e.skipped && Date.now() - lastError > 60 * 60 * 1000) console.warn(`[mkc] MKCentral lookup failed: ${e.message}`);
+    if (!e.skipped) lastError = Date.now();
     return null;
   }
 }
 
 // Refreshes the profile if it was never fetched or is older than 7 days, waiting at most `waitMs`
 async function ensure(discordId, waitMs = 3000) {
-  if (!ENABLED || !discordId) return get(discordId);
+  if (!ENABLED || !discordId || !available()) return get(discordId);
   const r = db.prepare('SELECT fetched_at FROM mkc_profiles WHERE discord_id = ?').get(String(discordId));
   if (r && Date.now() - r.fetched_at < MAX_AGE) return get(discordId);
   await Promise.race([refresh(discordId), new Promise((ok) => { setTimeout(ok, waitMs).unref(); })]);
@@ -104,8 +146,9 @@ async function sweep() {
     WHERE p.discord_id IS NOT NULL AND (m.fetched_at IS NULL OR m.fetched_at < ?)
     ORDER BY m.fetched_at IS NOT NULL, m.fetched_at LIMIT ?`).all(Date.now() - MAX_AGE, SWEEP_SIZE);
   for (const r of rows) {
+    if (!available()) break; // budget used or MKCentral paused: next sweep
     await refresh(r.discord_id);
-    await new Promise((ok) => { setTimeout(ok, 1500).unref(); });
+    await new Promise((ok) => { setTimeout(ok, 2000).unref(); });
   }
 }
 
@@ -120,4 +163,17 @@ function start() {
   setInterval(() => sweep().catch(() => {}), SWEEP_EVERY).unref();
 }
 
-module.exports = { get, refresh, ensure, forget, start, holders, onChange, ENABLED };
+// For the admin page: cache size and requests of the last hour
+function status() {
+  available();
+  const c = db.prepare(`SELECT COUNT(*) AS cached, SUM(mkc_id IS NOT NULL) AS found,
+    SUM(fetched_at < ?) AS stale FROM mkc_profiles`).get(Date.now() - MAX_AGE);
+  const waiting = db.prepare(`SELECT COUNT(*) AS n FROM players p LEFT JOIN mkc_profiles m ON m.discord_id = p.discord_id
+    WHERE p.discord_id IS NOT NULL AND m.discord_id IS NULL`).get().n;
+  return {
+    enabled: ENABLED, cached: c.cached, found: c.found || 0, stale: c.stale || 0, waiting,
+    lastHour: sent.length, maxPerHour: MAX_PER_HOUR, pausedUntil: pausedUntil > Date.now() ? new Date(pausedUntil).toISOString() : null, ...stats,
+  };
+}
+
+module.exports = { get, refresh, ensure, forget, start, holders, onChange, status, ENABLED };
