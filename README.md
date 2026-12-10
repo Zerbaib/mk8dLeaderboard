@@ -220,9 +220,13 @@ Members listed in `ADMIN_DISCORD_IDS` can also use the admin commands.
 | `DISCORD_WR_ROLE_ID` | Current record holders (ties included), 150cc or 200cc |
 | `DISCORD_FORMER_WR_ROLE_ID` | Held a record, holds none now (a lone time on a track does not count) |
 | `DISCORD_TOP10_ROLE_ID` | Top 10 on at least one track |
+| *(created by the bot)* **MKC** | Players with a visible [MKCentral](#mkcentral-badge) profile |
 
 - Verified role: given at once. Other roles: at every sync (`ROLE_SYNC_HOURS`) and when a member joins.
 - Members without an account lose the roles at the next sync. Bots are never touched.
+- **MKC** role: created by the bot at startup (ID kept in `kv`), MKCentral green `#246F4A`, no permission, not
+  mentionable, placed just above the verified role. Its settings are enforced at every start. Given as soon as an
+  MKCentral profile is found, removed when it disappears. Not available in `/manual-role`.
 
 ### Server emojis
 
