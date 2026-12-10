@@ -496,3 +496,4 @@ body.modal-open { overflow: hidden; }
 .pb-row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .tp-locked { cursor: default; opacity: .9; }
 @media (max-width: 720px) { .pb-hero { grid-template-columns: 1fr; padding: 14px; gap: 14px; } .pb-row-actions { justify-content: flex-start; } }
+@media (max-width: 480px) { .pb-history { padding: 12px; } .pb-history th, .pb-history td { padding-left: 6px; padding-right: 6px; } }

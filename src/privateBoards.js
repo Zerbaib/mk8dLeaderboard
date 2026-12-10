@@ -66,6 +66,19 @@ function standings(b) {
     .map((r, i) => ({ ...r, rank: i + 1 }));
 }
 
+// Every change of the first place during the leaderboard (approved times sent through the link, in the order they were sent)
+function leaderHistory(b) {
+  const out = [];
+  db.prepare(`SELECT s.time_ms, s.created_at AS date, p.id AS player_id, p.name, p.country
+    FROM submissions s JOIN players p ON p.id = s.player_id
+    WHERE s.private_board_id = @id AND s.status = 'approved' AND s.created_at >= @start AND s.created_at < @end
+    ORDER BY s.created_at, s.id`).all({ id: b.id, start: b.starts_at, end: b.ends_at }).forEach((r) => {
+    const prev = out[out.length - 1];
+    if (!prev || r.time_ms < prev.time_ms) out.push({ ...r, improvement: prev ? prev.time_ms - r.time_ms : null });
+  });
+  return out;
+}
+
 const pendingCount = (b) => db.prepare(`SELECT COUNT(*) AS n FROM submissions
   WHERE private_board_id = ? AND status = 'pending' AND verified_at IS NOT NULL`).get(b.id).n;
 
@@ -81,7 +94,7 @@ function publicBoard(b) {
   return {
     code: b.code, title: b.title, track_id: b.track_id, cc: b.cc, starts_at: b.starts_at, ends_at: b.ends_at,
     status: status(b), ended_early: Boolean(b.ended_early), owner: owner.name, owner_country: owner.country,
-    standings: rows, participants: rows.length, pending: pendingCount(b),
+    standings: rows, participants: rows.length, pending: pendingCount(b), history: leaderHistory(b),
   };
 }
 
@@ -167,6 +180,6 @@ const justEnded = () => db.prepare('SELECT * FROM private_boards WHERE ends_at <
 const markNotified = (id) => db.prepare('UPDATE private_boards SET end_notified = 1 WHERE id = ?').run(id);
 
 module.exports = {
-  MAX_DAYS, normCode, byCode, byId, status, standings, publicBoard, listMine, create, endNow, remove, removeAllOf,
+  MAX_DAYS, normCode, byCode, byId, status, standings, leaderHistory, publicBoard, listMine, create, endNow, remove, removeAllOf,
   forSubmission, attach, justEnded, markNotified, fromSql,
 };

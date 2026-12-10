@@ -111,12 +111,16 @@
     const empty = (title, text) => `<div class="card empty"><b>${title}</b>${text}</div>`;
     const sqlDate = (d) => new Date(`${String(d).replace(' ', 'T')}Z`);
     const shortDate = (d) => sqlDate(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    // Date and time (UTC), for contests that last a few hours
+    const shortDateTime = (d) => sqlDate(d).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
     const secs = (ms) => `${(ms / 1000).toFixed(3)}s`;
 
     // Time progression as a step line (faster = lower). points: [{ date, time_ms, label }], oldest first.
     // Each point has a tooltip; the same values are listed in a table next to the chart.
-    function progressChart(points, caption) {
+    // withTime: hours on the axis and in the tooltips (short contests)
+    function progressChart(points, caption, { withTime = false } = {}) {
       if (points.length < 2) return '';
+      const when = withTime ? shortDateTime : shortDate;
       const W = 640; const H = 220; const P = { l: 64, r: 16, t: 14, b: 28 };
       const xs = points.map((p) => sqlDate(p.date).getTime());
       // The chart ends at the last time: no line drawn past it
@@ -132,12 +136,12 @@
       const step = [100, 200, 500, 1000, 2000, 5000, 10000, 20000, 30000, 60000].find((v) => (y1 - y0) / v <= 5) || 60000;
       const ticks = []; for (let t = Math.ceil(y0 / step) * step; t <= y1; t += step) ticks.push(t);
       const tickLabel = (t) => fmt(t).replace(/\.?0+$/, '');
-      const xTicks = xr > 2 * 86400000 ? [x0, x0 + xr / 2, x1] : xr > 0 ? [x0, x1] : [x0];
+      const xTicks = xr > (withTime ? 6 * 3600000 : 2 * 86400000) ? [x0, x0 + xr / 2, x1] : xr > 0 ? [x0, x1] : [x0];
       return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(caption)}">
         ${ticks.map((t) => `<line class="grid" x1="${P.l}" x2="${W - P.r}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}"/><text class="axis" x="${P.l - 8}" y="${(Y(t) + 4).toFixed(1)}" text-anchor="end">${tickLabel(t)}</text>`).join('')}
-        ${xTicks.map((t, i) => `<text class="axis" x="${X(t).toFixed(1)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">${shortDate(new Date(t).toISOString().replace('T', ' ').slice(0, 19))}</text>`).join('')}
+        ${xTicks.map((t, i) => `<text class="axis" x="${X(t).toFixed(1)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">${when(new Date(t).toISOString().replace('T', ' ').slice(0, 19))}</text>`).join('')}
         <path class="line" d="${d}"/>
-        ${points.map((p, i) => `<g class="pt"><circle class="hit" cx="${X(xs[i]).toFixed(1)}" cy="${Y(ys[i]).toFixed(1)}" r="12"/><circle class="dot" cx="${X(xs[i]).toFixed(1)}" cy="${Y(ys[i]).toFixed(1)}" r="4.5"/><title>${esc(`${fmt(p.time_ms)} · ${shortDate(p.date)}${p.label ? ` · ${p.label}` : ''}`)}</title></g>`).join('')}
+        ${points.map((p, i) => `<g class="pt"><circle class="hit" cx="${X(xs[i]).toFixed(1)}" cy="${Y(ys[i]).toFixed(1)}" r="12"/><circle class="dot" cx="${X(xs[i]).toFixed(1)}" cy="${Y(ys[i]).toFixed(1)}" r="4.5"/><title>${esc(`${fmt(p.time_ms)} · ${when(p.date)}${p.label ? ` · ${p.label}` : ''}`)}</title></g>`).join('')}
       </svg><figcaption class="muted small">${esc(caption)}</figcaption></figure>`;
     }
 
@@ -960,7 +964,13 @@
         <td class="num time">${fmt(r.time_ms)}</td>
         <td class="num gap hide-sm">${gap(r.time_ms, rows[0].time_ms)}</td>
         <td class="proof-cell">${proofCell(r)}${shareBtn(r)}</td></tr>`).join('')}</tbody></table></div>`
-    : empty(tr('No time yet', 'Aucun temps pour l’instant'), b.status === 'running' ? `<a href="${url.submit(b.track_id, b.code)}">${tr('Be the first!', 'Sois le premier !')}</a>` : '')}`,
+    : empty(tr('No time yet', 'Aucun temps pour l’instant'), b.status === 'running' ? `<a href="${url.submit(b.track_id, b.code)}">${tr('Be the first!', 'Sois le premier !')}</a>` : '')}
+    ${(b.history || []).length ? `<h2 class="section-title">${tr('Evolution of the first place', 'Évolution de la 1re place')}</h2>
+    <div class="card card-pad history pb-history">${progressChart(b.history.map((x) => ({ ...x, label: x.name })), tr(`First place of "${b.title}" during the contest (UTC)`, `1re place de « ${b.title} » pendant le concours (heure UTC)`), { withTime: true })}
+      <div class="table-wrap"><table><thead><tr><th>${tr('When (UTC)', 'Quand (UTC)')}</th><th>${tr('Player', 'Joueur')}</th><th class="num">${tr('Time', 'Temps')}</th><th class="num hide-sm">${tr('Improvement', 'Amélioration')}</th></tr></thead>
+      <tbody>${b.history.slice().reverse().map((x) => `<tr><td class="muted">${esc(shortDateTime(x.date))}</td>
+        <td>${flag(x.country)}${playerLink(x.player_id, x.name, b.cc)}</td><td class="num time">${fmt(x.time_ms)}</td>
+        <td class="num gap hide-sm">${x.improvement ? `−${secs(x.improvement)}` : tr('First time', 'Premier temps')}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`,
       };
     }
 
