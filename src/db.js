@@ -441,7 +441,10 @@ function playerProfile(playerId) {
   // Every approved time, oldest first: personal progression on each track
   const history = db.prepare(`SELECT track_id, cc, time_ms, created_at AS date FROM submissions
     WHERE player_id = ? AND status = 'approved' ORDER BY created_at, id`).all(playerId);
-  return { player, records, history };
+  // MKCentral profile of the linked Discord account (badge), see src/mkc.js
+  const { discord_id: discordId } = db.prepare('SELECT discord_id FROM players WHERE id = ?').get(playerId);
+  const mkc = discordId ? require('./mkc').get(discordId) : null;
+  return { player, records, history, mkc };
 }
 
 // A single approved time, for its share image: rank of this time among the players' best times on the track

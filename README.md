@@ -19,7 +19,7 @@ moderated through a Discord bot. Live at [mk8dxtimes.com](https://mk8dxtimes.com
 4. [Production](#production) — systemd, update script
 5. [Configuration](#configuration) — environment variables
 6. [Discord bot](#discord-bot) — setup, verification, commands, roles, emojis, update reports
-7. [Accounts (login with Discord)](#accounts-login-with-discord)
+7. [Accounts (login with Discord)](#accounts-login-with-discord) — MKCentral badge
 8. [Contests (`/event`)](#contests-event)
 9. [Private leaderboards](#private-leaderboards)
 10. [Record announcements](#record-announcements) — webhook, X, Reddit
@@ -47,6 +47,7 @@ moderated through a Discord bot. Live at [mk8dxtimes.com](https://mk8dxtimes.com
 | Private leaderboards | One track, a time window, a private link |
 | Sharing | Preview image for every page, share images (post / story) for every time |
 | Announcements | New top 10 times on a Discord webhook, new records on X and Reddit |
+| MKCentral | Badge with the player's MKCentral profile and team, pre-filled name and country |
 | Languages | English, and French under `/fr` |
 
 ## Tech stack
@@ -137,6 +138,7 @@ All settings are in `.env` (template: `.env.example`). Only `PUBLIC_URL` and the
 | `RATE_LIMIT` | `10` | Submissions per IP every 10 min |
 | `LOW_DISK_WARNING_MB` | `500` | Hourly log warning under this free space |
 | `UPDATE_LOG` | `/var/log/mk8dxtimes-update.log` | Log of the update script, read by `/admin` |
+| `MKCENTRAL` | `on` | `off` disables the MKCentral badges and lookups |
 | `UPDATE_SCRIPT` | `/root/update.sh` | Script started by **Run update now** on `/admin` |
 | **Discord** | | |
 | `DISCORD_TOKEN` | — | Bot token |
@@ -263,6 +265,22 @@ After each run of the [update script](#update-script), the bot posts an embed in
 - Session cookie: `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS; only a SHA-256 hash of the session id is stored;
   OAuth `state` checked; account changes refused from other origins.
 - Cookie banner: accept or refuse (asked again after 6 months). Refusing blocks login only.
+
+### MKCentral badge
+
+Players whose Discord account is linked on [MKCentral](https://mkcentral.com) get a badge on their player page
+(MKC name → MKC profile, team tag and name → team page). Nothing to configure.
+
+| Step | Details |
+|---|---|
+| Lookup | `GET mkcentral.com/api/registry/players?discord_id=<id>`, then `/players/<mkc id>` for the teams (MK8DX roster, 150cc first) |
+| When | At login (3 s max, so the setup form is pre-filled), then every 10 min for 10 linked players whose profile is missing or older than 7 days |
+| Hidden | Hidden, shadow or banned MKC profiles show no badge |
+| Storage | Table `mkc_profiles` (also "no profile"), deleted with the account or by `npm run delete-player` |
+| New account | Player name and country pre-filled from the MKC profile (can be changed) |
+| Off switch | `MKCENTRAL=off` |
+
+The registry API is public but not documented: errors are ignored and the site works without it.
 
 ## Contests (`/event`)
 
@@ -409,6 +427,7 @@ src/
   parts.js            Combo parts
   countries.js        Countries and regions
   mkwrs.js            mkwrs.com parser
+  mkc.js              MKCentral profiles (badge, pre-filled account)
   trackImages.js      Track image lookup
 public/
   render.js           Page rendering shared by server and browser (en/fr)
@@ -433,6 +452,7 @@ SQLite, WAL mode. Tables are created and migrated at startup.
 | `kv` | Small settings (auto contest mode, last role sync, last update reported…) |
 | `events`, `event_snapshots`, `event_winners`, `invite_joins` | Contests |
 | `private_boards` | Private leaderboards |
+| `mkc_profiles` | MKCentral profiles found from the Discord IDs (badge, team) |
 
 Backup: the update script makes one before each update. By hand:
 `node -e "require('better-sqlite3')('data/leaderboard.db').backup('backup.db')"`.

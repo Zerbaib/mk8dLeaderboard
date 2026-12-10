@@ -97,6 +97,7 @@ function mount(app) {
       // The access token is not kept: we only needed the Discord identity
       const session = store.createSession({ id: me.id, name: me.username, avatar: me.avatar });
       setCookie(res, COOKIE, session.id, session.maxAge);
+      await require('./mkc').ensure(me.id); // MKCentral profile (badge, pre-filled name and country), 3 s max
       res.redirect(safeNext(next));
     } catch (e) {
       console.error('[auth] Discord login failed:', e.message);
@@ -124,6 +125,7 @@ function mount(app) {
       renameDays: store.RENAME_COOLDOWN_DAYS,
       loginEnabled: true,
       isAdmin: isAdmin(req.user),
+      mkc: require('./mkc').get(req.user.discord_id),
       privateBoards: require('./privateBoards').listMine(req.user.discord_id),
     });
   });
@@ -197,6 +199,7 @@ function mount(app) {
       return res.status(400).json({ error: `Type "${expected}" to confirm.` });
     }
     require('./privateBoards').removeAllOf(req.user.discord_id);
+    require('./mkc').forget(req.user.discord_id);
     const { deleted, files } = store.deleteAccount(req.user.discord_id);
     discord.syncMember(req.user.discord_id); // removes the roles
     files.forEach((f) => fs.unlink(path.join(UPLOAD_DIR, path.basename(f)), () => {}));
