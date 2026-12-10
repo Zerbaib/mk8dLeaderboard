@@ -32,6 +32,13 @@ curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt install -y nodejs
 ```
 
+Recommended: a colour emoji font, so the emojis typed by the players (🔥, 🏁…) show in colour in the preview and
+share images (without it, the site uses a one-colour emoji font from `npm install`):
+
+```bash
+apt install -y fonts-noto-color-emoji
+```
+
 ```bash
 npm install
 cp .env.example .env   # then fill in the variables
