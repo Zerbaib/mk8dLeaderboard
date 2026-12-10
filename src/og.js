@@ -48,8 +48,9 @@ try {
 const FLAGS = path.join(ROOT, 'node_modules/flag-icons/flags/4x3');
 const W = 1200; const H = 630;
 
-// The server has no emoji font: emojis (in names or titles typed by players) would show as empty boxes, so they are removed
-const noEmoji = (s) => s.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/gu, '').replace(/ {2,}/g, ' ').trim();
+// The server cannot draw most emojis (they show as boxes with their code), so they are removed from the texts.
+// Country flags (pairs of regional indicator letters) are drawn fine: they are kept.
+const noEmoji = (s) => s.replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/gu, '').replace(/ {2,}/g, ' ').trim();
 const xml = (s) => noEmoji(String(s ?? '')).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 
 // Description of the image of a page: { kicker, title, big, lines[], flag, image, initial }
