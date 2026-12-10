@@ -139,12 +139,12 @@ function cut(t, max) {
 }
 
 // Bump when the drawing changes, so social networks fetch the new images (their cache follows the URL)
-const LAYOUT_VERSION = 5;
+const LAYOUT_VERSION = 6;
 const hash = (spec) => crypto.createHash('sha1').update(JSON.stringify([LAYOUT_VERSION, spec])).digest('hex').slice(0, 10);
 
 // Text layer (Pango markup) rendered with the site's fonts
-// One emoji with its modifiers (skin tone, variation, zero-width joiner sequences), repeated
-const EMOJI_RUN = /(?:\p{Extended_Pictographic}(?:\uFE0F|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic})*\s?)+/gu;
+// Emojis with their modifiers (skin tone, variation, zero-width joiner sequences); the spaces stay in the text font
+const EMOJI_RUN = /(?:\p{Extended_Pictographic}(?:\uFE0F|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic})*)+/gu;
 let emojiReady = null;
 // Registers the emoji font files once (sharp adds each fontfile to the fonts known by the process)
 function loadEmojiFont() {
@@ -219,9 +219,10 @@ async function render(spec) {
   }
   const maxW = W - textLeft - 64;
   if (spec.kicker) {
-    // Optional icon drawn before the kicker (no emoji font on the server)
-    const icon = spec.kickerIcon === 'lock' ? 34 : 0;
-    const k = await text(`<span foreground="#ffc928">${xml(spec.kicker.toUpperCase())}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 26, width: maxW - icon });
+    // Icon before the kicker: the real emoji, or drawn when the server has no emoji font
+    const icon = spec.kickerIcon === 'lock' && !EMOJI_FONT ? 34 : 0;
+    const kicker = `${spec.kickerIcon === 'lock' && EMOJI_FONT ? '🔒 ' : ''}${spec.kicker.toUpperCase()}`;
+    const k = await text(`<span foreground="#ffc928">${xml(kicker)}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 26, width: maxW - icon });
     if (icon) {
       const lock = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="28" viewBox="0 0 24 28"><path d="M6 12V8a6 6 0 0 1 12 0v4" fill="none" stroke="#ffc928" stroke-width="3.2"/>'
         + '<rect x="1.5" y="11.5" width="21" height="15" rx="3.5" fill="#ffc928"/><circle cx="12" cy="18.2" r="2.4" fill="#0f1220"/><rect x="10.9" y="19" width="2.2" height="4.5" rx="1" fill="#0f1220"/></svg>';
