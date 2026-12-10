@@ -37,6 +37,14 @@ function get(discordId) {
   };
 }
 
+// Discord accounts with a visible MKCentral profile (MKC role on the Discord server)
+function holders() {
+  return new Set(db.prepare('SELECT discord_id FROM mkc_profiles WHERE mkc_id IS NOT NULL').all().map((r) => r.discord_id));
+}
+
+let changed = () => {};
+const onChange = (fn) => { changed = fn; };
+
 let lastError = 0;
 // Fetches the profile of a Discord account and stores it (also "no profile"). Network errors keep the old data.
 async function refresh(discordId) {
@@ -48,6 +56,7 @@ async function refresh(discordId) {
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    const before = db.prepare('SELECT mkc_id FROM mkc_profiles WHERE discord_id = ?').get(String(discordId));
     let p = (data.player_list || []).find((x) => String(x.discord?.discord_id) === String(discordId));
     const visible = p && !p.is_hidden && !p.is_shadow && !p.is_banned;
     if (visible) {
@@ -71,6 +80,7 @@ async function refresh(discordId) {
       team_tag: roster ? String(roster.team_tag || '').trim().slice(0, 16) : null,
       fetched_at: Date.now(),
     });
+    if (Boolean(before?.mkc_id) !== Boolean(visible)) changed(String(discordId));
     return get(discordId);
   } catch (e) {
     if (Date.now() - lastError > 60 * 60 * 1000) console.warn(`[mkc] MKCentral lookup failed: ${e.message}`);
@@ -110,4 +120,4 @@ function start() {
   setInterval(() => sweep().catch(() => {}), SWEEP_EVERY).unref();
 }
 
-module.exports = { get, refresh, ensure, forget, start, ENABLED };
+module.exports = { get, refresh, ensure, forget, start, holders, onChange, ENABLED };

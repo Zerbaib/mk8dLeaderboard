@@ -26,8 +26,10 @@ const ROLE_IDS = {
   wr: process.env.DISCORD_WR_ROLE_ID,
   formerWr: process.env.DISCORD_FORMER_WR_ROLE_ID,
   top10: process.env.DISCORD_TOP10_ROLE_ID,
+  mkc: null, // created by the bot itself (see ensureMkcRole)
 };
-const ROLE_LABELS = { verified: 'Verified', wr: 'WR holder', formerWr: 'Former WR', top10: 'Top 10' };
+const ROLE_LABELS = { verified: 'Verified', wr: 'WR holder', formerWr: 'Former WR', top10: 'Top 10', mkc: 'MKC' };
+const MKC_COLOR = 0x246f4a; // green of the MKCentral logo
 const ROLE_SYNC_HOURS = Number(process.env.ROLE_SYNC_HOURS || 48);
 const rolesEnabled = () => Object.values(ROLE_IDS).some(Boolean);
 let membersIntent = false;
@@ -291,7 +293,7 @@ async function handleInteraction(interaction) {
 }
 
 // ---------- Slash commands ----------
-const ROLE_CHOICES = Object.entries(ROLE_LABELS).map(([value, name]) => ({ name, value }));
+const ROLE_CHOICES = Object.entries(ROLE_LABELS).filter(([k]) => k !== 'mkc').map(([value, name]) => ({ name, value }));
 // Admin commands: members with "Manage Roles" (or the admins of the site)
 const canManageRoles = (interaction) => interaction.memberPermissions?.has(PermissionFlagsBits.ManageRoles)
   || String(process.env.ADMIN_DISCORD_IDS || '').split(/[\s,]+/).includes(interaction.user.id);
@@ -451,7 +453,7 @@ async function handleCommand(interaction) {
     const guild = await getGuild();
     const member = await guild.members.fetch(target.id).catch(() => null);
     const me = await guild.members.fetchMe();
-    const holders = store.roleHolders();
+    const holders = roleHolders();
     const player = store.db.prepare('SELECT id, name FROM players WHERE discord_id = ?').get(target.id);
     const lines = [
       `**Server used for roles:** ${guild.name} (${guild.memberCount} members)`,
@@ -490,6 +492,45 @@ async function handleCommand(interaction) {
 }
 
 // ---------- Automatic roles ----------
+// Leaderboard roles + MKC: Discord accounts with a visible MKCentral profile (src/mkc.js)
+function roleHolders() {
+  const holders = store.roleHolders();
+  holders.mkc = require('./mkc').holders();
+  return holders;
+}
+
+// MKC role: created by the bot, MKCentral green, no permission, not mentionable, just above the verified role.
+// Its settings are enforced at every start; its ID is kept in the database (kv "mkc_role_id").
+async function ensureMkcRole() {
+  if (!require('./mkc').ENABLED) return;
+  try {
+    const guild = await getGuild();
+    await guild.roles.fetch();
+    let role = guild.roles.cache.get(store.kvGet('mkc_role_id') || '')
+      || guild.roles.cache.find((r) => r.name === 'MKC' && !r.managed);
+    const reason = 'MK8DX Times: role of the players with an MKCentral profile';
+    if (!role) {
+      role = await guild.roles.create({ name: 'MKC', colors: { primaryColor: MKC_COLOR }, permissions: [], hoist: false, mentionable: false, reason });
+      console.log('[roles] MKC role created');
+    } else {
+      const edits = {};
+      if (role.colors?.primaryColor !== MKC_COLOR) edits.colors = { primaryColor: MKC_COLOR };
+      if (role.permissions.bitfield !== 0n) edits.permissions = [];
+      if (role.mentionable) edits.mentionable = false;
+      if (Object.keys(edits).length) await role.edit({ ...edits, reason });
+    }
+    store.kvSet('mkc_role_id', role.id);
+    ROLE_IDS.mkc = role.id;
+    // just above the verified role (when the bot's own role is high enough)
+    const verified = ROLE_IDS.verified && guild.roles.cache.get(ROLE_IDS.verified);
+    const me = await guild.members.fetchMe();
+    if (verified && role.position !== verified.position + 1 && verified.position + 1 < me.roles.highest.position) {
+      await role.setPosition(verified.position + 1, { reason }).catch((e) => console.warn(`[roles] Could not move the MKC role: ${e.message}`));
+    }
+  } catch (e) {
+    console.error(`[roles] MKC role not available (the bot needs "Manage Roles"): ${e.message}`);
+  }
+}
 async function getGuild() {
   const channel = await client.channels.fetch(CHANNEL_ID);
   return channel.guild;
@@ -523,7 +564,7 @@ function syncRoles() {
     const missing = Object.entries(ROLE_IDS).filter(([, id]) => id && !guild.roles.cache.has(id)).map(([k]) => ROLE_LABELS[k]);
     if (missing.length) console.warn(`[roles] Role(s) not found on the server: ${missing.join(', ')} — check the IDs in .env`);
     const members = await guild.members.fetch();
-    const holders = store.roleHolders();
+    const holders = roleHolders();
     const counts = { errors: 0 };
     Object.keys(ROLE_IDS).forEach((k) => { counts[k] = { added: 0, removed: 0 }; });
     for (const member of members.values()) await applyRoles(member, holders, counts);
@@ -543,7 +584,7 @@ async function syncMember(discordId) {
   try {
     const guild = await getGuild();
     const member = await guild.members.fetch(discordId).catch(() => null);
-    if (member) await applyRoles(member, store.roleHolders());
+    if (member) await applyRoles(member, roleHolders());
   } catch (e) {
     console.error('[roles] Member sync failed:', e.message);
   }
@@ -606,7 +647,8 @@ async function start(withMembers = true) {
     console.log(`[discord] Logged in as ${c.user.tag}`);
     registerCommands().catch((e) => console.error('[discord] Could not register slash commands:', e.message));
     sendBacklog().catch((e) => console.error('[discord] Could not send waiting submissions:', e.message));
-    scheduleRoleSync();
+    ensureMkcRole().finally(scheduleRoleSync);
+    require('./mkc').onChange((discordId) => syncMember(discordId)); // MKC profile found or gone: role at once
     eventsBot.init({ client, getGuild, dm });
     require('./updateNotify').init({ client, getGuild }); // update results in the staff channel
     loadServerEmojis();
