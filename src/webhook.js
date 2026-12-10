@@ -55,23 +55,25 @@ function buildPayload(sub, ranking, { test = false } = {}) {
   const proof = sub.proof_url || (sub.proof_file && PUBLIC_URL ? `${PUBLIC_URL}/uploads/${sub.proof_file}` : null);
   if (proof) fields.push({ name: 'Proof', value: proof });
 
-  let title;
-  if (isRecord) title = `${tied ? '🤝 Record tied' : '🏆 New record'} — ${trackName} ${sub.cc}cc`;
-  else title = `🔥 New top ${store.TOP} time — #${rank} on ${trackName} ${sub.cc}cc`;
-
-  // First line: the track with the class emoji, and a blue shell when the leader is overtaken by another player
+  // Custom emojis do not show in embed titles: the title is a big markdown heading at the top of the description
   const leaderHit = isRecord && !tied && previousRecord && previousRecord.name.toLowerCase() !== sub.player_name.toLowerCase();
-  const description = `**${trackName}** ${E.cc(sub.cc)}`
+  let icon; let heading;
+  if (isRecord && tied) { icon = `🤝 ${E.medal(1)}`; heading = 'Record tied'; }
+  else if (isRecord) { icon = leaderHit ? E.em('blueShell') : E.medal(1); heading = 'New record'; }
+  else { icon = rank <= 3 ? E.medal(rank) : '🔥'; heading = `New top ${store.TOP} time — #${rank}`; }
+  // Plain title kept for the notifications and the logs (where the emojis cannot show)
+  const title = `${test ? '[TEST] ' : ''}${isRecord ? (tied ? 'Record tied' : 'New record') : `New top ${store.TOP} time — #${rank}`} — ${trackName} ${sub.cc}cc`;
+  const url = PUBLIC_URL ? `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc` : null;
+  const description = `## ${icon} ${test ? '[TEST] ' : ''}${heading} ${E.cc(sub.cc)}\n`
+    + `### ${url ? `[${trackName}](${url})` : trackName}`
     + (leaderHit ? `\n${E.em('blueShell')} **${sub.player_name}** takes first place from **${previousRecord.name}**!` : '');
   const embed = {
-    title: `${test ? '[TEST] ' : ''}${title}`,
     description,
     color: isRecord ? (tied ? 0x2d8cff : 0xffc928) : 0xff8a00,
     fields,
     footer: { text: `${track ? track.cup : ''} • ${COUNTRY_BY_CODE[sub.country]?.name || sub.country}` },
     timestamp: new Date().toISOString(),
   };
-  if (PUBLIC_URL) embed.url = `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc`;
   if (IS_PUBLIC) {
     // Track image as thumbnail (logo without one), share image of the time as the big image
     embed.thumbnail = { url: E.trackImage(sub.track_id) || `${PUBLIC_URL}/logo.png` };
@@ -83,6 +85,7 @@ function buildPayload(sub, ranking, { test = false } = {}) {
     username: SITE_NAME,
     ...(IS_PUBLIC ? { avatar_url: `${PUBLIC_URL}/logo.png` } : {}),
     embeds: [embed],
+    logTitle: title,
     allowed_mentions: { parse: [] }, // player names can never ping anyone
   };
 }
@@ -94,7 +97,7 @@ let running = false;
 async function post(payload) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     const res = await fetch(WEBHOOK_URL, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...payload, logTitle: undefined }),
     });
     if (res.ok) return;
     if (res.status === 429) {
@@ -113,7 +116,7 @@ async function drain() {
     const { payload, resolve } = queue.shift();
     try {
       await post(payload);
-      console.log(`[webhook] Announced: ${payload.embeds[0].title}`);
+      console.log(`[webhook] Announced: ${payload.logTitle || payload.embeds[0].title}`);
     } catch (e) { console.error('[webhook] Could not announce record:', e.message); }
     resolve();
     if (queue.length) await sleep(2000);
