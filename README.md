@@ -47,6 +47,18 @@ npm start              # http://localhost:3000
 
 To try it with fake data: `npm run seed` (do not run it in production).
 
+### Update script
+
+`scripts/update.sh` updates the server packages and the site in one go, with a scrolling output window: database
+backup, `git reset` to `origin/main`, `npm ci`, restart, check on the local port and on the public HTTPS address
+(with the certificate expiry), automatic rollback if the site does not answer, and a security summary. Copy it out
+of the repository before running it (it resets the repository while it runs):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Zerbaib/mk8dLeaderboard/main/scripts/update.sh -o /root/update.sh
+chmod +x /root/update.sh && /root/update.sh
+```
+
 ### Keep it running (systemd)
 
 Run the site as a service rather than in an SSH session, so it restarts by itself after a crash or a reboot
@@ -57,7 +69,7 @@ cp deploy/mk8dxtimes.service /etc/systemd/system/     # adjust WorkingDirectory 
 systemctl daemon-reload
 systemctl enable --now mk8dxtimes
 journalctl -u mk8dxtimes -f                            # logs
-git pull && npm install && systemctl restart mk8dxtimes   # update
+git pull && npm ci && systemctl restart mk8dxtimes   # update
 ```
 
 ## Search engines (SEO)
