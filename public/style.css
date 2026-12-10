@@ -512,3 +512,9 @@ body.modal-open { overflow: hidden; }
 .ll-run { color: var(--text); } .ll-head { color: var(--yellow); font-weight: 700; }
 .update-issues .ll-fail { font-weight: 600; }
 .update-history { margin-bottom: 12px; }
+
+.update-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.update-head .update-actions .btn { margin-left: 0; }
+.update-live { color: var(--green); font-size: 13px; font-weight: 700; animation: live-pulse 1.6s ease-in-out infinite; }
+@keyframes live-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .update-live { animation: none; } }

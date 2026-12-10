@@ -142,6 +142,16 @@ function mount(app) {
     res.json(require('./updateLog').latest());
   });
 
+  // Start the update script now (it restarts the site: the page follows the log and waits for it to come back)
+  app.post('/api/admin/update/start', async (req, res) => {
+    if (!isAdmin(req.user)) return res.status(404).json({ error: 'Not found' });
+    if (!sameOrigin(req)) return res.status(403).json({ error: 'Forbidden' });
+    const r = await require('./updateLog').start();
+    if (r.error) return res.status(r.status || 400).json({ error: r.error });
+    console.log(`[update] Started from the admin page by ${req.user.discord_name}`);
+    res.json({ ok: true });
+  });
+
   // All account changes: logged in + same origin
   const guard = (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: 'Please log in with Discord.' });

@@ -1180,7 +1180,7 @@ const UPDATE_STATUS = {
   ok: ['ok', '✅ Up to date'], warning: ['warn', '⚠️ Done with warnings'],
   failed: ['fail', '❌ Failed'], running: ['run', '⏳ Running'],
 };
-const MODE_LABEL = { cron: 'Nightly (cron)', manuel: 'By hand' };
+const MODE_LABEL = { cron: 'Nightly (cron)', manuel: 'By hand (SSH)', admin: 'Admin page' };
 const when = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const dur = (s) => (s === null || s === undefined ? '—' : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`);
 function logLineClass(l) {
@@ -1190,37 +1190,90 @@ function logLineClass(l) {
   if (/^\[[^\]]+\] (Termine|Abandon)/.test(l)) return 'll-head';
   return 'll-out';
 }
+// Live follow-up: while a run is going (or just after "Run update now"), the log is fetched again every 2 s.
+// The update restarts the site: failed fetches during the restart are expected and simply retried.
+const upd = { timer: null, waitFor: undefined, waitUntil: 0, offline: 0 };
+function scheduleUpdateLog(ms) { clearTimeout(upd.timer); upd.timer = setTimeout(() => loadUpdateLog(), ms); }
+
+async function startUpdate(btn) {
+  if (!confirm('Run the server and site update now?\n\nThe site restarts for a few seconds during the update.')) return;
+  btn.disabled = true; btn.textContent = 'Starting…';
+  try {
+    const res = await fetch('/api/admin/update/start', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(r.error || `Error ${res.status}`);
+    upd.waitFor = btn.dataset.last || null; // the new run is the first one started after this one
+    upd.waitUntil = Date.now() + 60000;
+    loadUpdateLog();
+  } catch (err) {
+    alert(err.message);
+    btn.disabled = false; btn.textContent = 'Run update now';
+  }
+}
+
 async function loadUpdateLog() {
   const box = $app.querySelector('#update-log');
-  if (!box) return;
+  clearTimeout(upd.timer);
+  if (!box) return; // left the admin page
+  const polling = upd.waitFor !== undefined || box.dataset.live === '1';
   let d;
   try {
     const res = await fetch('/api/admin/update-log', { credentials: 'same-origin' });
     if (!res.ok) throw new Error();
     d = await res.json();
+    upd.offline = 0;
   } catch {
-    box.innerHTML = '<div class="card empty"><b>Could not load the update log</b></div>';
-    return;
-  }
-  if (!d.available || !d.last) {
-    box.innerHTML = `<div class="card empty"><b>No update yet</b>The log <code>${esc(d.path)}</code> ${d.available ? 'has no run' : 'does not exist'} yet: run <code>/root/update.sh</code> once.</div>`;
+    if (polling && upd.offline < 150) { // up to 5 min without an answer: the site is restarting
+      upd.offline += 1;
+      const note = box.querySelector('.update-live');
+      if (note) note.textContent = 'Site restarting… reconnecting';
+      scheduleUpdateLog(2000);
+    } else {
+      box.innerHTML = '<div class="card empty"><b>Could not load the update log</b></div>';
+    }
     return;
   }
   const L = d.last;
-  const [cls, label] = UPDATE_STATUS[L.status] || UPDATE_STATUS.failed;
-  const issues = [...L.fails.map((t) => ['fail', t]), ...L.warnings.map((t) => ['warn', t])];
+  const waitingNew = upd.waitFor !== undefined && (!L || L.started === upd.waitFor) && Date.now() < upd.waitUntil;
+  if (!waitingNew) upd.waitFor = undefined;
+  const live = waitingNew || L?.status === 'running';
+  box.dataset.live = live ? '1' : '';
+
+  if (!d.available || !L) {
+    box.innerHTML = `<div class="card empty"><b>${waitingNew ? '⏳ Starting the update…' : 'No update yet'}</b>${waitingNew ? '' : `The log <code>${esc(d.path)}</code> ${d.available ? 'has no run' : 'does not exist'} yet.`}
+      ${waitingNew ? '' : '<p><button class="btn btn-sm" id="update-run" type="button">Run update now</button></p>'}</div>`;
+    box.querySelector('#update-run')?.addEventListener('click', (e) => startUpdate(e.currentTarget));
+    if (live) scheduleUpdateLog(2000);
+    return;
+  }
+
+  // keep what the reader is doing: log opened / closed, scrolled up or following the end
+  const oldPre = box.querySelector('.update-log');
+  const oldDetails = box.querySelector('.update-details');
+  const follow = !oldPre || oldPre.scrollTop + oldPre.clientHeight >= oldPre.scrollHeight - 30;
+  const oldTop = oldPre ? oldPre.scrollTop : 0;
+  const open = oldDetails && box.dataset.run === L.started ? oldDetails.open : (live || L.status !== 'ok');
+  box.dataset.run = L.started;
+
+  const [cls, label] = waitingNew ? UPDATE_STATUS.running : (UPDATE_STATUS[L.status] || UPDATE_STATUS.failed);
+  const issues = waitingNew ? [] : [...L.fails.map((t) => ['fail', t]), ...L.warnings.map((t) => ['warn', t])];
   box.innerHTML = `
     <div class="card update-card">
       <div class="update-head">
         <span class="update-badge ub-${cls}">${label}</span>
-        <span><b>${when(L.started)}</b> <span class="muted">· ${esc(MODE_LABEL[L.mode] || 'Unknown')} · ${dur(L.duration)}${L.version ? ` · version <code>${esc(L.version)}</code>` : ''}</span></span>
-        <button class="btn btn-sm" id="update-refresh" type="button">Reload</button>
+        ${waitingNew ? '<span><b>Starting the update…</b></span>'
+    : `<span><b>${when(L.started)}</b> <span class="muted">· ${esc(MODE_LABEL[L.mode] || 'Unknown')} · ${L.status === 'running' ? 'running' : dur(L.duration)}${L.version ? ` · version <code>${esc(L.version)}</code>` : ''}</span></span>`}
+        <span class="update-actions">
+          ${live ? '<span class="update-live">● Live</span>' : ''}
+          <button class="btn btn-sm" id="update-refresh" type="button">Reload</button>
+          <button class="btn btn-sm btn-primary" id="update-run" type="button" data-last="${esc(L.started || '')}"${live ? ' disabled' : ''}>${live ? 'Update running…' : 'Run update now'}</button>
+        </span>
       </div>
       ${issues.length ? `<ul class="update-issues">${issues.map(([c, t]) => `<li class="ll-${c}">${esc(t)}</li>`).join('')}</ul>` : ''}
-      <details class="update-details"${L.status !== 'ok' ? ' open' : ''}>
+      ${waitingNew ? '' : `<details class="update-details"${open ? ' open' : ''}>
         <summary>Full log <span class="muted">(${nf(L.lines.length)} lines)</span></summary>
         <pre class="update-log">${L.lines.map((l) => `<span class="${logLineClass(l)}">${esc(l.replace(/^\[\d{4}-\d\d-\d\d (\d\d:\d\d:\d\d)\]/, '$1'))}</span>`).join('\n')}</pre>
-      </details>
+      </details>`}
     </div>
     ${d.history.length ? `<div class="card table-wrap update-history"><table>
       <thead><tr><th>Previous runs</th><th>Result</th><th class="hide-sm">Started by</th><th class="num">Duration</th></tr></thead>
@@ -1228,8 +1281,10 @@ async function loadUpdateLog() {
         <td>${when(h.started)}</td><td><span class="update-badge ub-${c}">${t}</span>${h.warnings.length ? ` <span class="muted small hide-sm">${h.warnings.length} warning${h.warnings.length > 1 ? 's' : ''}</span>` : ''}</td>
         <td class="hide-sm muted">${esc(MODE_LABEL[h.mode] || 'Unknown')}</td><td class="num muted">${dur(h.duration)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
   const pre = box.querySelector('.update-log');
-  if (pre) pre.scrollTop = pre.scrollHeight; // the end of the run (result) first
+  if (pre) pre.scrollTop = follow ? pre.scrollHeight : oldTop;
   box.querySelector('#update-refresh').addEventListener('click', () => loadUpdateLog());
+  box.querySelector('#update-run').addEventListener('click', (e) => startUpdate(e.currentTarget));
+  if (live) scheduleUpdateLog(2000);
 }
 
 // ---------- Start ----------

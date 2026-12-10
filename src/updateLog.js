@@ -3,6 +3,7 @@
 // "[date] Termine en Ns, N avertissement(s)" or "[date] Abandon apres Ns" (no end line: still running,
 // or killed: "failed" after an hour).
 const fs = require('fs');
+const { execFile, spawn } = require('child_process');
 
 const LOG_PATH = process.env.UPDATE_LOG || '/var/log/mk8dxtimes-update.log';
 const READ_BYTES = 2 * 1024 * 1024; // only the end of the file is read
@@ -90,4 +91,31 @@ function latest() {
   };
 }
 
-module.exports = { latest, LOG_PATH };
+// Starts the update script from the admin page. It runs in its own systemd unit (systemd-run): the script restarts
+// this site's service, which would otherwise kill it with the rest of the service's processes.
+const SCRIPT = process.env.UPDATE_SCRIPT || '/root/update.sh';
+const UNIT = 'mk8dxtimes-update';
+
+function start() {
+  return new Promise((resolve) => {
+    if (!fs.existsSync(SCRIPT)) return resolve({ error: `Update script not found (${SCRIPT}).`, status: 500 });
+    if (latest().last?.status === 'running') return resolve({ error: 'An update is already running.', status: 409 });
+    const args = [`--unit=${UNIT}`, '--collect', '--quiet', '--setenv=UPDATE_MODE=admin', '--setenv=HOME=/root', '/bin/bash', SCRIPT];
+    if (!fs.existsSync('/run/systemd/system')) {
+      // no systemd (development): detached process
+      const child = spawn('/bin/bash', [SCRIPT], { detached: true, stdio: 'ignore', env: { ...process.env, UPDATE_MODE: 'admin' } });
+      child.on('error', () => {});
+      child.unref();
+      return resolve({ ok: true });
+    }
+    execFile('systemd-run', args, { timeout: 15000 }, (err, stdout, stderr) => {
+      if (!err) return resolve({ ok: true });
+      const msg = String(stderr || err.message).trim();
+      if (/already (exists|loaded|active)/i.test(msg)) return resolve({ error: 'An update is already running.', status: 409 });
+      console.error(`[update] systemd-run failed: ${msg}`);
+      return resolve({ error: `Could not start the update: ${msg.slice(0, 200)}`, status: 500 });
+    });
+  });
+}
+
+module.exports = { latest, start, LOG_PATH, SCRIPT };
