@@ -45,21 +45,33 @@ try {
   FONT_TITLE = woffToTtf(path.join(ROOT, 'node_modules/@fontsource/russo-one/files/russo-one-latin-400-normal.woff'), path.join(FONT_DIR, 'RussoOne-Regular.ttf'));
   FONT_TEXT = woffToTtf(path.join(ROOT, 'node_modules/@fontsource/inter/files/inter-latin-700-normal.woff'), path.join(FONT_DIR, 'Inter-Bold.ttf'));
 } catch (e) { console.error('[og] Fonts:', e.message); }
-// Emoji font shipped with the site (Noto Emoji, one colour): the server has none, so 🔥 or 🔒 typed by a player
-// would show as boxes. It comes in several files (parts of the emoji list), all registered before the first text.
-const EMOJI_FONT = 'Noto Emoji';
+// Emojis typed by the players (🔥, 🏁…). Best: a colour emoji font installed on the server
+// (sudo apt install fonts-noto-color-emoji). Otherwise the one-colour font shipped with the site (Noto Emoji),
+// which comes in several files (parts of the emoji list), all registered before the first text.
+function systemEmojiFont() {
+  try {
+    const families = require('child_process').execFileSync('fc-list', [':', 'family'], { encoding: 'utf8', timeout: 5000 });
+    return ['Noto Color Emoji', 'Twemoji', 'JoyPixels', 'Apple Color Emoji'].find((f) => families.includes(f)) || null;
+  } catch { return null; }
+}
+const SYSTEM_EMOJI_FONT = systemEmojiFont();
+let EMOJI_FONT = SYSTEM_EMOJI_FONT;
 let EMOJI_FILES = [];
-try {
-  const dir = path.join(ROOT, 'node_modules/@fontsource/noto-emoji/files');
-  EMOJI_FILES = fs.readdirSync(dir).filter((f) => /^noto-emoji-.+-700-normal\.woff$/.test(f))
-    .map((f) => woffToTtf(path.join(dir, f), path.join(FONT_DIR, f.replace(/\.woff$/, '.ttf'))));
-} catch (e) { console.error('[og] Emoji font:', e.message); }
+if (!EMOJI_FONT) {
+  try {
+    const dir = path.join(ROOT, 'node_modules/@fontsource/noto-emoji/files');
+    EMOJI_FILES = fs.readdirSync(dir).filter((f) => /^noto-emoji-.+-700-normal\.woff$/.test(f))
+      .map((f) => woffToTtf(path.join(dir, f), path.join(FONT_DIR, f.replace(/\.woff$/, '.ttf'))));
+    if (EMOJI_FILES.length) EMOJI_FONT = 'Noto Emoji';
+  } catch (e) { console.error('[og] Emoji font:', e.message); }
+}
+console.log(`[og] Emojis in the images: ${SYSTEM_EMOJI_FONT ? `${SYSTEM_EMOJI_FONT} (colour)` : EMOJI_FONT ? 'Noto Emoji (one colour, install fonts-noto-color-emoji for colour)' : 'none (removed from the texts)'}`);
 const FLAGS = path.join(ROOT, 'node_modules/flag-icons/flags/4x3');
 const W = 1200; const H = 630;
 
 // Without the emoji font, most emojis would show as boxes with their code: they are then removed from the texts
 // (country flags, pairs of regional indicator letters, are drawn fine and kept).
-const noEmoji = (s) => (EMOJI_FILES.length ? s : s.replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/gu, '').replace(/ {2,}/g, ' ').trim());
+const noEmoji = (s) => (EMOJI_FONT ? s : s.replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/gu, '').replace(/ {2,}/g, ' ').trim());
 const xml = (s) => noEmoji(String(s ?? '')).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 
 // Description of the image of a page: { kicker, title, big, lines[], flag, image, initial }
@@ -147,7 +159,7 @@ function loadEmojiFont() {
 async function text(markup, { font, fontfile, width, size }) {
   if (EMOJI_FILES.length) await loadEmojiFont();
   // Emojis are drawn with the emoji font; country flags are left to the system fonts (which draw them in colour)
-  const withEmojis = EMOJI_FILES.length ? markup.replace(EMOJI_RUN, (m) => `<span font_family="${EMOJI_FONT}">${m}</span>`) : markup;
+  const withEmojis = EMOJI_FONT ? markup.replace(EMOJI_RUN, (m) => `<span font_family="${EMOJI_FONT}">${m}</span>`) : markup;
   return sharp({ text: { text: withEmojis, font: `${font} ${size}`, fontfile, width, rgba: true, dpi: 72, wrap: 'word' } }).png().toBuffer({ resolveWithObject: true });
 }
 
