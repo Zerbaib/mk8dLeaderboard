@@ -46,26 +46,23 @@ try {
   FONT_TEXT = woffToTtf(path.join(ROOT, 'node_modules/@fontsource/inter/files/inter-latin-700-normal.woff'), path.join(FONT_DIR, 'Inter-Bold.ttf'));
 } catch (e) { console.error('[og] Fonts:', e.message); }
 // Emojis typed by the players (🔥, 🏁…). Best: a colour emoji font installed on the server
-// (sudo apt install fonts-noto-color-emoji). Otherwise the one-colour font shipped with the site (Noto Emoji),
-// which comes in several files (parts of the emoji list), all registered before the first text.
+// (sudo apt install fonts-noto-color-emoji), used only if a test emoji really comes out in colour (some builds
+// of the image library cannot draw it). Otherwise the one-colour font shipped with the site (Noto Emoji), which
+// comes in several files (parts of the emoji list), all registered before the first text.
 function systemEmojiFont() {
   try {
     const families = require('child_process').execFileSync('fc-list', [':', 'family'], { encoding: 'utf8', timeout: 5000 });
     return ['Noto Color Emoji', 'Twemoji', 'JoyPixels', 'Apple Color Emoji'].find((f) => families.includes(f)) || null;
   } catch { return null; }
 }
-const SYSTEM_EMOJI_FONT = systemEmojiFont();
-let EMOJI_FONT = SYSTEM_EMOJI_FONT;
 let EMOJI_FILES = [];
-if (!EMOJI_FONT) {
-  try {
-    const dir = path.join(ROOT, 'node_modules/@fontsource/noto-emoji/files');
-    EMOJI_FILES = fs.readdirSync(dir).filter((f) => /^noto-emoji-.+-700-normal\.woff$/.test(f))
-      .map((f) => woffToTtf(path.join(dir, f), path.join(FONT_DIR, f.replace(/\.woff$/, '.ttf'))));
-    if (EMOJI_FILES.length) EMOJI_FONT = 'Noto Emoji';
-  } catch (e) { console.error('[og] Emoji font:', e.message); }
-}
-console.log(`[og] Emojis in the images: ${SYSTEM_EMOJI_FONT ? `${SYSTEM_EMOJI_FONT} (colour)` : EMOJI_FONT ? 'Noto Emoji (one colour, install fonts-noto-color-emoji for colour)' : 'none (removed from the texts)'}`);
+try {
+  const dir = path.join(ROOT, 'node_modules/@fontsource/noto-emoji/files');
+  EMOJI_FILES = fs.readdirSync(dir).filter((f) => /^noto-emoji-.+-700-normal\.woff$/.test(f))
+    .map((f) => woffToTtf(path.join(dir, f), path.join(FONT_DIR, f.replace(/\.woff$/, '.ttf'))));
+} catch (e) { console.error('[og] Emoji font:', e.message); }
+// Chosen font: one-colour until the colour one has passed its test (see loadEmojiFont)
+let EMOJI_FONT = EMOJI_FILES.length ? 'Noto Emoji' : null;
 const FLAGS = path.join(ROOT, 'node_modules/flag-icons/flags/4x3');
 const W = 1200; const H = 630;
 
@@ -146,18 +143,37 @@ const hash = (spec) => crypto.createHash('sha1').update(JSON.stringify([LAYOUT_V
 // Emojis with their modifiers (skin tone, variation, zero-width joiner sequences); the spaces stay in the text font
 const EMOJI_RUN = /(?:\p{Extended_Pictographic}(?:\uFE0F|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic})*)+/gu;
 let emojiReady = null;
-// Registers the emoji font files once (sharp adds each fontfile to the fonts known by the process)
+// Draws 🔥 in white with this font: true if it comes out in colour (a real colour emoji, not a box)
+async function drawsInColour(family) {
+  try {
+    const { data } = await sharp({ text: { text: `<span foreground="#ffffff" font_family="${family}">🔥</span>`, font: `${family} 40`, rgba: true, dpi: 72 } })
+      .raw().toBuffer({ resolveWithObject: true });
+    let coloured = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] > 128 && Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) > 60) coloured++;
+    }
+    return coloured > 50;
+  } catch { return false; }
+}
+
+// Once: registers the one-colour font files (sharp adds each fontfile to the fonts known by the process),
+// then switches to the colour font of the server if it really works
 function loadEmojiFont() {
   emojiReady ??= (async () => {
     for (const file of EMOJI_FILES) {
-      await sharp({ text: { text: 'x', font: `${EMOJI_FONT} 10`, fontfile: file, rgba: true } }).png().toBuffer().catch(() => {});
+      await sharp({ text: { text: 'x', font: 'Noto Emoji 10', fontfile: file, rgba: true } }).png().toBuffer().catch(() => {});
     }
+    const system = systemEmojiFont();
+    if (system && await drawsInColour(system)) EMOJI_FONT = system;
+    console.log(`[og] Emojis in the images: ${EMOJI_FONT === system && system ? `${system} (colour)`
+      : EMOJI_FONT ? `Noto Emoji (one colour${system ? `: ${system} is installed but cannot be drawn by the image library` : ': install fonts-noto-color-emoji for colour'})`
+        : 'none (removed from the texts)'}`);
   })();
   return emojiReady;
 }
 
 async function text(markup, { font, fontfile, width, size }) {
-  if (EMOJI_FILES.length) await loadEmojiFont();
+  await loadEmojiFont();
   // Emojis are drawn with the emoji font; country flags are left to the system fonts (which draw them in colour)
   const withEmojis = EMOJI_FONT ? markup.replace(EMOJI_RUN, (m) => `<span font_family="${EMOJI_FONT}">${m}</span>`) : markup;
   return sharp({ text: { text: withEmojis, font: `${font} ${size}`, fontfile, width, rgba: true, dpi: 72, wrap: 'word' } }).png().toBuffer({ resolveWithObject: true });
