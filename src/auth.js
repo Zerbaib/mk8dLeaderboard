@@ -124,6 +124,7 @@ function mount(app) {
       renameDays: store.RENAME_COOLDOWN_DAYS,
       loginEnabled: true,
       isAdmin: isAdmin(req.user),
+      privateBoards: require('./privateBoards').listMine(req.user.discord_id),
     });
   });
 
@@ -178,6 +179,7 @@ function mount(app) {
     if (clean(req.body?.confirm, 64).toLowerCase() !== expected.toLowerCase()) {
       return res.status(400).json({ error: `Type "${expected}" to confirm.` });
     }
+    require('./privateBoards').removeAllOf(req.user.discord_id);
     const { deleted, files } = store.deleteAccount(req.user.discord_id);
     discord.syncMember(req.user.discord_id); // removes the roles
     files.forEach((f) => fs.unlink(path.join(UPLOAD_DIR, path.basename(f)), () => {}));

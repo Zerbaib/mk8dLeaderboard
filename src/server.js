@@ -11,6 +11,7 @@ const createPages = require('./pages');
 const trackImages = require('./trackImages');
 const PARTS = require('./parts');
 const auth = require('./auth');
+const privateBoards = require('./privateBoards');
 const { TRACKS, TRACK_BY_ID, CUPS, CUPS_FR } = require('./tracks');
 const { COUNTRIES, COUNTRY_BY_CODE, REGIONS, REGION_BY_ID } = require('./countries');
 
@@ -152,6 +153,51 @@ app.get('/api/share/:id', (req, res) => {
   res.json({ id: s.id, name: s.name, country: s.country, track_id: s.track_id, cc: s.cc, time: store.formatTime(s.time_ms),
     rank: s.rank, total: s.total, tied: s.tied, gap: s.time_ms - s.wr_ms, image: shareImage.enabled });
 });
+// ---------- Private leaderboards ----------
+app.get('/api/private/:code', (req, res) => {
+  const b = privateBoards.byCode(req.params.code);
+  if (!b) return res.status(404).json({ error: 'This private leaderboard does not exist (any more).' });
+  res.set('Cache-Control', 'no-store').json(privateBoards.publicBoard(b));
+});
+const accountGuard = (req, res, next) => {
+  if (!req.user) return res.status(401).json({ error: 'Please log in with Discord.' });
+  if (!auth.sameOrigin(req)) return res.status(403).json({ error: 'Forbidden' });
+  next();
+};
+const replyBoard = (res, r) => (r.error ? res.status(r.status || 400).json({ error: r.error }) : res.json(r));
+app.post('/api/account/private', accountGuard, (req, res) => {
+  const b = req.body || {};
+  const r = privateBoards.create(req.user.discord_id, {
+    title: clean(b.title, 60), trackId: clean(b.track_id, 60), cc: Number(b.cc), startsAt: clean(b.starts_at, 40), minutes: Number(b.minutes),
+  });
+  if (r.error) return replyBoard(res, r);
+  console.log(`[private] Leaderboard ${r.board.code} created on ${r.board.track_id} ${r.board.cc}cc until ${r.board.ends_at}.`);
+  res.status(201).json({ ok: true, code: r.board.code });
+});
+app.post('/api/account/private/:id/end', accountGuard, (req, res) => {
+  replyBoard(res, privateBoards.endNow(req.params.id, req.user.discord_id, auth.isAdmin(req.user)));
+});
+app.post('/api/account/private/:id/delete', accountGuard, (req, res) => {
+  replyBoard(res, privateBoards.remove(req.params.id, req.user.discord_id, auth.isAdmin(req.user)));
+});
+
+// When a private leaderboard ends, its creator gets the podium by Discord private message
+async function privateBoardsEnded() {
+  for (const b of privateBoards.justEnded()) {
+    privateBoards.markNotified(b.id);
+    const pb = privateBoards.publicBoard(b);
+    const track = TRACK_BY_ID[b.track_id];
+    const medal = ['🥇', '🥈', '🥉'];
+    const podium = pb.standings.slice(0, 3).map((r, i) => `${medal[i]} **${r.name}** — ${store.formatTime(r.time_ms)}`).join('\n');
+    const text = `🏁 Your private leaderboard **${b.title}** (${track ? track.name : b.track_id} ${b.cc}cc) is over!\n`
+      + `${podium || 'No approved time.'}\n${pb.participants} participant${pb.participants === 1 ? '' : 's'}`
+      + `${pb.pending ? ` · ${pb.pending} time${pb.pending === 1 ? '' : 's'} still waiting for a moderator: the standings can still change` : ''}.\n`
+      + `${LEGAL.siteUrl}/private/${b.code}`;
+    await discord.dm(b.owner_discord_id, text);
+  }
+}
+setInterval(() => privateBoardsEnded().catch((e) => console.error('[private]', e.message)), 60 * 1000).unref();
+
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(pages.robots()));
 app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(pages.sitemap()));
 
@@ -200,6 +246,13 @@ app.post('/api/submissions', (req, res) => {
     if (!COUNTRY_BY_CODE[country]) return fail(400, 'Invalid country.');
     if (!TRACK_BY_ID[trackId]) return fail(400, 'Invalid track.');
     if (cc !== 150 && cc !== 200) return fail(400, 'Invalid engine class (150cc or 200cc).');
+    // Time sent through the link of a private leaderboard: it must be running, on the same track and class
+    let board = null;
+    if (b.private_code) {
+      const r = privateBoards.forSubmission(b.private_code, trackId, cc);
+      if (r.error) return fail(r.status || 400, r.error);
+      board = r.board;
+    }
     if (!timeMs) return fail(400, 'Invalid time. Expected format: 1:23.456');
     if (timeMs < 30000 || timeMs > 600000) return fail(400, 'Time out of range.');
     if (proofUrl && !/^https?:\/\/\S+$/i.test(proofUrl)) return fail(400, 'The proof link must start with http(s)://');
@@ -216,6 +269,7 @@ app.post('/api/submissions', (req, res) => {
       player_name: playerName, country, track_id: trackId, cc, time_ms: timeMs,
       proof_url: proofUrl, proof_file: req.file ? req.file.filename : null, comment, verify_token: token, ...combo,
     });
+    if (board) { privateBoards.attach(sub.id, board.id); sub = store.getSubmission(sub.id); }
     if (account) {
       sub = store.setSubmissionDiscord(sub.id, req.user.discord_id, req.user.discord_name);
       discord.notifyPending(sub);
@@ -224,7 +278,7 @@ app.post('/api/submissions', (req, res) => {
     if (!needsVerification) await sendToModerators(sub);
     res.status(201).json({
       id: sub.id, time: store.formatTime(sub.time_ms), player: sub.player_name,
-      verifyRequired: needsVerification, token, discordInvite: LEGAL.discordInvite,
+      verifyRequired: needsVerification, token, discordInvite: LEGAL.discordInvite, privateCode: board ? board.code : null,
     });
   });
 });

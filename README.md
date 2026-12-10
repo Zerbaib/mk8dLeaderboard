@@ -66,6 +66,13 @@ and the browser then navigates between pages without reloading.
 - Social previews (Open Graph / Twitter cards): each page gets its own 1200×630 image, made on the fly by `src/og.js`
   (`/og/track/big-blue/150cc.png`: track image, record time and holder; player pages: points and records; contests: prize).
   The images are cached in memory and by browsers for a day; `public/og-image.png` is used if one cannot be made.
+- Private leaderboards (`src/privateBoards.js`): any player logged in with Discord can create one from the account page,
+  on one track and engine class, starting now or later, for 1 hour to 30 days (one running or planned at a time, 5 per day).
+  It gets a link `/private/<CODE>` (old `/private#CODE` links are redirected). Times sent through the link go through the usual
+  moderation and count on the public leaderboard and on the private one (best approved time per player sent during the
+  leaderboard; tie: the first sent wins). The page is not indexed but has its own social preview; the moderators see the
+  private leaderboard in the Discord review message, and the creator gets the podium by Discord DM when it ends.
+  The creator can end it early or delete it (its times stay on the public leaderboard).
 - Share button on every approved time (podium, track and player tables, account page): it opens a window with an image
   of the time made by `src/shareImage.js` (`/share/<id>.png?format=post|story&lang=en|fr`: 1080×1350 for posts, 1080×1920
   for stories), to download or send with the phone's share menu (Instagram, Snapchat, TikTok…), plus buttons for X, Instagram (Story or Post) and TikTok (image sent to the phone, or downloaded),

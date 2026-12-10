@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const store = require('./db');
 const events = require('./events');
+const privateBoards = require('./privateBoards');
 const og = require('./og');
 const createRenderer = require('../public/render');
 
@@ -79,6 +80,7 @@ module.exports = function createPages(meta) {
       case 'events': return { list: events.listEvents(30).map((e) => events.publicEvent(e, 0)) };
       case 'event': { const e = events.getEvent(route.id); return e && e.status !== 'cancelled' ? { event: events.publicEvent(e, 50) } : null; }
       case 'eventRules': return { reviewHours: events.REVIEW_HOURS };
+      case 'private': { const b = privateBoards.byCode(route.code); return b ? { board: privateBoards.publicBoard(b) } : null; }
       default: return {};
     }
   }
@@ -106,7 +108,8 @@ module.exports = function createPages(meta) {
     const other = lang === 'fr' ? 'en' : 'fr';
     // Preview image made for this page (track record, player stats…), or the generic one
     let ogImage = `${base}/og-image.png`;
-    if (og.enabled && !p.noindex) {
+    // Private leaderboards are not indexed, but get their own preview when their link is shared
+    if (og.enabled && (!p.noindex || p.og)) {
       try { ogImage = `${base}${og.urlFor(RL.canonicalPath(route), og.specFor(route, data, p, RL, meta))}`; } catch (e) { console.error('[og]', e.message); }
     }
     const head = [
@@ -200,7 +203,7 @@ Sitemap: ${base}/sitemap.xml
     if (resolved.status !== 200) return null;
     const RL = Rs[langOf(resolved.route)];
     const p = RL.page(resolved.route, resolved.data);
-    if (p.noindex) return null;
+    if (p.noindex && !p.og) return null;
     return og.image(og.specFor(resolved.route, resolved.data, p, RL, meta));
   }
 

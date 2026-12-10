@@ -36,7 +36,8 @@
     player: (name, cc) => withQuery(`${P}/player/${encodeURIComponent(String(name).toLowerCase())}`, { cc: ccParam(cc) }),
     countries: (cc) => withQuery(`${P}/countries`, { cc: ccParam(cc) }),
     regions: (cc) => withQuery(`${P}/regions`, { cc: ccParam(cc) }),
-    submit: (track) => withQuery(`${P}/submit`, { track }),
+    submit: (track, privateCode) => withQuery(`${P}/submit`, { track, private: privateCode }),
+    private: (code) => (code ? `${P}/private/${encodeURIComponent(code)}` : `${P}/private`),
   });
   const LANGS = ['en', 'fr'];
   // Language of a path (/fr/... is French) and the same page in the other language
@@ -164,6 +165,7 @@
       const route = parseParts(parts, q, { cc, country, region, u });
       return route.redirect ? route : { ...route, lang };
     }
+    const privateCode = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
     function parseParts(parts, q, { cc, country, region, u }) {
       const [p0 = '', p1, p2] = parts;
       const n = parts.length;
@@ -177,7 +179,13 @@
       if (n === 2 && p0 === 'player' && p1) return { view: 'player', name: p1, cc };
       if (n === 1 && p0 === 'countries') return { view: 'countries', cc };
       if (n === 1 && p0 === 'regions') return { view: 'regions', cc };
-      if (n === 1 && p0 === 'submit') return { view: 'submit', track: trackById[q.get('track')] ? q.get('track') : '', fresh: q.has('new') };
+      if (n === 1 && p0 === 'submit') return { view: 'submit', track: trackById[q.get('track')] ? q.get('track') : '', fresh: q.has('new'), private: privateCode(q.get('private')) };
+      if (n === 1 && p0 === 'private') return { view: 'privateHome' };
+      if (n === 2 && p0 === 'private' && privateCode(p1)) {
+        // One address per leaderboard: the code in capitals
+        if (p1 !== privateCode(p1)) return { redirect: u.private(privateCode(p1)) };
+        return { view: 'private', code: p1 };
+      }
       if (n === 1 && ['terms', 'privacy', 'legal', 'points'].includes(p0)) return { view: p0 };
       if (n === 1 && p0 === 'account') return { view: 'account', error: q.get('error') || '' };
       if (n === 1 && p0 === 'admin') return { view: 'admin' };
@@ -201,6 +209,8 @@
         case 'eventRules': return h('/events/rules');
         case 'event': return h(`/events/${route.id}`);
         case 'submit': return h('/submit');
+        case 'private': return url.private(route.code);
+        case 'privateHome': return url.private();
         default: return h(`/${route.view}`);
       }
     }
@@ -564,11 +574,14 @@
     function submit(route, data, extra = {}) {
       const saved = extra.saved || {};
       const account = extra.account || null;
-      const cc = saved.cc === 200 ? 200 : 150;
+      // Time sent through the link of a running private leaderboard: its track and engine class are fixed
+      const board = extra.board && extra.board.status === 'running' ? extra.board : null;
+      const cc = board ? board.cc : saved.cc === 200 ? 200 : 150;
+      const lockedTrack = board && trackById[board.track_id];
       const identity = account
         ? `<div class="notice account-notice">${tr('Submitting as', 'Envoi en tant que')} ${flag(account.country)}<b>${esc(account.name)}</b> (${esc(countryName(account.country))}).
             ${tr('Your time goes straight to the moderators, no <code>/verif</code> needed.', 'Ton temps part directement aux modérateurs, pas besoin de <code>/verif</code>.')} <a href="${h('/account')}">${tr('Change on your account page', 'Modifier sur ta page compte')}</a></div>`
-        : `<div class="notice login-hint">${DISCORD_ICON}<span><a href="/auth/discord?next=${h('/submit')}">${tr('Log in with Discord', 'Connecte-toi avec Discord')}</a> ${tr('to skip the <code>/verif</code> step on every submission.', 'pour éviter l’étape <code>/verif</code> à chaque envoi.')}</span></div>
+        : `<div class="notice login-hint">${DISCORD_ICON}<span><a href="/auth/discord?next=${encodeURIComponent(board ? url.submit(board.track_id, board.code) : h('/submit'))}">${tr('Log in with Discord', 'Connecte-toi avec Discord')}</a> ${tr('to skip the <code>/verif</code> step on every submission.', 'pour éviter l’étape <code>/verif</code> à chaque envoi.')}</span></div>
       <div class="row">
         <div class="field"><label for="player_name">${tr('Player name', 'Pseudo')}</label><input id="player_name" name="player_name" required maxlength="32" value="${esc(saved.player_name || '')}" placeholder="${tr('Your nickname', 'Ton pseudo')}" autocomplete="nickname"></div>
         <div class="field"><label for="countrySel">${tr('Country', 'Pays')}</label><select id="countrySel" name="country" required>${countryOptions(saved.country || '', tr('Select your country', 'Choisis ton pays'))}</select>
@@ -580,7 +593,7 @@
           'Envoie ton temps contre-la-montre Mario Kart 8 Deluxe (150cc ou 200cc) avec une preuve vidéo ou capture d’écran. Vérifié par nos modérateurs.'),
         crumbs: [crumb(tr('Submit a time', 'Envoyer un temps'), h('/submit'))],
         html: `
-    <div class="page-head"><div><h1>${tr('Submit a time', 'Envoyer un temps')}</h1><p>${account ? tr('A moderator checks your time before it appears on the leaderboard.', 'Un modérateur vérifie ton temps avant qu’il apparaisse au classement.')
+    <div class="page-head"><div><h1>${tr('Submit a time', 'Envoyer un temps')}</h1>${board ? `<p>🔒 ${tr('Private leaderboard', 'Classement privé')} <a class="player-link" href="${url.private(board.code)}">${esc(board.title)}</a></p>` : ''}<p>${account ? tr('A moderator checks your time before it appears on the leaderboard.', 'Un modérateur vérifie ton temps avant qu’il apparaisse au classement.')
       : tr("After sending, you'll confirm it's you on our Discord server with <code>/verif</code>. A moderator then checks your time before it appears on the leaderboard.",
         'Après l’envoi, tu confirmes que c’est bien toi sur notre serveur Discord avec <code>/verif</code>. Un modérateur vérifie ensuite ton temps avant qu’il apparaisse au classement.')}</p></div></div>
     <form id="form" class="card card-pad form-card" novalidate>
@@ -588,9 +601,12 @@
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       ${identity}
       <div class="row">
-        <div class="field"><label id="trackLabel">${tr('Track', 'Circuit')}</label>${trackPicker(route.track)}</div>
+        <div class="field"><label id="trackLabel">${tr('Track', 'Circuit')}</label>${lockedTrack
+    ? `<div class="tp-button tp-locked"><span class="tp-current">${trackImage(lockedTrack, 'tp-thumb')}<span>${esc(lockedTrack.name)}</span></span><span aria-hidden="true">🔒</span></div>
+          <input type="hidden" name="track_id" value="${lockedTrack.id}"><input type="hidden" name="private_code" value="${esc(board.code)}">`
+    : trackPicker(route.track)}</div>
         <div class="field"><label>${tr('Engine class', 'Cylindrée')}</label>
-          <div class="seg" id="ccSeg">${[150, 200].map((c) => `<button type="button" data-v="${c}" class="${cc === c ? 'on' : ''}">${c}cc</button>`).join('')}</div>
+          <div class="seg" id="ccSeg">${(board ? [cc] : [150, 200]).map((c) => `<button type="button" data-v="${c}" class="${cc === c ? 'on' : ''}">${c}cc</button>`).join('')}</div>
           <input type="hidden" name="cc" value="${cc}"></div>
       </div>
       <div class="field"><label for="time">${tr('Time', 'Temps')}</label><input id="time" name="time" required placeholder="1:45.123" inputmode="decimal">
@@ -894,6 +910,76 @@
       };
     }
 
+    // ---------- Private leaderboards (made by a player for a stream, a video…) ----------
+    const PB_STATUS = { upcoming: tr('⏳ Starts soon', '⏳ Commence bientôt'), running: tr('🟢 Running', '🟢 En cours'), ended: tr('🏁 Over', '🏁 Terminé') };
+    const isoOf = (sql) => `${sql.replace(' ', 'T')}Z`;
+
+    function privateBoard(route, { board: b }) {
+      if (!b) return notfound();
+      const t = trackById[b.track_id] || { name: b.track_id, cup: '' };
+      const done = b.status === 'ended';
+      const rows = b.standings || [];
+      const top = rows.slice(0, 3);
+      const medal = ['🥇', '🥈', '🥉'];
+      const countdown = b.status === 'ended' ? ''
+        : `<p class="pb-countdown"><span class="muted">${b.status === 'upcoming' ? tr('Starts in', 'Commence dans') : tr('Ends in', 'Se termine dans')}</span>
+          <b data-countdown="${isoOf(b.status === 'upcoming' ? b.starts_at : b.ends_at)}">…</b></p>`;
+      return {
+        title: `${b.title} — ${t.name} ${b.cc}cc | ${tr('Private leaderboard', 'Classement privé')}${suffix}`,
+        description: tr(`Private Mario Kart 8 Deluxe leaderboard on ${t.name} ${b.cc}cc${b.owner ? ` by ${b.owner}` : ''}: ${done ? 'final standings' : `submit your time before ${utc(b.ends_at)}`}.`,
+          `Classement privé Mario Kart 8 Deluxe sur ${t.name} ${b.cc}cc${b.owner ? ` par ${b.owner}` : ''} : ${done ? 'classement final' : `envoie ton temps avant le ${utc(b.ends_at)}`}.`),
+        crumbs: [], noindex: true, og: true,
+        html: `
+    <section class="card pb-hero">
+      ${trackImage(t, 'pb-img')}
+      <div class="pb-info">
+        <p class="pb-kicker">🔒 ${tr('Private leaderboard', 'Classement privé')}${b.owner ? ` · ${tr('by', 'par')} ${flag(b.owner_country)}<b>${esc(b.owner)}</b>` : ''}</p>
+        <h1>${esc(b.title)}</h1>
+        <p class="pb-track">${esc(t.name)} <span class="pill pill-cc">${b.cc}cc</span> <span class="muted small">${esc(t.cup)}</span></p>
+        <p class="pb-status">${PB_STATUS[b.status]}${b.ended_early ? ` · ${tr('ended early', 'terminé plus tôt')}` : ''}</p>
+        ${countdown}
+        <p class="muted small">${tr('Start', 'Début')} : ${esc(utc(b.starts_at))}<br>${tr('End', 'Fin')} : <b>${esc(utc(b.ends_at))}</b></p>
+        <div class="pb-actions">
+          ${b.status === 'running' ? `<a class="btn btn-primary" href="${url.submit(b.track_id, b.code)}">${tr('Submit my time', 'Envoyer mon temps')}</a>` : ''}
+          <button type="button" class="btn" id="pbShare" data-code="${esc(b.code)}">${SHARE_ICON} ${tr('Share the link', 'Partager le lien')}</button>
+        </div>
+      </div>
+    </section>
+    ${done && top.length ? `<h2 class="section-title">${tr('Podium', 'Podium')}</h2>
+    <div class="card table-wrap"><table class="winners-table"><tbody>${top.map((r, i) => `<tr>
+      <td>${medal[i]}</td><td>${flag(r.country)}${playerLink(r.player_id, r.name, b.cc)}</td><td class="num time">${fmt(r.time_ms)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <div class="section-row"><h2 class="section-title">${done ? tr('Final standings', 'Classement final') : tr('Live standings', 'Classement en direct')}
+      <span class="muted small">(${rows.length} participant${rows.length === 1 ? '' : 's'})</span></h2>
+      ${b.pending ? `<span class="muted small">⏳ ${tr(`${b.pending} time${b.pending === 1 ? '' : 's'} waiting for a moderator`, `${b.pending} temps en attente de validation`)}</span>` : ''}</div>
+    ${rows.length ? `<div class="card table-wrap"><table>
+      <thead><tr><th>#</th><th>${tr('Player', 'Joueur')}</th><th class="hide-sm">Combo</th><th class="num">${tr('Time', 'Temps')}</th><th class="num hide-sm">${tr('Gap', 'Écart')}</th><th>${tr('Proof', 'Preuve')}</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr>
+        <td>${rank(r.rank)}</td>
+        <td>${flag(r.country)}${playerLink(r.player_id, r.name, b.cc)}</td>
+        <td class="hide-sm">${comboCell(r)}</td>
+        <td class="num time">${fmt(r.time_ms)}</td>
+        <td class="num gap hide-sm">${gap(r.time_ms, rows[0].time_ms)}</td>
+        <td class="proof-cell">${proofCell(r)}${shareBtn(r)}</td></tr>`).join('')}</tbody></table></div>`
+    : empty(tr('No time yet', 'Aucun temps pour l’instant'), b.status === 'running' ? `<a href="${url.submit(b.track_id, b.code)}">${tr('Be the first!', 'Sois le premier !')}</a>` : '')}`,
+      };
+    }
+
+    // /private (also reached by old links /private#CODE): open a leaderboard with its code
+    function privateHome() {
+      return {
+        title: `${tr('Private leaderboard', 'Classement privé')}${suffix}`, crumbs: [], noindex: true,
+        description: tr('Open a private Mario Kart 8 Deluxe leaderboard with its code.', 'Ouvre un classement privé Mario Kart 8 Deluxe avec son code.'),
+        html: `
+    <div class="page-head"><div><h1>🔒 ${tr('Private leaderboard', 'Classement privé')}</h1><p>${tr('Enter the code you were given to open the leaderboard.', 'Entre le code qu’on t’a donné pour ouvrir le classement.')}</p></div></div>
+    <form class="card card-pad form-card" id="pbOpen" novalidate>
+      <label for="pbCode">Code</label>
+      <div class="inline-form"><input id="pbCode" name="code" maxlength="16" autocomplete="off" autocapitalize="characters" placeholder="ABCD2345">
+        <button class="btn btn-primary" type="submit">${tr('Open', 'Ouvrir')}</button></div>
+      <p class="hint">${tr('Want your own? Create one from <a href="/account">your account page</a>.', `Tu veux le tien ? Crée-le depuis <a href="${h('/account')}">ta page compte</a>.`)}</p>
+    </form>`,
+      };
+    }
+
     function eventRules(route, { reviewHours = 24 }) {
       const o = v(L.owner); const contact = mail(L.contactEmail);
       return {
@@ -957,7 +1043,7 @@
       };
     }
 
-    const VIEWS = { home, tracks, track, players, player, countries, regions, submit, terms, privacy, legal, points, account, admin, events, event, eventRules, notfound };
+    const VIEWS = { home, tracks, track, players, player, countries, regions, submit, terms, privacy, legal, points, account, admin, events, event, eventRules, notfound, private: privateBoard, privateHome };
 
     // Renders a route with its data
     function page(route, data, extra) {
@@ -973,6 +1059,6 @@
       return { ...p, jsonLd, canonical: `${L.siteUrl}${canonicalPath(route)}` };
     }
 
-    return { lang, tr, h, trackById, trackName, parseRoute, canonicalPath, fromLegacyHash, page, url, esc, fmt, regionName, countryName, countryOptions, flag, DISCORD_ICON, comboCell, partPicker, PART_KINDS, shareBtn, SHARE_ICON };
+    return { lang, tr, h, trackById, trackName, parseRoute, canonicalPath, fromLegacyHash, page, url, esc, fmt, regionName, countryName, countryOptions, flag, DISCORD_ICON, comboCell, partPicker, trackPicker, PART_KINDS, shareBtn, SHARE_ICON };
   };
 }));

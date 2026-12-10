@@ -71,6 +71,10 @@ function buildEmbed(sub) {
   if (link) embed.addFields({ name: 'Proof', value: link });
   const combo = ['character', 'body', 'tires', 'glider'].map((k) => PARTS.byId[sub[k]]?.name).filter(Boolean);
   if (combo.length) embed.addFields({ name: 'Combo', value: combo.join(' · ') });
+  if (sub.private_board_id) {
+    const board = require('./privateBoards').byId(sub.private_board_id);
+    if (board) embed.addFields({ name: '🔒 Private leaderboard', value: `${board.title} — ${PUBLIC_URL}/private/${board.code}` });
+  }
   if (sub.comment) embed.addFields({ name: 'Comment', value: sub.comment.slice(0, 1000) });
   if (sub.status !== 'pending') {
     embed.addFields({ name: 'Reviewed by', value: sub.reviewed_by || '—', inline: true });
@@ -531,4 +535,4 @@ async function start(withMembers = true) {
 
 const isEnabled = () => Boolean(TOKEN && CHANNEL_ID);
 
-module.exports = { start, isEnabled, notifySubmission, notifyPending, syncMember, syncRoles, buildEmbed, buildButtons, handleInteraction, COMMANDS };
+module.exports = { start, isEnabled, dm, notifySubmission, notifyPending, syncMember, syncRoles, buildEmbed, buildButtons, handleInteraction, COMMANDS };

@@ -179,8 +179,53 @@ async function render({ scroll = true } = {}) {
   if (scroll) window.scrollTo(0, 0);
 }
 
+// ---------- Private leaderboards ----------
+// Time left: "2 d 03:12:05" (or "03:12:05" under a day)
+function remaining(ms) {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(t / 86400); const hh = String(Math.floor((t % 86400) / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((t % 3600) / 60)).padStart(2, '0'); const ss = String(t % 60).padStart(2, '0');
+  return `${d ? `${d} ${tr('d', 'j')} ` : ''}${hh}:${mm}:${ss}`;
+}
+let countdownTimer = null;
+function bindCountdown() {
+  clearInterval(countdownTimer);
+  const el = $app.querySelector('[data-countdown]');
+  if (!el) return;
+  const end = new Date(el.dataset.countdown).getTime();
+  const tickDown = () => {
+    if (!document.body.contains(el)) { clearInterval(countdownTimer); return; }
+    const left = end - Date.now();
+    el.textContent = remaining(left);
+    if (left <= 0) { clearInterval(countdownTimer); setTimeout(() => render({ scroll: false }), 1500); } // started or over: reload the page
+  };
+  tickDown();
+  countdownTimer = setInterval(tickDown, 1000);
+}
+async function sharePrivateLink(code, button) {
+  const link = `${meta.legal.siteUrl}${url.private(code)}`;
+  const title = document.querySelector('.pb-hero h1')?.textContent || '';
+  if (typeof navigator.share === 'function') {
+    try { await navigator.share({ title, text: tr(`Join my Mario Kart 8 Deluxe private leaderboard "${title}"`, `Rejoins mon classement privé Mario Kart 8 Deluxe « ${title} »`), url: link }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(link);
+    const old = button.innerHTML; button.textContent = tr('Link copied ✓', 'Lien copié ✓'); setTimeout(() => { button.innerHTML = old; }, 2000);
+  } catch { prompt(tr('Copy this link:', 'Copie ce lien :'), link); }
+}
+
 // ---------- Interactions of each page ----------
 function bind(route) {
+  if (route.view === 'private') {
+    bindCountdown();
+    const btn = $app.querySelector('#pbShare');
+    btn?.addEventListener('click', () => sharePrivateLink(btn.dataset.code, btn));
+  }
+  if (route.view === 'privateHome') {
+    const open = (code) => { const c = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c) navigate(url.private(c), { replace: true }); };
+    if (location.hash.length > 1) { open(decodeURIComponent(location.hash.slice(1))); return; } // old links: /private#CODE
+    $app.querySelector('#pbOpen').addEventListener('submit', (e) => { e.preventDefault(); open(e.target.elements.namedItem('code').value); });
+  }
   if (route.view === 'tracks') {
     $app.querySelector('#q').addEventListener('input', (e) => {
       const q = e.target.value.trim().toLowerCase();
@@ -376,11 +421,26 @@ async function showSubmit(route) {
   const pending = session.get('pendingVerify');
   if (pending && !route.fresh && !account) { viewVerify(pending); return; }
   const saved = (() => { try { return JSON.parse(localGet('player', '{}')); } catch { return {}; } })();
-  const p = R.page(route, {}, { saved, account });
+  // Link of a private leaderboard: its track and engine class are fixed while it is running
+  let board = null; let boardError = '';
+  if (route.private) {
+    try {
+      const r = await fetch(`/api/private/${encodeURIComponent(route.private)}`);
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error);
+      board = data;
+      if (board.status === 'upcoming') boardError = tr('This private leaderboard has not started yet.', 'Ce classement privé n’a pas encore commencé.');
+      if (board.status === 'ended') boardError = tr('This private leaderboard is over: your time will only count on the public leaderboard.', 'Ce classement privé est terminé : ton temps ne comptera que pour le classement public.');
+    } catch {
+      boardError = tr('This private leaderboard does not exist (any more).', 'Ce classement privé n’existe pas (ou plus).');
+    }
+  }
+  const p = R.page(route, {}, { saved, account, board });
   $app.innerHTML = p.html;
   updateHead(p);
 
   const form = $app.querySelector('#form');
+  if (boardError) form.querySelector('#msg').innerHTML = `<div class="alert alert-err">${esc(boardError)}</div>`;
   const countrySel = form.querySelector('#countrySel');
   if (countrySel) {
     const showRegion = () => {
@@ -390,7 +450,7 @@ async function showSubmit(route) {
     countrySel.addEventListener('change', showRegion); showRegion();
   }
 
-  bindTrackPicker(form.querySelector('#trackPicker'));
+  if (form.querySelector('#trackPicker')) bindTrackPicker(form.querySelector('#trackPicker'));
   form.querySelectorAll('.part-picker').forEach(bindTrackPicker);
   bindTimeKeypad(form.querySelector('#time'));
 
@@ -452,7 +512,8 @@ async function showSubmit(route) {
       msg.innerHTML = `<div class="alert alert-ok">✅ ${tr(`Time <b>${esc(data.time)}</b> sent to the moderators (submission #${data.id}).
         It will appear on the leaderboard once approved${account ? ': follow it on <a href="/account">your account page</a>' : ''}.`,
         `Temps <b>${esc(data.time)}</b> envoyé aux modérateurs (envoi n°${data.id}).
-        Il apparaîtra au classement une fois validé${account ? ` : suis-le sur <a href="${h('/account')}">ta page compte</a>` : ''}.`)}</div>`;
+        Il apparaîtra au classement une fois validé${account ? ` : suis-le sur <a href="${h('/account')}">ta page compte</a>` : ''}.`)}${data.privateCode
+  ? ` <a href="${url.private(data.privateCode)}">${tr('Back to the private leaderboard', 'Retour au classement privé')} ›</a>` : ''}</div>`;
       form.time.value = ''; form.proof_url.value = ''; fileInput.value = ''; showFile(); form.comment.value = '';
       msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (err) {
@@ -576,6 +637,7 @@ async function viewAccount(route) {
         <a class="btn btn-primary" href="${h('/submit')}">${tr('Submit a time', 'Envoyer un temps')}</a>
       </section>
     </div>
+    ${privateSection()}
     <div class="section-row"><h2 class="section-title">${tr('My submissions', 'Mes envois')}</h2>${counts ? `<span class="muted small">${counts}</span>` : ''}</div>
     ${subs.length ? `<div class="card table-wrap"><table>
       <thead><tr><th>${tr('Track', 'Circuit')}</th><th>${tr('Class', 'Cylindrée')}</th><th class="num">${tr('Time', 'Temps')}</th><th>${tr('Status', 'Statut')}</th><th class="hide-sm">Date</th><th>Combo</th></tr></thead>
@@ -593,6 +655,7 @@ async function viewAccount(route) {
       </form>
     </section>`;
   bindLogout();
+  bindPrivateSection();
   // Combo of a time: an editor row opens under the time
   $app.querySelectorAll('.combo-edit').forEach((btn) => btn.addEventListener('click', () => {
     const row = btn.closest('tr');
@@ -653,13 +716,100 @@ async function viewAccount(route) {
   });
 }
 
+// ---------- Account: my private leaderboards ----------
+const PB_DURATIONS = [[60, '1 h'], [120, '2 h'], [180, '3 h'], [360, '6 h'], [720, '12 h'], [1440, tr('1 day', '1 jour')], [2880, tr('2 days', '2 jours')],
+  [4320, tr('3 days', '3 jours')], [10080, tr('7 days', '7 jours')], [20160, tr('14 days', '14 jours')], [43200, tr('30 days', '30 jours')]];
+const PB_STATUS = { upcoming: tr('⏳ Planned', '⏳ Programmé'), running: tr('🟢 Running', '🟢 En cours'), ended: tr('🏁 Over', '🏁 Terminé') };
+const localDateTime = (sql) => new Date(`${sql.replace(' ', 'T')}Z`).toLocaleString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+function privateSection() {
+  const list = me.privateBoards || [];
+  const open = list.some((b) => b.status !== 'ended');
+  return `<section class="card card-pad pb-section" id="private">
+      <div class="section-row"><h2 class="card-title">🔒 ${tr('My private leaderboards', 'Mes classements privés')}</h2>
+        ${open ? '' : `<button class="btn btn-primary" id="pbNew" type="button" aria-expanded="false" aria-controls="pbForm">${tr('Create a private leaderboard', 'Créer un classement privé')}</button>`}</div>
+      <p class="muted">${tr('For a stream, a video or a contest between friends: a temporary leaderboard on one track and engine class, with a link to share. The fastest time sent through the link wins.',
+    'Pour un stream, une vidéo ou un concours entre amis : un classement temporaire sur un circuit et une cylindrée, avec un lien à partager. Le temps le plus rapide envoyé par le lien gagne.')}
+        ${open ? `<br><b>${tr('One private leaderboard at a time: end yours to create another one.', 'Un classement privé à la fois : termine le tien pour en créer un autre.')}</b>` : ''}</p>
+      <form id="pbForm" class="pb-form" novalidate hidden>
+        <div id="msg-pb"></div>
+        <div class="field"><label for="pbTitle">${tr('Title', 'Titre')}</label><input id="pbTitle" name="title" maxlength="60" required placeholder="${tr('e.g. Speedrun night with my viewers', 'ex. Soirée chrono avec mes viewers')}"></div>
+        <div class="row">
+          <div class="field"><label id="trackLabel">${tr('Track', 'Circuit')}</label>${R.trackPicker('')}</div>
+          <div class="field"><label>${tr('Engine class', 'Cylindrée')}</label>
+            <div class="seg" id="pbCc">${[150, 200].map((c) => `<button type="button" data-v="${c}" class="${c === 150 ? 'on' : ''}">${c}cc</button>`).join('')}</div>
+            <input type="hidden" name="cc" value="150"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label for="pbStart">${tr('Start', 'Début')}</label><input id="pbStart" name="starts_at" type="datetime-local">
+            <div class="hint">${tr('Empty: starts now. Your local time.', 'Vide : commence tout de suite. Heure de ton appareil.')}</div></div>
+          <div class="field"><label for="pbDuration">${tr('Duration', 'Durée')}</label><select id="pbDuration" name="minutes">${PB_DURATIONS.map(([m, l]) => `<option value="${m}" ${m === 1440 ? 'selected' : ''}>${l}</option>`).join('')}</select>
+            <div class="hint">${tr('30 days at most.', '30 jours maximum.')}</div></div>
+        </div>
+        <div class="inline-form"><button class="btn btn-primary" type="submit">${tr('Create and get the link', 'Créer et obtenir le lien')}</button><button class="btn" type="button" id="pbCancel">${tr('Cancel', 'Annuler')}</button></div>
+      </form>
+      ${list.length ? `<div class="table-wrap pb-list"><table>
+        <thead><tr><th>${tr('Leaderboard', 'Classement')}</th><th class="hide-sm">${tr('Status', 'Statut')}</th><th class="hide-sm">${tr('End', 'Fin')}</th><th class="num">${tr('Players', 'Joueurs')}</th><th></th></tr></thead>
+        <tbody>${list.map((b) => `<tr>
+          <td><a class="player-link" href="${url.private(b.code)}">${esc(b.title)}</a><div class="muted small">${esc(R.trackName(b.track_id))} ${b.cc}cc · <code>${esc(b.code)}</code></div></td>
+          <td class="hide-sm">${PB_STATUS[b.status]}</td>
+          <td class="hide-sm muted small">${esc(localDateTime(b.ends_at))}</td>
+          <td class="num">${b.participants}${b.pending ? ` <span class="muted small">(+${b.pending} ⏳)</span>` : ''}</td>
+          <td class="pb-row-actions">
+            <button class="btn btn-sm" type="button" data-pb-copy="${esc(b.code)}">${tr('Copy link', 'Copier le lien')}</button>
+            ${b.status !== 'ended' ? `<button class="btn btn-sm" type="button" data-pb-end="${b.id}">${tr('End now', 'Terminer')}</button>` : ''}
+            <button class="btn btn-sm btn-danger" type="button" data-pb-delete="${b.id}">${tr('Delete', 'Supprimer')}</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+    </section>`;
+}
+
+function bindPrivateSection() {
+  const sec = $app.querySelector('#private');
+  if (!sec) return;
+  const form = sec.querySelector('#pbForm');
+  const newBtn = sec.querySelector('#pbNew');
+  const toggle = (show) => { form.hidden = !show; newBtn?.setAttribute('aria-expanded', String(show)); if (show) form.querySelector('#pbTitle').focus(); };
+  newBtn?.addEventListener('click', () => toggle(form.hidden));
+  sec.querySelector('#pbCancel').addEventListener('click', () => toggle(false));
+  bindTrackPicker(form.querySelector('#trackPicker'));
+  form.querySelectorAll('#pbCc button').forEach((b) => b.addEventListener('click', () => {
+    form.querySelectorAll('#pbCc button').forEach((x) => x.classList.toggle('on', x === b));
+    form.elements.namedItem('cc').value = b.dataset.v;
+  }));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = form.elements;
+    const msg = form.querySelector('#msg-pb');
+    const fail = (t) => { msg.innerHTML = `<div class="alert alert-err">${esc(t)}</div>`; };
+    const title = f.namedItem('title').value.trim();
+    if (title.length < 3) return fail(tr('The title must be at least 3 characters long.', 'Le titre doit faire au moins 3 caractères.'));
+    if (!f.namedItem('track_id').value) return fail(tr('Please select a track.', 'Choisis un circuit.'));
+    const start = f.namedItem('starts_at').value;
+    if (start && new Date(start).getTime() > Date.now() + 30 * 86400000) return fail(tr('The start must be within the next 30 days.', 'Le début doit être dans les 30 prochains jours.'));
+    submitAction(form, '/api/account/private', {
+      title, track_id: f.namedItem('track_id').value, cc: Number(f.namedItem('cc').value),
+      starts_at: start ? new Date(start).toISOString() : '', minutes: Number(f.namedItem('minutes').value),
+    }, async (data) => { await loadMe(); navigate(url.private(data.code)); }, '#msg-pb');
+  });
+  sec.querySelectorAll('[data-pb-copy]').forEach((b) => b.addEventListener('click', async () => {
+    const link = `${meta.legal.siteUrl}${url.private(b.dataset.pbCopy)}`;
+    try { await navigator.clipboard.writeText(link); b.textContent = tr('Copied ✓', 'Copié ✓'); } catch { prompt(tr('Copy this link:', 'Copie ce lien :'), link); }
+  }));
+  const action = (attr, href, question) => sec.querySelectorAll(`[${attr}]`).forEach((b) => b.addEventListener('click', async () => {
+    if (!window.confirm(question)) return;
+    b.disabled = true;
+    try { await postJson(`/api/account/private/${b.getAttribute(attr)}/${href}`); await viewAccount({ view: 'account' }); $app.querySelector('#private')?.scrollIntoView({ block: 'start' }); } catch (err) { b.disabled = false; alert(err.message); }
+  }));
+  action('data-pb-end', 'end', tr('End this private leaderboard now? Times sent after this will no longer count on it.', 'Terminer ce classement privé maintenant ? Les temps envoyés ensuite ne compteront plus pour lui.'));
+  action('data-pb-delete', 'delete', tr('Delete this private leaderboard? Its times stay on the public leaderboard.', 'Supprimer ce classement privé ? Ses temps restent dans le classement public.'));
+}
+
 async function submitAction(form, href, body, onSuccess, msgSel = '#msg') {
   const msg = form.querySelector(msgSel);
   const buttons = form.querySelectorAll('button');
   buttons.forEach((b) => { b.disabled = true; });
   try {
-    await postJson(href, body);
-    await onSuccess();
+    const data = await postJson(href, body);
+    await onSuccess(data);
   } catch (err) {
     msg.innerHTML = `<div class="alert alert-err">${esc(err.message)}</div>`;
     buttons.forEach((b) => { b.disabled = false; });

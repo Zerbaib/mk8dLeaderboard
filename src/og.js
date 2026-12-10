@@ -87,6 +87,22 @@ function specFor(route, data, page, R, meta) {
       return { kicker: tr('Free contest · no purchase needed', 'Concours gratuit · sans obligation d’achat'), title: `${e.title}`, big: e.prize,
         lines: [e.status === 'ended' && e.winners[0] ? tr(`Winner: ${e.winners[0].name}`, `Gagnant : ${e.winners[0].name}`) : tr('Join on mk8dxtimes.com', 'Participe sur mk8dxtimes.com')] };
     }
+    case 'private': {
+      const b = data.board;
+      const t = (R.trackById && R.trackById[b.track_id]) || meta.tracks.find((x) => x.id === b.track_id) || { name: b.track_id };
+      const lead = b.standings[0];
+      const end = new Date(`${b.ends_at.replace(' ', 'T')}Z`).toLocaleString(tr('en-GB', 'fr-FR'), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+      return {
+        kicker: `🔒 ${tr('Private leaderboard', 'Classement privé')}${b.owner ? ` · ${tr('by', 'par')} ${b.owner}` : ''}`, title: b.title, image: t.image,
+        big: `${t.name} ${b.cc}cc`,
+        // While it runs, the end date comes first (the title can take two lines and push the last one out)
+        lines: b.status === 'ended'
+          ? [lead ? tr(`Winner: ${lead.name} (${R.fmt(lead.time_ms)})`, `Gagnant : ${lead.name} (${R.fmt(lead.time_ms)})`) : tr('Over', 'Terminé'), tr(`Over · ${b.participants} participant${b.participants === 1 ? '' : 's'}`, `Terminé · ${b.participants} participant${b.participants === 1 ? '' : 's'}`)]
+          : [tr(`Until ${end} UTC · ${b.participants} participant${b.participants === 1 ? '' : 's'}`, `Jusqu’au ${end} UTC · ${b.participants} participant${b.participants === 1 ? '' : 's'}`),
+            lead ? tr(`Leader: ${lead.name} (${R.fmt(lead.time_ms)})`, `En tête : ${lead.name} (${R.fmt(lead.time_ms)})`) : tr('No time yet: be the first!', 'Aucun temps : sois le premier !')],
+        flag: b.status === 'ended' ? lead?.country : null,
+      };
+    }
     default:
       return { kicker: 'Mario Kart 8 Deluxe', title: strip(page.title).replace(/^Mario Kart 8 Deluxe\s+/, ''), lines: [cut(page.description, 120)] };
   }
