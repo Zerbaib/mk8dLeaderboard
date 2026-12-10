@@ -45,12 +45,21 @@ try {
   FONT_TITLE = woffToTtf(path.join(ROOT, 'node_modules/@fontsource/russo-one/files/russo-one-latin-400-normal.woff'), path.join(FONT_DIR, 'RussoOne-Regular.ttf'));
   FONT_TEXT = woffToTtf(path.join(ROOT, 'node_modules/@fontsource/inter/files/inter-latin-700-normal.woff'), path.join(FONT_DIR, 'Inter-Bold.ttf'));
 } catch (e) { console.error('[og] Fonts:', e.message); }
+// Emoji font shipped with the site (Noto Emoji, one colour): the server has none, so 🔥 or 🔒 typed by a player
+// would show as boxes. It comes in several files (parts of the emoji list), all registered before the first text.
+const EMOJI_FONT = 'Noto Emoji';
+let EMOJI_FILES = [];
+try {
+  const dir = path.join(ROOT, 'node_modules/@fontsource/noto-emoji/files');
+  EMOJI_FILES = fs.readdirSync(dir).filter((f) => /^noto-emoji-.+-700-normal\.woff$/.test(f))
+    .map((f) => woffToTtf(path.join(dir, f), path.join(FONT_DIR, f.replace(/\.woff$/, '.ttf'))));
+} catch (e) { console.error('[og] Emoji font:', e.message); }
 const FLAGS = path.join(ROOT, 'node_modules/flag-icons/flags/4x3');
 const W = 1200; const H = 630;
 
-// The server cannot draw most emojis (they show as boxes with their code), so they are removed from the texts.
-// Country flags (pairs of regional indicator letters) are drawn fine: they are kept.
-const noEmoji = (s) => s.replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/gu, '').replace(/ {2,}/g, ' ').trim();
+// Without the emoji font, most emojis would show as boxes with their code: they are then removed from the texts
+// (country flags, pairs of regional indicator letters, are drawn fine and kept).
+const noEmoji = (s) => (EMOJI_FILES.length ? s : s.replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/gu, '').replace(/ {2,}/g, ' ').trim());
 const xml = (s) => noEmoji(String(s ?? '')).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 
 // Description of the image of a page: { kicker, title, big, lines[], flag, image, initial }
@@ -118,12 +127,28 @@ function cut(t, max) {
 }
 
 // Bump when the drawing changes, so social networks fetch the new images (their cache follows the URL)
-const LAYOUT_VERSION = 4;
+const LAYOUT_VERSION = 5;
 const hash = (spec) => crypto.createHash('sha1').update(JSON.stringify([LAYOUT_VERSION, spec])).digest('hex').slice(0, 10);
 
 // Text layer (Pango markup) rendered with the site's fonts
+// One emoji with its modifiers (skin tone, variation, zero-width joiner sequences), repeated
+const EMOJI_RUN = /(?:\p{Extended_Pictographic}(?:\uFE0F|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic})*\s?)+/gu;
+let emojiReady = null;
+// Registers the emoji font files once (sharp adds each fontfile to the fonts known by the process)
+function loadEmojiFont() {
+  emojiReady ??= (async () => {
+    for (const file of EMOJI_FILES) {
+      await sharp({ text: { text: 'x', font: `${EMOJI_FONT} 10`, fontfile: file, rgba: true } }).png().toBuffer().catch(() => {});
+    }
+  })();
+  return emojiReady;
+}
+
 async function text(markup, { font, fontfile, width, size }) {
-  return sharp({ text: { text: markup, font: `${font} ${size}`, fontfile, width, rgba: true, dpi: 72, wrap: 'word' } }).png().toBuffer({ resolveWithObject: true });
+  if (EMOJI_FILES.length) await loadEmojiFont();
+  // Emojis are drawn with the emoji font; country flags are left to the system fonts (which draw them in colour)
+  const withEmojis = EMOJI_FILES.length ? markup.replace(EMOJI_RUN, (m) => `<span font_family="${EMOJI_FONT}">${m}</span>`) : markup;
+  return sharp({ text: { text: withEmojis, font: `${font} ${size}`, fontfile, width, rgba: true, dpi: 72, wrap: 'word' } }).png().toBuffer({ resolveWithObject: true });
 }
 
 // Vertical centre of the capital letters in a text image of this font and size (to centre a flag on a name)
