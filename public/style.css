@@ -518,3 +518,16 @@ body.modal-open { overflow: hidden; }
 .update-live { color: var(--green); font-size: 13px; font-weight: 700; animation: live-pulse 1.6s ease-in-out infinite; }
 @keyframes live-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .update-live { animation: none; } }
+
+/* Admin tables on phones: one card per row, all the columns kept */
+@media (max-width: 640px) {
+  table.stack thead { display: none; }
+  table.stack, table.stack tbody { display: block; }
+  table.stack tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  table.stack tr:last-child { border-bottom: 0; }
+  table.stack td { display: block; padding: 0; border: 0; white-space: normal; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+  table.stack td::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  table.stack td.wide { grid-column: 1 / -1; order: -1; }
+  table.stack td.nolabel::before { content: none; }
+  table.stack .update-badge { white-space: normal; }
+}

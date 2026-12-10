@@ -1139,13 +1139,13 @@ async function viewAdmin() {
     <div class="account-grid admin-grid">
       <section>
         <h2 class="section-title">Latest accounts</h2>
-        ${st.latestAccounts.length ? `<div class="card table-wrap"><table>
-          <thead><tr><th>Player</th><th class="hide-sm">Discord</th><th>Created</th><th class="hide-sm">Last seen</th></tr></thead>
+        ${st.latestAccounts.length ? `<div class="card table-wrap"><table class="stack">
+          <thead><tr><th>Player</th><th>Discord</th><th>Created</th><th>Last seen</th></tr></thead>
           <tbody>${st.latestAccounts.map((a) => `<tr>
-            <td>${R.flag(a.country)}<a class="player-link" href="${url.player(a.name)}">${esc(a.name)}</a></td>
-            <td class="hide-sm muted">${a.discord_name ? `@${esc(a.discord_name)}` : '—'}</td>
+            <td class="wide nolabel">${R.flag(a.country)}<a class="player-link" href="${url.player(a.name)}">${esc(a.name)}</a></td>
+            <td class="muted">${a.discord_name ? `@${esc(a.discord_name)}` : '—'}</td>
             <td class="muted">${esc((a.created || '').slice(0, 10))}</td>
-            <td class="hide-sm muted">${ago(a.last_seen)}</td></tr>`).join('')}</tbody></table></div>`
+            <td class="muted">${ago(a.last_seen)}</td></tr>`).join('')}</tbody></table></div>`
     : '<div class="card empty"><b>No accounts yet</b></div>'}
       </section>
       <section>
@@ -1159,20 +1159,29 @@ async function viewAdmin() {
     </div>
 
     <h2 class="section-title">Latest submissions</h2>
-    ${st.latestSubmissions.length ? `<div class="card table-wrap"><table>
-      <thead><tr><th>#</th><th>Player</th><th>Track</th><th class="num">Time</th><th>Status</th><th class="hide-sm">Sent</th></tr></thead>
+    ${st.latestSubmissions.length ? `<div class="card table-wrap"><table class="stack">
+      <thead><tr><th>#</th><th>Player</th><th>Track</th><th class="num">Time</th><th>Status</th><th>Sent</th></tr></thead>
       <tbody>${st.latestSubmissions.map((x) => `<tr>
         <td class="muted">${x.id}</td>
-        <td>${R.flag(x.country)}${esc(x.player_name)}${x.discord_name ? ` <span class="muted small">@${esc(x.discord_name)}</span>` : ''}</td>
-        <td><a class="player-link" href="${url.track(x.track_id, x.cc)}">${esc(trackName(x.track_id))}</a> <span class="pill pill-cc">${x.cc}cc</span></td>
+        <td class="wide nolabel">${R.flag(x.country)}${esc(x.player_name)}${x.discord_name ? ` <span class="muted small">@${esc(x.discord_name)}</span>` : ''}</td>
+        <td class="wide nolabel"><a class="player-link" href="${url.track(x.track_id, x.cc)}">${esc(trackName(x.track_id))}</a> <span class="pill pill-cc">${x.cc}cc</span></td>
         <td class="num time">${R.fmt(x.time_ms)}</td>
         <td><span class="status status-${x.status}">${x.status === 'pending' && !x.verified ? '🔒 Not verified' : STATUS_LABEL[x.status]}</span></td>
-        <td class="hide-sm muted">${esc(x.created_at.slice(0, 16))}</td></tr>`).join('')}</tbody></table></div>`
+        <td class="muted">${esc(x.created_at.slice(0, 16))}</td></tr>`).join('')}</tbody></table></div>`
     : '<div class="card empty"><b>No submissions yet</b></div>'}`;
+  stackLabels($app);
   bindChart('chart-subs', st.perDay.submissions, ['time', 'times']);
   bindChart('chart-accounts', st.perDay.accounts, ['account', 'accounts']);
   $app.querySelector('#refresh').addEventListener('click', () => viewAdmin());
   loadUpdateLog();
+}
+
+// Tables of the admin page on phones: each row becomes a small card, every cell with its column name
+function stackLabels(root) {
+  root.querySelectorAll('table.stack').forEach((t) => {
+    const names = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => { td.dataset.label = names[i] || ''; }));
+  });
 }
 
 // Last run of scripts/update.sh (nightly cron or by hand): summary, full log, previous runs
@@ -1275,11 +1284,12 @@ async function loadUpdateLog() {
         <pre class="update-log">${L.lines.map((l) => `<span class="${logLineClass(l)}">${esc(l.replace(/^\[\d{4}-\d\d-\d\d (\d\d:\d\d:\d\d)\]/, '$1'))}</span>`).join('\n')}</pre>
       </details>`}
     </div>
-    ${d.history.length ? `<div class="card table-wrap update-history"><table>
-      <thead><tr><th>Previous runs</th><th>Result</th><th class="hide-sm">Started by</th><th class="num">Duration</th></tr></thead>
+    ${d.history.length ? `<div class="card table-wrap update-history"><table class="stack">
+      <thead><tr><th>Previous runs</th><th>Result</th><th>Started by</th><th class="num">Duration</th></tr></thead>
       <tbody>${d.history.map((h) => { const [c, t] = UPDATE_STATUS[h.status] || UPDATE_STATUS.failed; return `<tr>
-        <td>${when(h.started)}</td><td><span class="update-badge ub-${c}">${t}</span>${h.warnings.length ? ` <span class="muted small hide-sm">${h.warnings.length} warning${h.warnings.length > 1 ? 's' : ''}</span>` : ''}</td>
-        <td class="hide-sm muted">${esc(MODE_LABEL[h.mode] || 'Unknown')}</td><td class="num muted">${dur(h.duration)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
+        <td class="wide nolabel"><b>${when(h.started)}</b></td><td><span class="update-badge ub-${c}">${t}</span>${h.warnings.length ? ` <span class="muted small">${h.warnings.length} warning${h.warnings.length > 1 ? 's' : ''}</span>` : ''}</td>
+        <td class="muted">${esc(MODE_LABEL[h.mode] || 'Unknown')}</td><td class="num muted">${dur(h.duration)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
+  stackLabels(box);
   const pre = box.querySelector('.update-log');
   if (pre) pre.scrollTop = follow ? pre.scrollHeight : oldTop;
   box.querySelector('#update-refresh').addEventListener('click', () => loadUpdateLog());
