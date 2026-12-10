@@ -48,7 +48,9 @@ try {
 const FLAGS = path.join(ROOT, 'node_modules/flag-icons/flags/4x3');
 const W = 1200; const H = 630;
 
-const xml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+// The server has no emoji font: emojis (in names or titles typed by players) would show as empty boxes, so they are removed
+const noEmoji = (s) => s.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/gu, '').replace(/ {2,}/g, ' ').trim();
+const xml = (s) => noEmoji(String(s ?? '')).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 
 // Description of the image of a page: { kicker, title, big, lines[], flag, image, initial }
 function specFor(route, data, page, R, meta) {
@@ -93,7 +95,7 @@ function specFor(route, data, page, R, meta) {
       const lead = b.standings[0];
       const end = new Date(`${b.ends_at.replace(' ', 'T')}Z`).toLocaleString(tr('en-GB', 'fr-FR'), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
       return {
-        kicker: `🔒 ${tr('Private leaderboard', 'Classement privé')}${b.owner ? ` · ${tr('by', 'par')} ${b.owner}` : ''}`, title: b.title, image: t.image,
+        kickerIcon: 'lock', kicker: `${tr('Private leaderboard', 'Classement privé')}${b.owner ? ` · ${tr('by', 'par')} ${b.owner}` : ''}`, title: b.title, image: t.image,
         big: `${t.name} ${b.cc}cc`,
         // While it runs, the end date comes first (the title can take two lines and push the last one out)
         lines: b.status === 'ended'
@@ -115,7 +117,7 @@ function cut(t, max) {
 }
 
 // Bump when the drawing changes, so social networks fetch the new images (their cache follows the URL)
-const LAYOUT_VERSION = 3;
+const LAYOUT_VERSION = 4;
 const hash = (spec) => crypto.createHash('sha1').update(JSON.stringify([LAYOUT_VERSION, spec])).digest('hex').slice(0, 10);
 
 // Text layer (Pango markup) rendered with the site's fonts
@@ -179,8 +181,18 @@ async function render(spec) {
   }
   const maxW = W - textLeft - 64;
   if (spec.kicker) {
-    const k = await text(`<span foreground="#ffc928">${xml(spec.kicker.toUpperCase())}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 26, width: maxW });
-    layers.push({ input: k.data, left: textLeft, top: y }); y += k.info.height + 14;
+    // Optional icon drawn before the kicker (no emoji font on the server)
+    const icon = spec.kickerIcon === 'lock' ? 34 : 0;
+    const k = await text(`<span foreground="#ffc928">${xml(spec.kicker.toUpperCase())}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 26, width: maxW - icon });
+    if (icon) {
+      const lock = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="28" viewBox="0 0 24 28"><path d="M6 12V8a6 6 0 0 1 12 0v4" fill="none" stroke="#ffc928" stroke-width="3.2"/>'
+        + '<rect x="1.5" y="11.5" width="21" height="15" rx="3.5" fill="#ffc928"/><circle cx="12" cy="18.2" r="2.4" fill="#0f1220"/><rect x="10.9" y="19" width="2.2" height="4.5" rx="1" fill="#0f1220"/></svg>';
+      // Centred on the capital letters of the first line
+      const { flagTop, textTop } = await alignFlag(y, 28, 'Inter', FONT_TEXT, 26);
+      layers.push({ input: Buffer.from(lock), left: textLeft, top: flagTop });
+      y = textTop;
+    }
+    layers.push({ input: k.data, left: textLeft + icon, top: y }); y += k.info.height + 14;
   }
   const size = spec.title.length > 34 ? 60 : spec.title.length > 22 ? 72 : 88;
   const title = await text(`<span foreground="#ffffff">${xml(spec.title)}</span>`, { font: 'Russo One', fontfile: FONT_TITLE, size, width: maxW });
