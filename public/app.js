@@ -1126,6 +1126,9 @@ async function viewAdmin() {
       <div class="card stat"><b>${mb(st.storage.uploads.bytes)}</b><span>proof files</span><em>${nf(st.storage.uploads.files)} files</em></div>
     </div>`;
   })() : ''}
+    <h2 class="section-title">Server update</h2>
+    <div id="update-log"><div class="card empty"><b>Loading…</b></div></div>
+
     <p class="muted small">Leaderboard: ${nf(st.leaderboard.players)} ranked players from ${nf(st.leaderboard.countries)} countries · ${nf(st.submissions.total)} submissions in total.</p>
 
     <div class="charts">
@@ -1169,6 +1172,64 @@ async function viewAdmin() {
   bindChart('chart-subs', st.perDay.submissions, ['time', 'times']);
   bindChart('chart-accounts', st.perDay.accounts, ['account', 'accounts']);
   $app.querySelector('#refresh').addEventListener('click', () => viewAdmin());
+  loadUpdateLog();
+}
+
+// Last run of scripts/update.sh (nightly cron or by hand): summary, full log, previous runs
+const UPDATE_STATUS = {
+  ok: ['ok', '✅ Up to date'], warning: ['warn', '⚠️ Done with warnings'],
+  failed: ['fail', '❌ Failed'], running: ['run', '⏳ Running'],
+};
+const MODE_LABEL = { cron: 'Nightly (cron)', manuel: 'By hand' };
+const when = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+const dur = (s) => (s === null || s === undefined ? '—' : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`);
+function logLineClass(l) {
+  if (/^\[[^\]]+\] =====/.test(l)) return 'll-head';
+  const m = l.match(/^\[[^\]]+\] (OK|WARN|FAIL|RUN)\b/);
+  if (m) return `ll-${m[1].toLowerCase()}`;
+  if (/^\[[^\]]+\] (Termine|Abandon)/.test(l)) return 'll-head';
+  return 'll-out';
+}
+async function loadUpdateLog() {
+  const box = $app.querySelector('#update-log');
+  if (!box) return;
+  let d;
+  try {
+    const res = await fetch('/api/admin/update-log', { credentials: 'same-origin' });
+    if (!res.ok) throw new Error();
+    d = await res.json();
+  } catch {
+    box.innerHTML = '<div class="card empty"><b>Could not load the update log</b></div>';
+    return;
+  }
+  if (!d.available || !d.last) {
+    box.innerHTML = `<div class="card empty"><b>No update yet</b>The log <code>${esc(d.path)}</code> ${d.available ? 'has no run' : 'does not exist'} yet: run <code>/root/update.sh</code> once.</div>`;
+    return;
+  }
+  const L = d.last;
+  const [cls, label] = UPDATE_STATUS[L.status] || UPDATE_STATUS.failed;
+  const issues = [...L.fails.map((t) => ['fail', t]), ...L.warnings.map((t) => ['warn', t])];
+  box.innerHTML = `
+    <div class="card update-card">
+      <div class="update-head">
+        <span class="update-badge ub-${cls}">${label}</span>
+        <span><b>${when(L.started)}</b> <span class="muted">· ${esc(MODE_LABEL[L.mode] || 'Unknown')} · ${dur(L.duration)}${L.version ? ` · version <code>${esc(L.version)}</code>` : ''}</span></span>
+        <button class="btn btn-sm" id="update-refresh" type="button">Reload</button>
+      </div>
+      ${issues.length ? `<ul class="update-issues">${issues.map(([c, t]) => `<li class="ll-${c}">${esc(t)}</li>`).join('')}</ul>` : ''}
+      <details class="update-details"${L.status !== 'ok' ? ' open' : ''}>
+        <summary>Full log <span class="muted">(${nf(L.lines.length)} lines)</span></summary>
+        <pre class="update-log">${L.lines.map((l) => `<span class="${logLineClass(l)}">${esc(l.replace(/^\[\d{4}-\d\d-\d\d (\d\d:\d\d:\d\d)\]/, '$1'))}</span>`).join('\n')}</pre>
+      </details>
+    </div>
+    ${d.history.length ? `<div class="card table-wrap update-history"><table>
+      <thead><tr><th>Previous runs</th><th>Result</th><th class="hide-sm">Started by</th><th class="num">Duration</th></tr></thead>
+      <tbody>${d.history.map((h) => { const [c, t] = UPDATE_STATUS[h.status] || UPDATE_STATUS.failed; return `<tr>
+        <td>${when(h.started)}</td><td><span class="update-badge ub-${c}">${t}</span>${h.warnings.length ? ` <span class="muted small hide-sm">${h.warnings.length} warning${h.warnings.length > 1 ? 's' : ''}</span>` : ''}</td>
+        <td class="hide-sm muted">${esc(MODE_LABEL[h.mode] || 'Unknown')}</td><td class="num muted">${dur(h.duration)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
+  const pre = box.querySelector('.update-log');
+  if (pre) pre.scrollTop = pre.scrollHeight; // the end of the run (result) first
+  box.querySelector('#update-refresh').addEventListener('click', () => loadUpdateLog());
 }
 
 // ---------- Start ----------

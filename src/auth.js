@@ -135,6 +135,13 @@ function mount(app) {
     res.json({ ...store.adminStats(), storage: require('./storage').info() });
   });
 
+  // Log of the last server/site update (scripts/update.sh, cron or by hand)
+  app.get('/api/admin/update-log', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!isAdmin(req.user)) return res.status(404).json({ error: 'Not found' });
+    res.json(require('./updateLog').latest());
+  });
+
   // All account changes: logged in + same origin
   const guard = (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: 'Please log in with Discord.' });

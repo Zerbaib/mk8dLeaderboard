@@ -59,6 +59,9 @@ curl -fsSL https://raw.githubusercontent.com/Zerbaib/mk8dLeaderboard/main/script
 chmod +x /root/update.sh && /root/update.sh
 ```
 
+Every run (nightly cron or by hand) is written to `/var/log/mk8dxtimes-update.log`. The admin page shows the last
+run (result, warnings, full log) and the previous ones; set `UPDATE_LOG` in `.env` if the log is somewhere else.
+
 ### Keep it running (systemd)
 
 Run the site as a service rather than in an SSH session, so it restarts by itself after a crash or a reboot
