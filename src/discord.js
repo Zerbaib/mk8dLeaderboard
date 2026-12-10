@@ -11,6 +11,7 @@ const webhook = require('./webhook');
 const social = require('./social');
 const eventsBot = require('./eventsBot');
 const { COUNTRY_BY_CODE, REGION_BY_ID } = require('./countries');
+const E = require('./embeds');
 
 const TOKEN = process.env.DISCORD_TOKEN;
 const CHANNEL_ID = process.env.DISCORD_CHANNEL_ID;
@@ -97,12 +98,12 @@ function buildButtons(sub, disabled = false) {
   );
 }
 
-// Sends a direct message to a player; returns false if their DMs are closed
+// Sends a direct message to a player (always as an embed); returns false if their DMs are closed
 async function dm(discordId, content) {
   if (!ready || !discordId) return false;
   try {
     const user = await client.users.fetch(discordId);
-    await user.send(content);
+    await user.send(E.toMessage(content));
     return true;
   } catch {
     return false;
@@ -116,31 +117,41 @@ function notifyOvertaken(sub, ranking) {
   const by = `**${sub.player_name}** ${flag(sub.country)}`;
   const time = store.formatTime(sub.time_ms);
   const link = `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc`;
+  const thumbnail = E.trackImage(sub.track_id);
+  const send = (id, title, color, description) => dm(id, E.card({
+    title, color, description: `${description}\n\n[See the leaderboard](${link})`, url: link, thumbnail, timestamp: true,
+  }));
   for (const e of ranking.passed) {
     if (!e.discord_id || e.discord_id === sub.discord_id) continue;
     const gap = ((e.time_ms - sub.time_ms) / 1000).toFixed(3);
-    let text;
     if (e.oldRank === 1) {
-      text = `⚠️ Your record on ${where} (${store.formatTime(e.time_ms)}) was beaten by ${by} with **${time}** (−${gap} s). Time to take it back!`;
+      send(e.discord_id, '⚠️ Your record was beaten!', E.COLORS.error,
+        `Your record on ${where} (${store.formatTime(e.time_ms)}) was beaten by ${by} with **${time}** (−${gap} s). Time to take it back!`);
     } else if (e.newRank > store.TOP) {
-      text = `📉 ${by} passed you on ${where} with **${time}**: you dropped out of the top ${store.TOP} (now #${e.newRank}).`;
+      send(e.discord_id, `📉 You left the top ${store.TOP}`, E.COLORS.alert,
+        `${by} passed you on ${where} with **${time}**: you dropped out of the top ${store.TOP} (now #${e.newRank}).`);
     } else {
-      text = `📉 ${by} passed you on ${where} with **${time}** (−${gap} s): you're now **#${e.newRank}** (was #${e.oldRank}).`;
+      send(e.discord_id, '📉 You were passed', E.COLORS.alert,
+        `${by} passed you on ${where} with **${time}** (−${gap} s): you're now **#${e.newRank}** (was #${e.oldRank}).`);
     }
-    dm(e.discord_id, `${text} ${link}`);
   }
   for (const e of ranking.tiedWith) {
     if (!e.discord_id || e.discord_id === sub.discord_id) continue;
-    dm(e.discord_id, ranking.rank === 1
-      ? `🤝 ${by} tied your record on ${where} (${time}). Time to break the tie! ${link}`
-      : `🤝 ${by} tied your time on ${where} (${time}): you now share #${ranking.rank}. ${link}`);
+    send(e.discord_id, ranking.rank === 1 ? '🤝 Your record was tied' : '🤝 Your time was tied', E.COLORS.info, ranking.rank === 1
+      ? `${by} tied your record on ${where} (${time}). Time to break the tie!`
+      : `${by} tied your time on ${where} (${time}): you now share #${ranking.rank}.`);
   }
 }
 
 // Confirms to the player that their verified submission is waiting for a moderator
 function notifyPending(sub) {
-  return dm(sub.discord_id, `⏳ Your time on **${trackLabel(sub)}** is verified and waiting for a moderator. `
-    + "You'll get a DM as soon as it's reviewed.");
+  return dm(sub.discord_id, E.card({
+    title: '⏳ Time waiting for review',
+    color: E.COLORS.warn,
+    description: `Your time on **${trackLabel(sub)}** is verified and waiting for a moderator.\nYou'll get a DM as soon as it's reviewed.`,
+    thumbnail: E.trackImage(sub.track_id),
+    timestamp: true,
+  }));
 }
 
 function trackLabel(sub) {
@@ -195,7 +206,7 @@ async function handleInteraction(interaction) {
   const subId = Number(rawId);
 
   if (!canModerate(interaction)) {
-    await interaction.reply({ content: '⛔ You are not allowed to review submissions.', flags: MessageFlags.Ephemeral });
+    await interaction.reply({ ...E.toMessage('⛔ You are not allowed to review submissions.'), flags: MessageFlags.Ephemeral });
     return;
   }
 
@@ -206,12 +217,12 @@ async function handleInteraction(interaction) {
     try {
       result = store.approveSubmission(subId, reviewer);
     } catch (e) {
-      await interaction.reply({ content: `⚠️ ${e.message}`, flags: MessageFlags.Ephemeral });
+      await interaction.reply({ ...E.toMessage(`⚠️ ${e.message}`), flags: MessageFlags.Ephemeral });
       return;
     }
     const { sub, changed, ranking } = result;
     if (!changed) {
-      await interaction.reply({ content: `This submission has already been reviewed (${LABELS[sub.status]}).`, flags: MessageFlags.Ephemeral });
+      await interaction.reply({ ...E.toMessage(`This submission has already been reviewed (${LABELS[sub.status]}).`), flags: MessageFlags.Ephemeral });
       return;
     }
     await refreshMessage(interaction, sub);
@@ -220,8 +231,17 @@ async function handleInteraction(interaction) {
     let extra = '';
     if (ranking?.rank === 1) extra = ranking.tiedWith.length ? ' 🤝 **You tied the record!**' : ' 🏆 **It is the new record!**';
     else if (ranking) extra = ` 🔥 **You're now #${ranking.rank} on this track!**`;
-    dm(sub.discord_id, `✅ Your time on **${trackLabel(sub)}** has been approved and is now on the leaderboard!${extra} `
-      + `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc`);
+    const trackUrl = `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc`;
+    dm(sub.discord_id, E.card({
+      title: ranking?.rank === 1 && !ranking.tiedWith.length ? '🏆 New record approved!' : '✅ Time approved',
+      color: ranking?.rank === 1 ? E.COLORS.brand : E.COLORS.success,
+      description: `Your time on **${trackLabel(sub)}** has been approved and is now on the leaderboard!${extra}\n\n[See the leaderboard](${trackUrl})`,
+      url: trackUrl,
+      thumbnail: E.trackImage(sub.track_id),
+      // The share image of the time (the same as the Share button on the site)
+      image: E.shareImage(sub.id),
+      timestamp: true,
+    }));
     if (ranking) notifyOvertaken(sub, ranking);
     // Roles right away (verified for a new player, WR / Top 10) for the submitter and the players it overtook
     syncMember(sub.discord_id);
@@ -232,7 +252,7 @@ async function handleInteraction(interaction) {
   if (interaction.isButton() && action === 'reject') {
     const sub = store.getSubmission(subId);
     if (!sub || sub.status !== 'pending') {
-      await interaction.reply({ content: 'This submission has already been reviewed.', flags: MessageFlags.Ephemeral });
+      await interaction.reply({ ...E.toMessage('This submission has already been reviewed.'), flags: MessageFlags.Ephemeral });
       return;
     }
     const modal = new ModalBuilder().setCustomId(`mk8:rejectmodal:${subId}`).setTitle(`Reject submission #${subId}`)
@@ -248,11 +268,18 @@ async function handleInteraction(interaction) {
     const reason = interaction.fields.getTextInputValue('reason')?.trim();
     const { sub, changed } = store.rejectSubmission(subId, reviewer, reason);
     if (!changed) {
-      await interaction.reply({ content: 'This submission has already been reviewed.', flags: MessageFlags.Ephemeral });
+      await interaction.reply({ ...E.toMessage('This submission has already been reviewed.'), flags: MessageFlags.Ephemeral });
       return;
     }
     await refreshMessage(interaction, sub);
-    dm(sub.discord_id, `❌ Your time on **${trackLabel(sub)}** was rejected.${sub.reject_reason ? `\nReason: ${sub.reject_reason}` : ''}`);
+    dm(sub.discord_id, E.card({
+      title: '❌ Time rejected',
+      color: E.COLORS.error,
+      description: `Your time on **${trackLabel(sub)}** was rejected.`,
+      fields: [{ name: 'Reason', value: sub.reject_reason }],
+      thumbnail: E.trackImage(sub.track_id),
+      timestamp: true,
+    }));
   }
 }
 
@@ -291,7 +318,7 @@ const COMMANDS = [
 
 async function handleCommand(interaction) {
   if (interaction.commandName === 'event') { await eventsBot.handle(interaction); return; }
-  const ephemeral = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
+  const ephemeral = (content) => interaction.reply({ ...E.toMessage(content), flags: MessageFlags.Ephemeral });
 
   if (interaction.commandName === 'verif') {
     const { user } = interaction;
@@ -300,13 +327,16 @@ async function handleCommand(interaction) {
       await ephemeral(`⏳ Please wait ${result.cooldown} s before asking for a new code.`);
       return;
     }
-    const text = `🔐 Your verification code: **${result.code}**\n`
-      + `Enter it on the website within ${result.minutes} minutes to confirm your submission. Never share this code.`;
-    if (await dm(user.id, text)) {
+    const codeCard = (note) => E.card({
+      title: '🔐 Your verification code',
+      color: E.COLORS.info,
+      description: `# \`${result.code}\`\nEnter it on the website within **${result.minutes} minutes** to confirm your submission. Never share this code.${note || ''}`,
+    });
+    if (await dm(user.id, codeCard())) {
       await ephemeral('📩 I sent you a 6-digit code by DM. Enter it on the website.');
     } else {
       // DMs closed: show the code only to this user
-      await ephemeral(`${text}\n\n_(I couldn't DM you: your direct messages are closed for this server.)_`);
+      await ephemeral(codeCard("\n\n_(I couldn't DM you: your direct messages are closed for this server.)_"));
     }
     return;
   }
@@ -384,7 +414,7 @@ async function handleCommand(interaction) {
       else if (role.managed) note = ' ⚠️ managed role (integration), cannot be given';
       lines.push(`• ${ROLE_LABELS[key]} → ${role ? `"${role.name}"` : `\`${roleId}\``}: should have ${want ? '✅' : '—'}, has ${has ? '✅' : '—'}${note}`);
     }
-    await interaction.editReply(lines.join('\n'));
+    await interaction.editReply(E.toMessage({ title: `🔎 Roles check — ${target.username}`, color: E.COLORS.info, description: lines.join('\n') }));
     return;
   }
 
@@ -397,7 +427,7 @@ async function handleCommand(interaction) {
     if (!membersIntent) { await ephemeral('⚠️ The "Server Members Intent" is not enabled for the bot: roles cannot be synced.'); return; }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const r = await syncRoles();
-    await interaction.editReply(`🔄 Roles updated: ${r.summary}`);
+    await interaction.editReply(E.toMessage({ title: '🔄 Roles updated', color: E.COLORS.success, description: r.summary }));
   }
 }
 
@@ -516,7 +546,7 @@ async function start(withMembers = true) {
     handleInteraction(interaction).catch((err) => {
       console.error('[discord] Interaction error:', err);
       if (interaction.isRepliable() && !interaction.replied) {
-        interaction.reply({ content: '⚠️ Something went wrong.', flags: MessageFlags.Ephemeral }).catch(() => {});
+        interaction.reply({ ...E.toMessage('⚠️ Something went wrong.'), flags: MessageFlags.Ephemeral }).catch(() => {});
       }
     });
   });

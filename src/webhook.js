@@ -1,6 +1,7 @@
 // Announces new records and top 10 times on a Discord webhook (DISCORD_RECORDS_WEBHOOK_URL)
 const store = require('./db');
 const { COUNTRY_BY_CODE } = require('./countries');
+const E = require('./embeds');
 
 const WEBHOOK_URL = process.env.DISCORD_RECORDS_WEBHOOK_URL;
 const SITE_NAME = process.env.SITE_NAME || 'MK8DX Times';
@@ -65,7 +66,12 @@ function buildPayload(sub, ranking, { test = false } = {}) {
     timestamp: new Date().toISOString(),
   };
   if (PUBLIC_URL) embed.url = `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc`;
-  if (IS_PUBLIC) embed.thumbnail = { url: `${PUBLIC_URL}/logo.png` };
+  if (IS_PUBLIC) {
+    // Track image as thumbnail (logo without one), share image of the time as the big image
+    embed.thumbnail = { url: E.trackImage(sub.track_id) || `${PUBLIC_URL}/logo.png` };
+    const image = sub.id && !test ? E.shareImage(sub.id) : null;
+    if (image) embed.image = { url: image };
+  }
 
   return {
     username: SITE_NAME,

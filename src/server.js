@@ -6,6 +6,7 @@ const express = require('express');
 const multer = require('multer');
 const store = require('./db');
 const discord = require('./discord');
+const E = require('./embeds');
 const webhook = require('./webhook');
 const createPages = require('./pages');
 const trackImages = require('./trackImages');
@@ -114,6 +115,7 @@ const scanTrackImages = () => {
 scanTrackImages();
 setInterval(scanTrackImages, 2 * 60 * 1000).unref();
 const pages = createPages(META);
+require('./embeds').setPageImageResolver((p) => pages.ogUrl(p));
 app.get('/api/meta', (req, res) => res.json(META));
 
 // ---------- Search engines ----------
@@ -189,11 +191,21 @@ async function privateBoardsEnded() {
     const track = TRACK_BY_ID[b.track_id];
     const medal = ['🥇', '🥈', '🥉'];
     const podium = pb.standings.slice(0, 3).map((r, i) => `${medal[i]} **${r.name}** — ${store.formatTime(r.time_ms)}`).join('\n');
-    const text = `🏁 Your private leaderboard **${b.title}** (${track ? track.name : b.track_id} ${b.cc}cc) is over!\n`
-      + `${podium || 'No approved time.'}\n${pb.participants} participant${pb.participants === 1 ? '' : 's'}`
-      + `${pb.pending ? ` · ${pb.pending} time${pb.pending === 1 ? '' : 's'} still waiting for a moderator: the standings can still change` : ''}.\n`
-      + `${LEGAL.siteUrl}/private/${b.code}`;
-    await discord.dm(b.owner_discord_id, text);
+    const link = `${LEGAL.siteUrl}/private/${b.code}`;
+    await discord.dm(b.owner_discord_id, E.card({
+      title: `🏁 Your private leaderboard is over: ${b.title}`,
+      color: E.COLORS.brand,
+      url: link,
+      description: `**${track ? track.name : b.track_id} ${b.cc}cc**\n\n${podium || 'No approved time.'}\n\n[See the final standings](${link})`,
+      fields: [
+        { name: 'Participants', value: String(pb.participants), inline: true },
+        pb.pending ? { name: 'Still waiting for a moderator', value: `${pb.pending} time${pb.pending === 1 ? '' : 's'}: the standings can still change`, inline: true } : null,
+      ],
+      thumbnail: E.trackImage(b.track_id),
+      // Preview image of the private page (winner and podium)
+      image: E.pageImage(`/private/${b.code}`),
+      timestamp: true,
+    }));
   }
 }
 setInterval(() => privateBoardsEnded().catch((e) => console.error('[private]', e.message)), 60 * 1000).unref();

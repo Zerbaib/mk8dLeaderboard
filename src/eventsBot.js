@@ -4,6 +4,7 @@ const {
 } = require('discord.js');
 const ev = require('./events');
 const { TRACKS, TRACK_BY_ID } = require('./tracks');
+const E = require('./embeds');
 
 const ANNOUNCE_CHANNEL_ID = process.env.DISCORD_ANNOUNCE_CHANNEL_ID;
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
@@ -15,6 +16,9 @@ const invitesCache = new Map(); // code -> { uses, inviterId }
 
 const unix = (sql) => Math.floor(ev.toMs(sql) / 1000);
 const eventUrl = (e) => (PUBLIC_URL ? `${PUBLIC_URL}/events/${e.id}` : null);
+// Images of a contest: preview image of its page, track image for a Track of the Week
+const eventImage = (e) => E.pageImage(`/events/${e.id}`) || E.trackImage(e.track_id);
+const eventThumb = (e) => (e.track_id ? E.trackImage(e.track_id) : null);
 const canManageEvents = (i) => i.memberPermissions?.has(PermissionFlagsBits.ManageGuild) || ADMINS.includes(i.user.id);
 
 const EVENT_COMMAND = new SlashCommandBuilder().setName('event')
@@ -73,6 +77,8 @@ function startEmbed(e) {
     )
     .setFooter({ text: `Contest #${e.id} · Rules: ${PUBLIC_URL || ''}/events/rules` });
   if (eventUrl(e)) embed.setURL(eventUrl(e));
+  const image = eventImage(e);
+  if (image) embed.setImage(image);
   return embed;
 }
 
@@ -89,6 +95,8 @@ function resultsEmbed(e, result) {
     .setDescription(`${description}\n\nWinners receive a private message with their unique winning code.`)
     .setFooter({ text: `Contest #${e.id}` });
   if (eventUrl(e)) embed.setURL(eventUrl(e));
+  const image = eventImage(e);
+  if (image) embed.setImage(image);
   return embed;
 }
 
@@ -131,17 +139,33 @@ async function finalize(id) {
   await announce(resultsEmbed(e, result));
   const place = ['1st', '2nd', '3rd'];
   for (const w of result.winners) {
-    const ok = await ctx.dm(w.discord_id, `🏆 **Congratulations!** You won the contest **${e.title}** (${e.type === 'countries' ? `top contributor of ${w.countryWinner}` : `${place[w.rank - 1]} place`}).\n`
-      + `Prize: **${e.prize}**\n\nYour unique winning code: **\`${w.code}\`**\n`
-      + 'Keep it private: send it to the organizer within 30 days (reply here or contact a server admin) to receive your prize. '
-      + `Rules: ${PUBLIC_URL}/events/rules`);
+    const ok = await ctx.dm(w.discord_id, E.card({
+      title: '🏆 Congratulations!',
+      color: E.COLORS.brand,
+      description: `You won the contest **${e.title}** (${e.type === 'countries' ? `top contributor of ${w.countryWinner}` : `${place[w.rank - 1]} place`}).`,
+      fields: [
+        { name: 'Prize', value: `**${e.prize}**` },
+        { name: 'Your unique winning code', value: `**\`${w.code}\`**` },
+        { name: 'How to get your prize', value: `Keep the code private: send it to the organizer within 30 days (reply here or contact a server admin). [Rules](${PUBLIC_URL}/events/rules)` },
+      ],
+      url: eventUrl(e),
+      thumbnail: eventThumb(e),
+      image: E.pageImage(`/events/${e.id}`),
+      timestamp: true,
+    }));
     if (ok) ev.markDmSent(e.id, w.rank);
     w.dmSent = ok;
   }
-  const adminText = `🧾 **Contest #${e.id} — ${e.title}** has ended. Prize: ${e.prize}\n`
-    + (result.winners.length
+  const adminText = E.card({
+    title: `🧾 Contest #${e.id} ended — ${e.title}`,
+    color: E.COLORS.info,
+    url: eventUrl(e),
+    thumbnail: eventThumb(e),
+    fields: [{ name: 'Prize', value: e.prize }],
+    description: (result.winners.length
       ? result.winners.map((w) => `${place[w.rank - 1]}: <@${w.discord_id}> **${w.name}** (${w.country || '—'}) · ${w.display} · code \`${w.code}\` · DM ${w.dmSent ? 'sent' : '**NOT delivered** (DMs closed)'}`).join('\n')
-      : 'No eligible participant.');
+      : 'No eligible participant.'),
+  });
   for (const admin of ADMINS) await ctx.dm(admin, adminText);
   const roleHolders = [...result.winners.map((w) => w.discord_id), ...result.honour.map((h) => h.discord_id)].filter(Boolean);
   await giveWinnerRoles(e, [...new Set(roleHolders)]);
@@ -154,9 +178,10 @@ async function tick() {
   const { toClose, toFinalize } = ev.dueEvents();
   for (const e of toClose) {
     ev.setReviewing(e.id);
-    await announce(new EmbedBuilder().setTitle(`⏱️ Submissions closed — ${e.title}`).setColor(ROLE_COLORS[e.type])
-      .setDescription(`Moderators are checking the last times. Results <t:${unix(e.results_at)}:R>.`)
-      .setFooter({ text: `Contest #${e.id}` }));
+    await announce(E.card({
+      title: `⏱️ Submissions closed — ${e.title}`, color: ROLE_COLORS[e.type], url: eventUrl(e), thumbnail: eventThumb(e),
+      description: `Moderators are checking the last times. Results <t:${unix(e.results_at)}:R>.`, footer: `Contest #${e.id}`,
+    }));
   }
   for (const e of toFinalize) await finalize(e.id);
   // Automatic Track of the Week: the next one starts as soon as the previous one closes
@@ -194,7 +219,7 @@ async function onMemberJoin(member) {
 
 // ---------- Command ----------
 async function handle(interaction) {
-  const reply = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
+  const reply = (content) => interaction.reply({ ...E.toMessage(content), flags: MessageFlags.Ephemeral });
   if (!canManageEvents(interaction)) { await reply('⛔ Only admins (Manage Server permission) can manage contests.'); return; }
   const sub = interaction.options.getSubcommand();
 
@@ -225,12 +250,12 @@ async function handle(interaction) {
   if (sub === 'status') {
     const active = ev.activeEvents();
     const autoLine = `🔁 Automatic Track of the Week: **${ev.autoTrackEnabled() ? 'on' : 'off'}**`;
-    if (!active.length) { await reply(`No contest running.\n${autoLine}`); return; }
-    const lines = active.map((e) => {
-      const top = ev.standings(e).slice(0, 3).map((r, i) => `${i + 1}. ${r.name || 'Discord member'} (${r.display})`).join(' · ') || 'no participant yet';
-      return `**#${e.id} ${e.title}** — ${e.status === 'running' ? `ends <t:${unix(e.ends_at)}:R>` : `results <t:${unix(e.results_at)}:R>`}\n${top}`;
+    if (!active.length) { await reply({ title: '📋 Contests', color: E.COLORS.info, description: `No contest running.\n${autoLine}` }); return; }
+    const fields = active.map((e) => {
+      const top = ev.standings(e).slice(0, 3).map((r, i) => `${i + 1}. ${r.name || 'Discord member'} (${r.display})`).join('\n') || 'no participant yet';
+      return { name: `#${e.id} ${e.title}`, value: `${e.status === 'running' ? `Ends <t:${unix(e.ends_at)}:R>` : `Results <t:${unix(e.results_at)}:R>`}\n${top}` };
     });
-    await reply(`${lines.join('\n\n')}\n\n${autoLine}`);
+    await reply({ title: '📋 Running contests', color: E.COLORS.info, description: autoLine, fields });
     return;
   }
   const id = interaction.options.getInteger('id', true);
@@ -247,14 +272,14 @@ async function handle(interaction) {
     if (e.status === 'running') ev.closeEvent(id);
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const r = await finalize(id);
-    await interaction.editReply(r ? `🏆 Contest #${id} drawn: ${r.winners.map((w) => w.name).join(', ') || 'no eligible participant'}. Codes sent to the winners and to the admins.` : '⚠️ Could not draw this contest.');
+    await interaction.editReply(E.toMessage(r ? `🏆 Contest #${id} drawn: ${r.winners.map((w) => w.name).join(', ') || 'no eligible participant'}. Codes sent to the winners and to the admins.` : '⚠️ Could not draw this contest.'));
     return;
   }
   if (sub === 'cancel') {
     const e = ev.cancelEvent(id);
     if (!e) { await reply('⚠️ No running contest with this number.'); return; }
-    await announce(new EmbedBuilder().setTitle(`❌ Contest cancelled — ${e.title}`).setColor(0xe5352b).setFooter({ text: `Contest #${e.id}` }));
-    await reply(`Contest #${id} cancelled.`);
+    await announce(E.card({ title: `❌ Contest cancelled — ${e.title}`, color: 0xe5352b, thumbnail: eventThumb(e), footer: `Contest #${e.id}` }));
+    await reply(`🗑️ Contest #${id} cancelled.`);
   }
 }
 

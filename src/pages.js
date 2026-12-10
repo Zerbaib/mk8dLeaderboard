@@ -207,5 +207,16 @@ Sitemap: ${base}/sitemap.xml
     return og.image(og.specFor(resolved.route, resolved.data, p, RL, meta));
   }
 
-  return { resolve, html, sitemap, robots, R, Rs, ogImage };
+  // Address (path) of the preview image of a page, or null: used by the Discord bot to put it in its embeds
+  function ogUrl(pathname) {
+    if (!og.enabled) return null;
+    const resolved = resolve(pathname, '');
+    if (resolved.status !== 200 || resolved.redirect) return null;
+    const RL = Rs[langOf(resolved.route)];
+    const p = RL.page(resolved.route, resolved.data);
+    if (p.noindex && !p.og) return null;
+    return og.urlFor(RL.canonicalPath(resolved.route), og.specFor(resolved.route, resolved.data, p, RL, meta));
+  }
+
+  return { resolve, html, sitemap, robots, R, Rs, ogImage, ogUrl };
 };
