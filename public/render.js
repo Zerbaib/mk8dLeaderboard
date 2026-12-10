@@ -421,7 +421,13 @@
       };
     }
 
-    function player(route, { player: p, records, history = [] }) {
+    // MKCentral badge: link to the MKC profile (found from the player's Discord account) and team
+    const mkcBadge = (m) => (m ? `<div class="mkc-line">
+        <a class="mkc-badge" href="${esc(m.url)}" target="_blank" rel="noopener" title="${tr('MKCentral profile', 'Profil MKCentral')}"><span class="mkc-logo">MKC</span>${esc(m.name)}</a>
+        ${m.team ? `<a class="mkc-team" href="${esc(m.team.url)}" target="_blank" rel="noopener" title="${tr('Team on MKCentral', 'Équipe sur MKCentral')}">${m.team.tag ? `<b>${esc(m.team.tag)}</b>` : ''}${esc(m.team.name)}</a>` : ''}
+      </div>` : '');
+
+    function player(route, { player: p, records, history = [], mkc = null }) {
       const { cc } = route;
       const list = records.filter((r) => r.cc === cc);
       const pts = list.reduce((a, r) => a + r.points, 0);
@@ -442,7 +448,7 @@
         html: `
     <div class="page-head"><div class="profile-head">
         <div class="avatar" aria-hidden="true">${esc(p.name[0].toUpperCase())}</div>
-        <div><h1>${esc(p.name)}</h1><p>${flag(p.country)}${esc(countryName(p.country))} · ${esc(regionName(p.region))}</p></div>
+        <div><h1>${esc(p.name)}</h1><p>${flag(p.country)}${esc(countryName(p.country))} · ${esc(regionName(p.region))}</p>${mkcBadge(mkc)}</div>
       </div>${ccToggle(cc, (c) => url.player(p.name, c))}</div>
     <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
       <div class="card stat"><b>${num(pts)}</b><span>${tr(`${cc}cc points`, `points en ${cc}cc`)}</span></div>
@@ -706,6 +712,7 @@
       <li>an optional comment;</li>
       <li>your <b>Discord user ID and username</b>, when you confirm the submission with <code>/verif</code>;</li>
       <li>if you <b>log in with Discord</b>: your Discord user ID, username and avatar. We never receive your email address or password, and we do not keep the access token Discord gives us. While you are logged in, we also record the time of your last activity on the Site (at most once a minute), used only for the Site's internal statistics (e.g. number of players online) and deleted with your session;</li>
+      <li>if your Discord account is linked to a public profile on <b>MKCentral</b> (mkcentral.com): the public information of that profile (MKCentral player name, country and team), refreshed every 7 days;</li>
       <li>the date of submission, and the review result (approved/rejected, moderator name, optional reason).</li>
       <li>if you take part in a <a href="/events">contest</a>: when you join our Discord server, the invite link you used and who created it (to count the invitations), and, if you win, your winning code and the payment details you send us to receive the prize (deleted once the prize is paid, except where the law requires keeping a proof of payment).</li>
     </ul>
@@ -717,14 +724,17 @@
       <tbody>
         <tr><td>Reviewing your submission and publishing it on the leaderboards</td><td>Performance of the service you request by accepting the Terms of Use (Art. 6(1)(b) GDPR)</td></tr>
         <tr><td>Checking that you own your player name (Discord verification) and sending you notifications by Discord direct message (review status, overtaken in a top 10)</td><td>Performance of the service you request (Art. 6(1)(b) GDPR) and our legitimate interest in preventing impersonation (Art. 6(1)(f) GDPR)</td></tr>
+        <tr><td>Showing a link to your public MKCentral profile and team on your player page, and pre-filling your player name and country when you create your account</td><td>Our legitimate interest in connecting the Site with the competitive community (Art. 6(1)(f) GDPR)</td></tr>
         <tr><td>Preventing spam and abuse</td><td>Our legitimate interest in keeping the Site working (Art. 6(1)(f) GDPR)</td></tr>
         <tr><td>Answering your requests</td><td>Our legitimate interest / legal obligations</td></tr>
       </tbody></table></div>
     <h2>4. What is public</h2>
     <p>Once a time is approved, the following are <b>publicly visible</b> on the Site: player name, country and world region, times, rankings, points and proof (link or file). Rejected and pending submissions are never public. The link between your player name and your Discord account is <b>not</b> displayed on the Site; it is only visible to the moderators.</p>
+    <p>If your Discord account is linked to a public MKCentral profile, your player page also shows a link to it, with your MKCentral name and team.</p>
     <h2>5. Who receives your data</h2>
     <ul>
       <li><b>Moderators</b>: each submission is sent, with the Discord account that confirmed it, to a private channel of our Discord server, where volunteer moderators review it. Our Discord bot also sends you direct messages: your verification code, confirmation that your time is waiting for review, the result of the review, and a notice when someone overtakes or ties you in the top 10 of a track. Discord is operated by Discord Inc. (United States); data transferred to it is covered by the EU-US Data Privacy Framework and/or the European Commission's Standard Contractual Clauses. See <a href="https://discord.com/privacy" target="_blank" rel="noopener">Discord's privacy policy</a>.</li>
+      <li><b>MKCentral</b> (mkcentral.com): to find your public MKCentral profile, the Site sends your Discord user ID to the public MKCentral registry, and nothing else. If you have no visible profile there, nothing is shown.</li>
       <li><b>Our hosting provider</b>: ${v(L.hostName)}, which stores the Site and its database.</li>
     </ul>
     <p>Your data is never sold or used for advertising.</p>

@@ -531,3 +531,13 @@ body.modal-open { overflow: hidden; }
   table.stack td.nolabel::before { content: none; }
   table.stack .update-badge { white-space: normal; }
 }
+
+/* MKCentral badge (player page) */
+.mkc-line { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mkc-badge, .mkc-team { display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px 3px 3px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  color: var(--text); text-decoration: none; background: var(--card-2); box-shadow: inset 0 0 0 1px var(--line); }
+.mkc-team { padding-left: 10px; color: var(--muted); }
+.mkc-team b { color: var(--text); }
+.mkc-badge:hover, .mkc-team:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+.mkc-logo { display: inline-block; padding: 2px 7px; border-radius: 999px; font: 400 11px 'Russo One', sans-serif; letter-spacing: .04em; color: #111; background: var(--yellow); }
+.mkc-hint { display: flex; align-items: center; gap: 8px; margin: -4px 0 14px; }

@@ -370,6 +370,7 @@ function purge() {
 }
 purge();
 setInterval(purge, 60 * 60 * 1000).unref();
+require('./mkc').start(); // MKCentral badges: profiles of the players linked to Discord, refreshed every 7 days
 require('./storage').startChecks(); // empties the WAL file every hour, warns when the disk is almost full
 
 // ---------- HTML pages (rendered on the server) ----------
