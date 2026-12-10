@@ -27,7 +27,7 @@ function buildPayload(sub, ranking, { test = false } = {}) {
   const fields = [
     { name: 'Player', value: who({ country: sub.country, name: sub.player_name }), inline: true },
     { name: 'Time', value: `**${time}**`, inline: true },
-    { name: 'Rank', value: `**#${rank}**${tied ? ' (tied)' : ''} / ${total}`, inline: true },
+    { name: 'Rank', value: `${rank <= 3 ? `${E.medal(rank)} ` : ''}**#${rank}**${tied ? ' (tied)' : ''} / ${total}`, inline: true },
   ];
   if (isRecord) {
     if (previousRecord) {
@@ -47,7 +47,8 @@ function buildPayload(sub, ranking, { test = false } = {}) {
     if (tied) fields.push({ name: 'Tied with', value: tiedWith.map(who).join(', ') });
   }
   if (passed.length && !(isRecord && !tied && passed.length === 1 && passed[0].oldRank === 1)) {
-    const list = passed.slice(0, 5).map((e) => `${who(e)} (#${e.oldRank} → #${e.newRank})`);
+    // Blue shell for the overtaken leader, red shell for the other top 10 players who fall
+    const list = passed.slice(0, 5).map((e) => `${E.em(e.oldRank === 1 ? 'blueShell' : 'redShell')} ${who(e)} (#${e.oldRank} → #${e.newRank})`);
     if (passed.length > 5) list.push(`and ${passed.length - 5} more`);
     fields.push({ name: 'Overtook', value: list.join('\n') });
   }
@@ -58,8 +59,13 @@ function buildPayload(sub, ranking, { test = false } = {}) {
   if (isRecord) title = `${tied ? '🤝 Record tied' : '🏆 New record'} — ${trackName} ${sub.cc}cc`;
   else title = `🔥 New top ${store.TOP} time — #${rank} on ${trackName} ${sub.cc}cc`;
 
+  // First line: the track with the class emoji, and a blue shell when the leader is overtaken by another player
+  const leaderHit = isRecord && !tied && previousRecord && previousRecord.name.toLowerCase() !== sub.player_name.toLowerCase();
+  const description = `**${trackName}** ${E.cc(sub.cc)}`
+    + (leaderHit ? `\n${E.em('blueShell')} **${sub.player_name}** takes first place from **${previousRecord.name}**!` : '');
   const embed = {
     title: `${test ? '[TEST] ' : ''}${title}`,
+    description,
     color: isRecord ? (tied ? 0x2d8cff : 0xffc928) : 0xff8a00,
     fields,
     footer: { text: `${track ? track.cup : ''} • ${COUNTRY_BY_CODE[sub.country]?.name || sub.country}` },

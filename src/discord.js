@@ -57,7 +57,7 @@ function buildEmbed(sub) {
     .addFields(
       { name: 'Player', value: sub.player_name, inline: true },
       { name: 'Time', value: `**${store.formatTime(sub.time_ms)}**`, inline: true },
-      { name: 'Class', value: `${sub.cc}cc`, inline: true },
+      { name: 'Class', value: E.cc(sub.cc), inline: true },
       { name: 'Country', value: `${flag(sub.country)} ${country ? country.name : sub.country}`, inline: true },
       { name: 'Region', value: REGION_BY_ID[country?.region]?.name || '—', inline: true },
       { name: 'Cup', value: track ? track.cup : '—', inline: true },
@@ -113,7 +113,7 @@ async function dm(discordId, content) {
 // Tells the top 10 players overtaken (or tied) by a new time
 function notifyOvertaken(sub, ranking) {
   const track = store.TRACK_BY_ID[sub.track_id];
-  const where = `**${track ? track.name : sub.track_id} ${sub.cc}cc**`;
+  const where = `**${track ? track.name : sub.track_id}** ${E.cc(sub.cc)}`;
   const by = `**${sub.player_name}** ${flag(sub.country)}`;
   const time = store.formatTime(sub.time_ms);
   const link = `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc`;
@@ -121,18 +121,21 @@ function notifyOvertaken(sub, ranking) {
   const send = (id, title, color, description) => dm(id, E.card({
     title, color, description: `${description}\n\n[See the leaderboard](${link})`, url: link, thumbnail, timestamp: true,
   }));
+  const blue = E.em('blueShell'); const red = E.em('redShell');
   for (const e of ranking.passed) {
     if (!e.discord_id || e.discord_id === sub.discord_id) continue;
     const gap = ((e.time_ms - sub.time_ms) / 1000).toFixed(3);
     if (e.oldRank === 1) {
-      send(e.discord_id, '⚠️ Your record was beaten!', E.COLORS.error,
-        `Your record on ${where} (${store.formatTime(e.time_ms)}) was beaten by ${by} with **${time}** (−${gap} s). Time to take it back!`);
+      // The leader was overtaken: blue shell
+      send(e.discord_id, 'Your record was beaten!', E.COLORS.error,
+        `${blue} Your record on ${where} (${store.formatTime(e.time_ms)}) was beaten by ${by} with **${time}** (−${gap} s). Time to take it back!`);
     } else if (e.newRank > store.TOP) {
-      send(e.discord_id, `📉 You left the top ${store.TOP}`, E.COLORS.alert,
-        `${by} passed you on ${where} with **${time}**: you dropped out of the top ${store.TOP} (now #${e.newRank}).`);
+      // A top 10 player (not the leader) falls: red shell
+      send(e.discord_id, `You left the top ${store.TOP}`, E.COLORS.alert,
+        `${red} ${by} passed you on ${where} with **${time}**: you dropped out of the top ${store.TOP} (now #${e.newRank}).`);
     } else {
-      send(e.discord_id, '📉 You were passed', E.COLORS.alert,
-        `${by} passed you on ${where} with **${time}** (−${gap} s): you're now **#${e.newRank}** (was #${e.oldRank}).`);
+      send(e.discord_id, 'You were passed', E.COLORS.alert,
+        `${red} ${by} passed you on ${where} with **${time}** (−${gap} s): you're now ${E.medal(e.newRank)} (was ${E.medal(e.oldRank)}).`);
     }
   }
   for (const e of ranking.tiedWith) {
@@ -156,7 +159,7 @@ function notifyPending(sub) {
 
 function trackLabel(sub) {
   const track = store.TRACK_BY_ID[sub.track_id];
-  return `${track ? track.name : sub.track_id} ${sub.cc}cc (${store.formatTime(sub.time_ms)})`;
+  return `${track ? track.name : sub.track_id}** ${E.cc(sub.cc)} **(${store.formatTime(sub.time_ms)})`;
 }
 
 async function notifySubmission(sub) {
@@ -229,8 +232,12 @@ async function handleInteraction(interaction) {
     // A time entering the top 10 is announced, and the players it overtakes are notified
     if (ranking) { webhook.announceRecord(sub, ranking); social.announceRecord(sub, ranking); }
     let extra = '';
-    if (ranking?.rank === 1) extra = ranking.tiedWith.length ? ' 🤝 **You tied the record!**' : ' 🏆 **It is the new record!**';
-    else if (ranking) extra = ` 🔥 **You're now #${ranking.rank} on this track!**`;
+    if (ranking?.rank === 1) {
+      const tookIt = !ranking.tiedWith.length && ranking.previousRecord
+        && ranking.previousRecord.name.toLowerCase() !== sub.player_name.toLowerCase();
+      extra = ranking.tiedWith.length ? `\n🤝 **You tied the record!** ${E.medal(1)}`
+        : `\n${tookIt ? `${E.em('blueShell')} ` : ''}**It is the new record!** ${E.medal(1)}`;
+    } else if (ranking) extra = `\n🔥 **You're now ${E.medal(ranking.rank)} on this track!**`;
     const trackUrl = `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc`;
     dm(sub.discord_id, E.card({
       title: ranking?.rank === 1 && !ranking.tiedWith.length ? '🏆 New record approved!' : '✅ Time approved',
@@ -387,6 +394,7 @@ async function handleCommand(interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
       const emoji = await interaction.guild.emojis.create({ attachment: src.url, name, reason: `/emoji by ${interaction.user.username}` });
+      loadServerEmojis();
       await interaction.editReply(E.toMessage({
         title: '✅ Emoji added',
         color: E.COLORS.success,
@@ -554,6 +562,17 @@ function scheduleRoleSync() {
   setInterval(check, 60 * 60 * 1000).unref();
 }
 
+// Custom emojis of the server used in the messages (blueShell, redShell, first, second, third, coin, 150, 200)
+async function loadServerEmojis() {
+  try {
+    const guild = await getGuild();
+    const list = await guild.emojis.fetch();
+    E.setServerEmojis(new Map([...list.values()].filter((e) => e.available !== false).map((e) => [e.name.toLowerCase(), e.toString()])));
+  } catch (e) {
+    console.error('[discord] Could not read the server emojis:', e.message);
+  }
+}
+
 // Sends the verified submissions that arrived while the bot was offline
 async function sendBacklog() {
   const subs = store.unsentSubmissions();
@@ -589,6 +608,8 @@ async function start(withMembers = true) {
     sendBacklog().catch((e) => console.error('[discord] Could not send waiting submissions:', e.message));
     scheduleRoleSync();
     eventsBot.init({ client, getGuild, dm });
+    loadServerEmojis();
+    setInterval(loadServerEmojis, 10 * 60 * 1000).unref();
   });
   // Someone joins the server: if they already have an account on the site, they get their roles right away
   client.on(Events.GuildMemberAdd, (member) => { syncMember(member.id); });

@@ -34,6 +34,21 @@ function pageImage(pathname) {
   try { return absolute(pageImageResolver(pathname)); } catch { return null; }
 }
 
+// Custom emojis of the server (blueShell, redShell, first, second, third, coin, 150, 200), filled by discord.js.
+// Custom emojis only show in the description and the field values of an embed (not in titles, field names or footers).
+const FALLBACK = {
+  blueshell: '🔵', redshell: '🔴', first: '🥇', second: '🥈', third: '🥉', coin: '🪙',
+};
+let serverEmojis = new Map(); // lowercase name -> '<:name:id>'
+const setServerEmojis = (map) => { serverEmojis = map; };
+function em(name) {
+  return serverEmojis.get(String(name).toLowerCase()) || FALLBACK[String(name).toLowerCase()] || '';
+}
+// "150cc" with the emoji of the class when the server has it
+const cc = (value) => (serverEmojis.has(String(value)) ? `${em(value)}` : `${value}cc`);
+// Medal of a place (1, 2, 3), or "#4"
+const medal = (rank) => ({ 1: em('first'), 2: em('second'), 3: em('third') }[rank] || `**#${rank}**`);
+
 // Color guessed from the first emoji of a text (for the short replies)
 function colorOf(text) {
   const s = String(text || '').trim();
@@ -72,5 +87,5 @@ function toMessage(content) {
 }
 
 module.exports = {
-  COLORS, IS_PUBLIC, PUBLIC_URL, card, toMessage, colorOf, absolute, trackImage, shareImage, pageImage, setPageImageResolver,
+  COLORS, IS_PUBLIC, PUBLIC_URL, card, em, cc, medal, setServerEmojis, toMessage, colorOf, absolute, trackImage, shareImage, pageImage, setPageImageResolver,
 };

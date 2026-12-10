@@ -189,14 +189,13 @@ async function privateBoardsEnded() {
     privateBoards.markNotified(b.id);
     const pb = privateBoards.publicBoard(b);
     const track = TRACK_BY_ID[b.track_id];
-    const medal = ['🥇', '🥈', '🥉'];
-    const podium = pb.standings.slice(0, 3).map((r, i) => `${medal[i]} **${r.name}** — ${store.formatTime(r.time_ms)}`).join('\n');
+    const podium = pb.standings.slice(0, 3).map((r, i) => `${E.medal(i + 1)} **${r.name}** — ${store.formatTime(r.time_ms)}`).join('\n');
     const link = `${LEGAL.siteUrl}/private/${b.code}`;
     await discord.dm(b.owner_discord_id, E.card({
       title: `🏁 Your private leaderboard is over: ${b.title}`,
       color: E.COLORS.brand,
       url: link,
-      description: `**${track ? track.name : b.track_id} ${b.cc}cc**\n\n${podium || 'No approved time.'}\n\n[See the final standings](${link})`,
+      description: `**${track ? track.name : b.track_id}** ${E.cc(b.cc)}\n\n${podium || 'No approved time.'}\n\n[See the final standings](${link})`,
       fields: [
         { name: 'Participants', value: String(pb.participants), inline: true },
         pb.pending ? { name: 'Still waiting for a moderator', value: `${pb.pending} time${pb.pending === 1 ? '' : 's'}: the standings can still change`, inline: true } : null,

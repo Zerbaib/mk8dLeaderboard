@@ -59,7 +59,7 @@ async function announce(embed) {
 }
 
 const HOW_TO = {
-  track: (e) => `Set your best time on **${TRACK_BY_ID[e.track_id].name} ${e.cc}cc** and submit it on the site. The fastest approved time submitted during the contest wins.`,
+  track: (e) => `Set your best time on **${TRACK_BY_ID[e.track_id].name}** ${E.cc(e.cc)} and submit it on the site. The fastest approved time submitted during the contest wins.`,
   progress: () => 'Submit new times and improve your records: the player who **gains the most points** during the contest wins.',
   invites: () => 'Invite your friends with **your own Discord invite link**. Each invited player who links an account on the site and gets **an approved time** counts.',
   countries: () => 'Every point gained by the players of a country counts for that country. The country that **gains the most points** wins; its **top contributor** receives the prize and all its contributors get the champion role.',
@@ -71,7 +71,7 @@ function startEmbed(e) {
     .setColor(ROLE_COLORS[e.type])
     .setDescription(`${HOW_TO[e.type](e)}\n\nFree to enter, no purchase needed. You need an account on the site linked to Discord.`)
     .addFields(
-      { name: 'Prize', value: `${e.prize}${e.winners_count > 1 ? ` (${e.winners_count} winners)` : ''}`, inline: true },
+      { name: 'Prize', value: `${E.em('coin')} ${e.prize}${e.winners_count > 1 ? ` (${e.winners_count} winners)` : ''}`, inline: true },
       { name: 'Ends', value: `<t:${unix(e.ends_at)}:F> (<t:${unix(e.ends_at)}:R>)`, inline: true },
       { name: 'Results', value: `<t:${unix(e.results_at)}:R>`, inline: true },
     )
@@ -83,8 +83,7 @@ function startEmbed(e) {
 }
 
 function resultsEmbed(e, result) {
-  const place = ['🥇', '🥈', '🥉'];
-  const lines = result.winners.map((w, i) => `${place[i]} <@${w.discord_id}> — **${w.name}** · ${w.display}`);
+  const lines = result.winners.map((w, i) => `${E.medal(i + 1)} <@${w.discord_id}> — **${w.name}** · ${w.display}`);
   let description = lines.length ? lines.join('\n') : 'No eligible participant this time.';
   if (e.type === 'countries' && result.winners.length) {
     description = `🏆 **${result.winners[0].countryWinner}** wins with ${result.top.display}!\n\nPrize for the top contributor: <@${result.winners[0].discord_id}> — **${result.winners[0].name}** (${result.winners[0].display}).`;
@@ -142,9 +141,9 @@ async function finalize(id) {
     const ok = await ctx.dm(w.discord_id, E.card({
       title: '🏆 Congratulations!',
       color: E.COLORS.brand,
-      description: `You won the contest **${e.title}** (${e.type === 'countries' ? `top contributor of ${w.countryWinner}` : `${place[w.rank - 1]} place`}).`,
+      description: `You won the contest **${e.title}** (${e.type === 'countries' ? `top contributor of ${w.countryWinner}` : `${E.medal(w.rank)} ${place[w.rank - 1]} place`}).`,
       fields: [
-        { name: 'Prize', value: `**${e.prize}**` },
+        { name: 'Prize', value: `${E.em('coin')} **${e.prize}**` },
         { name: 'Your unique winning code', value: `**\`${w.code}\`**` },
         { name: 'How to get your prize', value: `Keep the code private: send it to the organizer within 30 days (reply here or contact a server admin). [Rules](${PUBLIC_URL}/events/rules)` },
       ],
@@ -161,9 +160,9 @@ async function finalize(id) {
     color: E.COLORS.info,
     url: eventUrl(e),
     thumbnail: eventThumb(e),
-    fields: [{ name: 'Prize', value: e.prize }],
+    fields: [{ name: 'Prize', value: `${E.em('coin')} ${e.prize}` }],
     description: (result.winners.length
-      ? result.winners.map((w) => `${place[w.rank - 1]}: <@${w.discord_id}> **${w.name}** (${w.country || '—'}) · ${w.display} · code \`${w.code}\` · DM ${w.dmSent ? 'sent' : '**NOT delivered** (DMs closed)'}`).join('\n')
+      ? result.winners.map((w) => `${E.medal(w.rank)} <@${w.discord_id}> **${w.name}** (${w.country || '—'}) · ${w.display} · code \`${w.code}\` · DM ${w.dmSent ? 'sent' : '**NOT delivered** (DMs closed)'}`).join('\n')
       : 'No eligible participant.'),
   });
   for (const admin of ADMINS) await ctx.dm(admin, adminText);
@@ -242,7 +241,7 @@ async function handle(interaction) {
     if (!on) { await reply('⏹️ Automatic Track of the Week turned **off**. The current one (if any) still runs until its end.'); return; }
     const running = ev.activeEvents().find((e) => e.type === 'track' && e.status === 'running');
     await tick();
-    await reply(`🔁 Automatic Track of the Week turned **on**: a random track and class every ${ev.AUTO_DAYS} days, never the same track twice in a row. Prize: **${ev.AUTO_PRIZE}**.
+    await reply(`🔁 Automatic Track of the Week turned **on**: a random track and class every ${ev.AUTO_DAYS} days, never the same track twice in a row. Prize: ${E.em('coin')} **${ev.AUTO_PRIZE}**.
 `
       + (running ? `The first automatic one starts when #${running.id} (${running.title}) closes.` : 'The first one has just started and been announced.'));
     return;
@@ -252,7 +251,7 @@ async function handle(interaction) {
     const autoLine = `🔁 Automatic Track of the Week: **${ev.autoTrackEnabled() ? 'on' : 'off'}**`;
     if (!active.length) { await reply({ title: '📋 Contests', color: E.COLORS.info, description: `No contest running.\n${autoLine}` }); return; }
     const fields = active.map((e) => {
-      const top = ev.standings(e).slice(0, 3).map((r, i) => `${i + 1}. ${r.name || 'Discord member'} (${r.display})`).join('\n') || 'no participant yet';
+      const top = ev.standings(e).slice(0, 3).map((r, i) => `${E.medal(i + 1)} ${r.name || 'Discord member'} (${r.display})`).join('\n') || 'no participant yet';
       return { name: `#${e.id} ${e.title}`, value: `${e.status === 'running' ? `Ends <t:${unix(e.ends_at)}:R>` : `Results <t:${unix(e.results_at)}:R>`}\n${top}` };
     });
     await reply({ title: '📋 Running contests', color: E.COLORS.info, description: autoLine, fields });
