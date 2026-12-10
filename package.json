@@ -26,6 +26,7 @@
   "homepage": "https://github.com/Zerbaib/mk8dLeaderboard#readme",
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
+    "@fontsource/noto-emoji": "^5.3.3",
     "@fontsource/russo-one": "^5.3.0",
     "better-sqlite3": "^13.2.0",
     "discord.js": "^14.28.1",
