@@ -171,7 +171,7 @@ NEW=$(git rev-parse HEAD)
 # ---------- 4. Dependances ----------
 section "Dependances du site"
 if [ "$SITE_CHANGED" = 1 ] || [ ! -d node_modules ]; then
-  run "Installation (npm ci)" npm ci --omit=dev --no-audit --no-fund || abort "npm ci a echoue"
+  run "Installation (npm ci)" npm ci --omit=dev --no-audit --no-fund --ignore-scripts || abort "npm ci a echoue"
 else
   ok "Rien a installer"
 fi
@@ -185,7 +185,7 @@ if run "Le site repond sur le port $PORT" check_site; then
 else
   fail "Le site ne repond pas : retour a la version ${OLD:0:7}"
   git reset --hard "$OLD" >> "$LOG" 2>&1
-  run "Reinstallation de l'ancienne version" npm ci --omit=dev --no-audit --no-fund
+  run "Reinstallation de l'ancienne version" npm ci --omit=dev --no-audit --no-fund --ignore-scripts
   systemctl restart "$SERVICE"
   journalctl -u "$SERVICE" -n 25 --no-pager
   abort "Mise a jour annulee, ancienne version remise"
