@@ -175,6 +175,9 @@ The bot can manage four roles (each one optional):
 - **Roles given by hand** with **`/manual-role add user:@member role:<role>`** are never removed by the sync — useful for a
   former world record holder whose record is not in the site's history. `/manual-role remove` gives the decision back to
   the sync, `/manual-role list` shows them. Needs the "Manage Roles" permission (or being in `ADMIN_DISCORD_IDS`).
+- **`/emoji emoji:<emoji> name:<name>`** (admins): adds an emoji to the server under the given name. The emoji can be a
+  custom emoji from another server (typed with Nitro, animated ones included), its ID, or an image link (max 256 KB).
+  The bot needs the "Manage Expressions" permission.
 
 Setup:
 

@@ -314,7 +314,23 @@ const COMMANDS = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
     .addStringOption((o) => o.setName('player').setDescription('Player name on the leaderboard').setRequired(true))
     .addUserOption((o) => o.setName('user').setDescription('Discord account').setRequired(true)),
+  new SlashCommandBuilder().setName('emoji')
+    .setDescription('Admins: add an emoji (from any server) to this server')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuildExpressions)
+    .addStringOption((o) => o.setName('emoji').setDescription('The emoji (e.g. :myEmoji: from another server), its ID or an image link').setRequired(true))
+    .addStringOption((o) => o.setName('name').setDescription('Name on this server (2-32 letters, digits or _)').setRequired(true).setMinLength(2).setMaxLength(32)),
 ];
+
+// Reads a custom emoji (<:name:id>, <a:name:id>), an emoji ID, an emoji link or an image link: { url, animated } or null
+function parseEmoji(input) {
+  const s = String(input || '').trim();
+  let m = /<(a?):\w{2,32}:(\d{15,25})>/.exec(s);
+  if (m) return { url: `https://cdn.discordapp.com/emojis/${m[2]}.${m[1] ? 'gif' : 'png'}`, animated: Boolean(m[1]) };
+  m = /^(\d{15,25})$/.exec(s);
+  if (m) return { url: `https://cdn.discordapp.com/emojis/${m[1]}.png`, animated: false };
+  if (/^https:\/\/\S+$/i.test(s)) return { url: s, animated: /\.gif(\?|$)/i.test(s) || /[?&]animated=true/i.test(s) };
+  return null;
+}
 
 async function handleCommand(interaction) {
   if (interaction.commandName === 'event') { await eventsBot.handle(interaction); return; }
@@ -351,6 +367,40 @@ async function handleCommand(interaction) {
     const result = store.linkPlayer(name, target.id);
     await ephemeral(result.error ? `⚠️ ${result.error}` : `🔗 "${result.player}" is now linked to <@${target.id}>.`);
     if (!result.error) syncMember(target.id);
+    return;
+  }
+
+  if (interaction.commandName === 'emoji') {
+    const allowed = interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuildExpressions)
+      || String(process.env.ADMIN_DISCORD_IDS || '').split(/[\s,]+/).includes(interaction.user.id);
+    if (!allowed) { await ephemeral('⛔ Only admins (Manage Expressions permission) can use this command.'); return; }
+    if (!interaction.guild) { await ephemeral('⚠️ Use this command in the server.'); return; }
+    const raw = interaction.options.getString('emoji', true);
+    const name = interaction.options.getString('name', true).trim();
+    if (!/^\w{2,32}$/.test(name)) { await ephemeral('⚠️ The name must be 2 to 32 characters: letters, digits or _ (no spaces).'); return; }
+    const src = parseEmoji(raw);
+    if (!src) {
+      await ephemeral('⚠️ I can\'t read this emoji. Send a custom emoji (e.g. `:myEmoji:` from another server, needs Nitro), '
+        + 'its ID (right click > Copy ID… or `\\:myEmoji:`) or an image link.');
+      return;
+    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    try {
+      const emoji = await interaction.guild.emojis.create({ attachment: src.url, name, reason: `/emoji by ${interaction.user.username}` });
+      await interaction.editReply(E.toMessage({
+        title: '✅ Emoji added',
+        color: E.COLORS.success,
+        description: `${emoji} is now available on this server as \`:${emoji.name}:\`.`,
+        thumbnail: emoji.imageURL(),
+      }));
+    } catch (e) {
+      let why = e.message;
+      if (e.code === 50013) why = 'The bot needs the **Manage Expressions** permission on this server.';
+      else if (e.code === 30008) why = 'This server has no free emoji slot left (static or animated).';
+      else if (e.code === 50045 || /256/.test(e.message)) why = 'The image is too big (max 256 KB).';
+      else if (e.code === 50035) why = `Invalid emoji or name: ${e.message}`;
+      await interaction.editReply(E.toMessage(`⚠️ Could not add the emoji. ${why}`));
+    }
     return;
   }
 
