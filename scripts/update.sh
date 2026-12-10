@@ -110,13 +110,19 @@ run() {
   return $rc
 }
 
-abort() { echo; fail "$*"; echo "  ${GRY}Details complets : $LOG${R}"; tput cnorm 2>/dev/null; exit 1; }
-trap 'tput cnorm 2>/dev/null; echo; fail "Interrompu"; exit 130' INT TERM
+abort() { echo; fail "$*"; log "Abandon apres $(( $(date +%s) - START ))s"; echo "  ${GRY}Details complets : $LOG${R}"; tput cnorm 2>/dev/null; exit 1; }
+trap 'tput cnorm 2>/dev/null; echo; fail "Interrompu"; log "Abandon apres $(( $(date +%s) - START ))s"; exit 130' INT TERM
 
 # =====================================================================
 [ "$(id -u)" = 0 ] || { echo "${RED}A lancer en root (sudo $0)${R}"; exit 1; }
 touch "$LOG" 2>/dev/null || LOG=/tmp/mk8dxtimes-update.log
-log "===== Mise a jour ====="
+# garde le log leger : au-dela de 5 Mo, on ne garde que les 2 derniers Mo
+if [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 5000000 ]; then
+  tail -c 2000000 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+fi
+# cron (pas de terminal) ou lance a la main : affiche sur la page admin du site
+if [ -t 0 ] || [ -t 1 ]; then MODE=manuel; else MODE=cron; fi
+log "===== Mise a jour ($MODE) ====="
 header
 
 # ---------- 1. Paquets du serveur ----------
