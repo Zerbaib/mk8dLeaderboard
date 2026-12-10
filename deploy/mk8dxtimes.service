@@ -2,7 +2,7 @@
 # Install (as root, the project being in /root/mk8dLeaderboard):
 #   cp deploy/mk8dxtimes.service /etc/systemd/system/
 #   systemctl daemon-reload && systemctl enable --now mk8dxtimes
-# Logs: journalctl -u mk8dxtimes -f      Update: git pull && npm install && systemctl restart mk8dxtimes
+# Logs: journalctl -u mk8dxtimes -f      Update: /root/update.sh (see README) or the admin page
 [Unit]
 Description=MK8DX Times (Mario Kart 8 Deluxe leaderboard)
 After=network-online.target

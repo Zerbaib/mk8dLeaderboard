@@ -115,7 +115,10 @@ chmod +x /root/update.sh && /root/update.sh
 ```
 
 - In a terminal: colours and a scrolling output window. Without a terminal (cron): plain text.
-- Log: `/var/log/mk8dxtimes-update.log` (trimmed to 2 MB beyond 5 MB). It is shown on the [admin panel](#admin-panel).
+- Log: `/var/log/mk8dxtimes-update.log`, written live (trimmed to 2 MB beyond 5 MB). It is shown on the [admin panel](#admin-panel).
+- Can also be started from the admin panel (**Run update now**): it runs with `systemd-run` in its own unit
+  `mk8dxtimes-update`, so restarting the site does not kill it.
+- Lock (`flock /run/mk8dxtimes-update.lock`): only one run at a time (cron, SSH or admin page).
 - Settings at the top of the script: `APP_DIR`, `SERVICE`, `PORT`, `BACKUP_DIR`, `KEEP_BACKUPS`, `LOG`.
 
 ## Configuration
@@ -133,6 +136,7 @@ All settings are in `.env` (template: `.env.example`). Only `PUBLIC_URL` and the
 | `RATE_LIMIT` | `10` | Submissions per IP every 10 min |
 | `LOW_DISK_WARNING_MB` | `500` | Hourly log warning under this free space |
 | `UPDATE_LOG` | `/var/log/mk8dxtimes-update.log` | Log of the update script, read by `/admin` |
+| `UPDATE_SCRIPT` | `/root/update.sh` | Script started by **Run update now** on `/admin` |
 | **Discord** | | |
 | `DISCORD_TOKEN` | — | Bot token |
 | `DISCORD_CHANNEL_ID` | — | Private review channel (also the server where commands are registered) |
@@ -327,7 +331,7 @@ Running it again only adds new records. Credit mkwrs.com and ask before importin
 | Accounts | Total, new 24 h / 7 d / 30 d, latest accounts |
 | Times | Submitted, awaiting review, not verified, approved, rejected |
 | Storage | Free disk, database + WAL, proof files |
-| Server update | Last run of `update.sh` (cron or by hand): result, warnings, full log, 10 previous runs |
+| Server update | **Run update now** button, live log (refreshed every 2 s, survives the site restart), result, warnings, 10 previous runs (cron / SSH / admin page) |
 | Charts / tables | Times and accounts per day (30 d), most submitted tracks, latest submissions |
 
 ## SEO
@@ -429,6 +433,7 @@ Backup: the update script makes one before each update. By hand:
 | `POST /api/submissions/:id/verify` | Enter the `/verif` code |
 | `GET /api/me`, `POST /api/account/*` | Account (login required, same origin) |
 | `GET /api/admin/stats`, `/api/admin/update-log` | Admin panel (admins only) |
+| `POST /api/admin/update/start` | Start the update script (admins only, same origin) |
 | `GET /og/*.png`, `/share/:id.png` | Generated images |
 | `GET /auth/discord`, `/auth/discord/callback`, `POST /auth/logout` | Login |
 | `GET /sitemap.xml`, `/robots.txt` | SEO |

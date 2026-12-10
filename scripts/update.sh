@@ -59,18 +59,19 @@ info() { echo "  ${GRY}       $*${R}"; }
 # s'affichent pendant l'execution, puis la fenetre se referme sur une ligne OK / FAIL.
 run() {
   local title=$1; shift
-  local out; out=$(mktemp)
+  local out rcf; out=$(mktemp); rcf=$(mktemp)
   log "RUN  $title : $*"
   local t0; t0=$(date +%s)
 
+  # la sortie part en direct dans le log (visible en live sur la page admin) et dans $out (fenetre a l'ecran)
   if [ "$TTY" = 0 ]; then
-    "$@" > "$out" 2>&1; local rc=$?
-    cat "$out" >> "$LOG"
-    if [ $rc = 0 ]; then ok "$title ($(( $(date +%s) - t0 ))s)"; else fail "$title (code $rc)"; tail -n 20 "$out"; fi
-    rm -f "$out"; return $rc
+    { "$@"; echo $? > "$rcf"; } 2>&1 | tee -a "$LOG" > "$out"
+    local rc; rc=$(cat "$rcf" 2>/dev/null); rc=${rc:-1}
+    if [ "$rc" = 0 ]; then ok "$title ($(( $(date +%s) - t0 ))s)"; else fail "$title (code $rc)"; tail -n 20 "$out"; fi
+    rm -f "$out" "$rcf"; return "$rc"
   fi
 
-  ( "$@" ) > "$out" 2>&1 &
+  { "$@"; echo $? > "$rcf"; } 2>&1 | tee -a "$LOG" > "$out" &
   local pid=$! frame=0 drawn=0 w; w=$(cols)
   local bw=16                # largeur du loader
   tput civis 2>/dev/null     # cache le curseur
@@ -93,12 +94,12 @@ run() {
     frame=$((frame + 1))
     sleep 0.08
   done
-  wait "$pid"; local rc=$?
+  wait "$pid"
+  local rc; rc=$(cat "$rcf" 2>/dev/null); rc=${rc:-1}
   if [ $drawn -gt 0 ]; then printf '\033[%dA\r\033[J' "$drawn"; fi
   tput cnorm 2>/dev/null
-  cat "$out" >> "$LOG"
   local el=$(( $(date +%s) - t0 ))
-  if [ $rc = 0 ]; then
+  if [ "$rc" = 0 ]; then
     ok "$title ${GRY}(${el}s)${R}"
   else
     fail "$title ${GRY}(code $rc, ${el}s)${R}"
@@ -106,8 +107,8 @@ run() {
     tail -n 20 "$out" | sed "s/^/  ${RED}|${R} /"
     echo "${RED}$(line -)${R}"
   fi
-  rm -f "$out"
-  return $rc
+  rm -f "$out" "$rcf"
+  return "$rc"
 }
 
 abort() { echo; fail "$*"; log "Abandon apres $(( $(date +%s) - START ))s"; echo "  ${GRY}Details complets : $LOG${R}"; tput cnorm 2>/dev/null; exit 1; }
@@ -120,8 +121,11 @@ touch "$LOG" 2>/dev/null || LOG=/tmp/mk8dxtimes-update.log
 if [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 5000000 ]; then
   tail -c 2000000 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
 fi
-# cron (pas de terminal) ou lance a la main : affiche sur la page admin du site
-if [ -t 0 ] || [ -t 1 ]; then MODE=manuel; else MODE=cron; fi
+# une seule mise a jour a la fois (cron, a la main ou depuis la page admin)
+exec 9> /run/mk8dxtimes-update.lock
+flock -n 9 || { echo "${YEL}Une mise a jour est deja en cours${R}"; exit 1; }
+# cron (pas de terminal), a la main, ou depuis la page admin (UPDATE_MODE=admin) : affiche sur la page admin
+if [ -n "${UPDATE_MODE:-}" ]; then MODE=$UPDATE_MODE; elif [ -t 0 ] || [ -t 1 ]; then MODE=manuel; else MODE=cron; fi
 log "===== Mise a jour ($MODE) ====="
 header
 
