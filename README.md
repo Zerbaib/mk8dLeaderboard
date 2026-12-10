@@ -18,7 +18,7 @@ moderated through a Discord bot. Live at [mk8dxtimes.com](https://mk8dxtimes.com
 3. [Installation](#installation)
 4. [Production](#production) — systemd, update script
 5. [Configuration](#configuration) — environment variables
-6. [Discord bot](#discord-bot) — setup, verification, commands, roles, emojis
+6. [Discord bot](#discord-bot) — setup, verification, commands, roles, emojis, update reports
 7. [Accounts (login with Discord)](#accounts-login-with-discord)
 8. [Contests (`/event`)](#contests-event)
 9. [Private leaderboards](#private-leaderboards)
@@ -119,6 +119,7 @@ chmod +x /root/update.sh && /root/update.sh
 - Can also be started from the admin panel (**Run update now**): it runs with `systemd-run` in its own unit
   `mk8dxtimes-update`, so restarting the site does not kill it.
 - Lock (`flock /run/mk8dxtimes-update.lock`): only one run at a time (cron, SSH or admin page).
+- Result posted by the bot in the **staff channel** (see [Update reports](#update-reports)).
 - Settings at the top of the script: `APP_DIR`, `SERVICE`, `PORT`, `BACKUP_DIR`, `KEEP_BACKUPS`, `LOG`.
 
 ## Configuration
@@ -148,6 +149,7 @@ All settings are in `.env` (template: `.env.example`). Only `PUBLIC_URL` and the
 | `DISCORD_VERIFIED_ROLE_ID`, `DISCORD_WR_ROLE_ID`, `DISCORD_FORMER_WR_ROLE_ID`, `DISCORD_TOP10_ROLE_ID` | — | Automatic roles |
 | `ROLE_SYNC_HOURS` | `48` | Hours between two role syncs |
 | `DISCORD_RECORDS_WEBHOOK_URL` | — | Webhook for top 10 announcements |
+| `DISCORD_STAFF_CHANNEL_ID` | Community updates channel | Channel for the update reports |
 | **Contests** | | |
 | `DISCORD_ANNOUNCE_CHANNEL_ID` | — | Contest announcements |
 | `EVENT_REVIEW_HOURS` | `24` | Delay between the end and the draw |
@@ -234,6 +236,22 @@ The bot uses these server emojis when they exist (read again every 10 min), else
 
 Custom emojis only show in embed descriptions and field values (not in titles or footers): the record
 announcements use a `##` heading in the description for this reason.
+
+### Update reports
+
+After each run of the [update script](#update-script), the bot posts an embed in the staff channel:
+
+| Title | When |
+|---|---|
+| ✅ Update check: nothing new | Site and server packages already up to date |
+| 🔄 Update installed | New commits (listed) and/or updated packages (listed) |
+| ⚠️ Update done with warnings | Warnings listed (reboot needed, certificate expiring…) |
+| ❌ Update failed | Errors listed, last log lines, rollback done by the script |
+
+- Channel: the **Community updates** channel of the server (Server settings → Community → Overview), found
+  automatically, or `DISCORD_STAFF_CHANNEL_ID`. The bot needs *View Channel* and *Send Messages* there.
+- The script restarts the site, so the bot reads the log every 30 s and posts each finished run once
+  (last posted run in the `kv` table). On the first start, runs older than 6 h are not posted.
 
 ## Accounts (login with Discord)
 
@@ -385,7 +403,8 @@ src/
   og.js               Page preview images
   shareImage.js       Share images
   storage.js          Disk usage, hourly WAL checkpoint
-  updateLog.js        Reads the update script log for /admin
+  updateLog.js        Reads the update script log, starts it from /admin
+  updateNotify.js     Posts the update results in the staff channel
   tracks.js           96 tracks (English + French names)
   parts.js            Combo parts
   countries.js        Countries and regions
@@ -411,7 +430,7 @@ SQLite, WAL mode. Tables are created and migrated at startup.
 | `verification_codes` | `/verif` codes |
 | `country_regions` | Country → region |
 | `manual_roles` | Roles given by hand |
-| `kv` | Small settings (auto contest mode, last role sync…) |
+| `kv` | Small settings (auto contest mode, last role sync, last update reported…) |
 | `events`, `event_snapshots`, `event_winners`, `invite_joins` | Contests |
 | `private_boards` | Private leaderboards |
 

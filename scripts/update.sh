@@ -136,6 +136,7 @@ run "Liste des paquets"            apt-get update                             ||
 UPG=$(apt-get -s full-upgrade 2>/dev/null | grep -c '^Inst ' || true)
 if [ "$UPG" -gt 0 ]; then
   info "$UPG paquet(s) a mettre a jour"
+  log "PKGS $(apt-get -s full-upgrade 2>/dev/null | awk '/^Inst /{print $2}' | tr '\n' ' ')"
   run "Mise a jour des paquets"    apt-get -y -o Dpkg::Options::=--force-confold full-upgrade || abort "apt full-upgrade a echoue"
 else
   ok "Serveur deja a jour"
@@ -167,6 +168,7 @@ if [ "$OLD" = "$(git rev-parse origin/main)" ]; then
 else
   echo "  ${B}Nouveautes :${R}"
   git log --format="    ${MAG}%h${R} %s" "$OLD..origin/main" | head -n 15
+  git log --reverse --format="%h %s" "$OLD..origin/main" | while IFS= read -r c; do log "COMMIT $c"; done
   run "Passage a la nouvelle version" git reset --hard origin/main || abort "git reset a echoue"
   SITE_CHANGED=1
 fi
