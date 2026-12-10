@@ -134,7 +134,7 @@ function mount(app) {
   app.get('/api/admin/stats', (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (!isAdmin(req.user)) return res.status(404).json({ error: 'Not found' });
-    res.json({ ...store.adminStats(), storage: require('./storage').info() });
+    res.json({ ...store.adminStats(), storage: require('./storage').info(), mkc: require('./mkc').status() });
   });
 
   // Log of the last server/site update (scripts/update.sh, cron or by hand)

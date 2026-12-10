@@ -139,6 +139,7 @@ All settings are in `.env` (template: `.env.example`). Only `PUBLIC_URL` and the
 | `LOW_DISK_WARNING_MB` | `500` | Hourly log warning under this free space |
 | `UPDATE_LOG` | `/var/log/mk8dxtimes-update.log` | Log of the update script, read by `/admin` |
 | `MKCENTRAL` | `on` | `off` disables the MKCentral badges and lookups |
+| `MKCENTRAL_MAX_PER_HOUR` | `60` | Max requests to MKCentral per hour |
 | `UPDATE_SCRIPT` | `/root/update.sh` | Script started by **Run update now** on `/admin` |
 | **Discord** | | |
 | `DISCORD_TOKEN` | — | Bot token |
@@ -278,7 +279,10 @@ Players whose Discord account is linked on [MKCentral](https://mkcentral.com) ge
 | Step | Details |
 |---|---|
 | Lookup | `GET mkcentral.com/api/registry/players?discord_id=<id>`, then `/players/<mkc id>` for the teams (MK8DX roster, 150cc first) |
-| When | At login (3 s max, so the setup form is pre-filled), then every 10 min for 10 linked players whose profile is missing or older than 7 days |
+| When | At login (3 s max, so the setup form is pre-filled), then every 10 min for 5 linked players whose profile is missing or older than 7 days |
+| Cache | Pages, badges, form and Discord role read the `mkc_profiles` table only, never MKCentral. A profile (or "no profile") is asked again after 7 days |
+| Limits | `MKCENTRAL_MAX_PER_HOUR` requests per hour in total (default 60); one request at a time per account; after an error, 429 or 5xx: pause of 30 min, doubled up to 6 h (`Retry-After` respected) |
+| Admin | `/admin` shows the profiles found, accounts not checked yet, requests of the last hour and the pause |
 | Hidden | Hidden, shadow or banned MKC profiles show no badge |
 | Storage | Table `mkc_profiles` (also "no profile"), deleted with the account or by `npm run delete-player` |
 | New account | Player name and country pre-filled from the MKC profile (can be changed) |
