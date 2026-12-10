@@ -55,7 +55,13 @@ function summarize(run, now) {
   if (end) status = Number(end[3]) > 0 ? 'warning' : 'ok';
   else if (!aborted && started && now - new Date(started).getTime() < RUNNING_FOR) status = 'running';
   else status = 'failed';
-  const version = run.lines.map((l) => l.match(/Version en ligne : (\w{7})/)).filter(Boolean).pop();
+  const version = run.lines.map((l) => l.match(/(?:Version en ligne : |Site deja a jour \()(\w{7})/)).filter(Boolean).pop();
+  // what was updated: "PKGS name name..." and "COMMIT hash subject" lines
+  const packages = run.lines.map((l) => l.match(/^\[[^\]]+\] PKGS (.*)$/)).filter(Boolean)
+    .flatMap((m) => m[1].trim().split(/\s+/)).filter(Boolean);
+  const commits = run.lines.map((l) => l.match(/^\[[^\]]+\] COMMIT (\w+) (.*)$/)).filter(Boolean)
+    .map((m) => ({ hash: m[1], subject: m[2] }));
+  const endLine = end || aborted;
   return {
     started,
     mode: run.mode || null,
@@ -64,6 +70,9 @@ function summarize(run, now) {
     version: version ? version[1] : null,
     warnings,
     fails,
+    packages,
+    commits,
+    ended: endLine ? toIso(endLine[1]) : null,
   };
 }
 

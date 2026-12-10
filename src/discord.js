@@ -608,6 +608,7 @@ async function start(withMembers = true) {
     sendBacklog().catch((e) => console.error('[discord] Could not send waiting submissions:', e.message));
     scheduleRoleSync();
     eventsBot.init({ client, getGuild, dm });
+    require('./updateNotify').init({ client, getGuild }); // update results in the staff channel
     loadServerEmojis();
     setInterval(loadServerEmojis, 10 * 60 * 1000).unref();
   });
