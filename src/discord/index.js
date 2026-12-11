@@ -8,6 +8,7 @@ const { handleInteraction } = require('./interactions');
 const { COMMANDS } = require('./commands');
 const { ensureBadgeRoles, getGuild, syncRoles, syncMember, scheduleRoleSync } = require('./roles');
 const { ensureBadgeEmojis, loadServerEmojis } = require('./emojis');
+const E = require('./embeds');
 
 // Sends the verified submissions that arrived while the bot was offline
 async function sendBacklog() {
@@ -76,4 +77,23 @@ async function start(withMembers = true) {
 
 const isEnabled = () => Boolean(TOKEN && CHANNEL_ID);
 
-module.exports = { start, isEnabled, dm, notifySubmission, notifyPending, syncMember, syncRoles, buildEmbed, buildButtons, handleInteraction, COMMANDS };
+// A world record holder's name claimed without /link, proved by MKCentral (src/modules/mkc.js provesImported):
+// told in the staff channel, so a moderator can check it (and fix it with /link)
+async function notifyMkcClaim(playerName, discordId, proof) {
+  if (!isEnabled() || !bot.client.isReady()) return;
+  try {
+    const channel = await require('./staff').staffChannel(bot.client, getGuild);
+    if (!channel) return;
+    await channel.send({ ...E.toMessage({
+      title: '🔗 World record holder linked by MKCentral',
+      color: E.COLORS.info,
+      description: `**${playerName}** (imported from mkwrs.com) is now linked to <@${discordId}> without /link: `
+        + `[their MKCentral profile](${proof.url}) has this exact name, the same country and this Discord account, and no other profile has this name.\n`
+        + 'Not them? Link the name to the right account with `/link`.',
+    }), allowedMentions: { parse: [] } });
+  } catch (e) {
+    console.error('[mkc] Could not tell the staff channel:', e.message);
+  }
+}
+
+module.exports = { start, isEnabled, dm, notifySubmission, notifyPending, notifyMkcClaim, syncMember, syncRoles, buildEmbed, buildButtons, handleInteraction, COMMANDS };

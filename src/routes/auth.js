@@ -167,11 +167,15 @@ function mount(app) {
   const clean = (v, max) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, max);
   const reply = (res, r) => (r.error ? res.status(r.status || 400).json({ error: r.error }) : res.json({ ok: true }));
 
-  app.post('/api/account/setup', guard, (req, res) => {
+  app.post('/api/account/setup', guard, async (req, res) => {
     const country = clean(req.body?.country, 2).toUpperCase();
     if (!COUNTRY_BY_CODE[country]) return res.status(400).json({ error: 'Please select your country.' });
-    const r = store.setupAccount(req.user.discord_id, clean(req.body?.name, 32), country);
+    const name = clean(req.body?.name, 32);
+    // A world record holder's name: MKCentral may prove it is them (no /link needed)
+    const proof = await require('../modules/mkc').provesImported(name, req.user.discord_id);
+    const r = store.setupAccount(req.user.discord_id, name, country, proof);
     if (!r.error) discord.syncMember(req.user.discord_id); // verified role (+ leaderboard roles of a reclaimed name)
+    if (!r.error && proof) discord.notifyMkcClaim(r.player.name, req.user.discord_id, proof);
     reply(res, r);
   });
 
