@@ -6,7 +6,6 @@ const updateLog = require('../ops/updateLog');
 const E = require('./embeds');
 
 const KEY = 'update_notified';
-const STAFF_CHANNEL_ID = process.env.DISCORD_STAFF_CHANNEL_ID || '';
 const MAX_AGE = 6 * 60 * 60 * 1000; // on the very first check, older runs are not posted
 const MODE_LABEL = { cron: 'Nightly (cron)', manuel: 'By hand (SSH)', admin: 'Admin page' };
 
@@ -16,12 +15,7 @@ let warned = false;
 let failedFor = null; // run whose posting error was already logged
 
 // Staff channel: DISCORD_STAFF_CHANNEL_ID, or the "Community updates" channel of a Community server
-async function staffChannel() {
-  if (STAFF_CHANNEL_ID) return client.channels.fetch(STAFF_CHANNEL_ID);
-  const guild = await getGuild();
-  const id = guild.publicUpdatesChannelId;
-  return id ? guild.channels.fetch(id) : null;
-}
+const staffChannel = () => require('./staff').staffChannel(client, getGuild);
 
 const dur = (s) => (s === null || s === undefined ? '—' : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`);
 const list = (items, max, fmt) => {

@@ -40,6 +40,8 @@ const EVENT_COMMAND = new SlashCommandBuilder().setName('event')
   .addSubcommand((c) => c.setName('auto').setDescription('Automatic Track of the Week (random track and class, every week)')
     .addStringOption((o) => o.setName('mode').setDescription('Turn it on or off').setRequired(true)
       .addChoices({ name: 'On', value: 'on' }, { name: 'Off', value: 'off' })))
+  .addSubcommand((c) => c.setName('poster').setDescription('Post the posters (English + French) of a Track of the Week in the staff channel again')
+    .addIntegerOption((o) => o.setName('id').setDescription('Contest number').setRequired(true)))
   .addSubcommand((c) => c.setName('end').setDescription('Close the submissions of a contest now (results after the review time)')
     .addIntegerOption((o) => o.setName('id').setDescription('Contest number').setRequired(true)))
   .addSubcommand((c) => c.setName('draw').setDescription('Draw the results of a contest now (skips the review time)')
@@ -55,6 +57,31 @@ async function announce(embed) {
     await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
   } catch (e) {
     console.error('[events] Could not post the announcement:', e.message);
+  }
+}
+
+// Track of the Week posters (English + French, src/images/totwPoster.js) sent to the staff channel, ready to share.
+// Returns the channel they were posted in, or throws.
+async function sendPosters(e) {
+  const poster = require('../images/totwPoster');
+  if (!poster.enabled) throw new Error('the image library (sharp) is not installed');
+  const channel = await require('./staff').staffChannel(ctx.client, ctx.getGuild).catch(() => null);
+  if (!channel) throw new Error('no staff channel (set DISCORD_STAFF_CHANNEL_ID or enable "Community" on the server)');
+  const files = (await poster.posters(e)).map((p) => ({ attachment: p.png, name: p.name }));
+  await channel.send({
+    content: `🖼️ **Posters — ${e.title}** (contest #${e.id}, English + French), ready to share.${eventUrl(e) ? `\n${eventUrl(e)}` : ''}`,
+    files, allowedMentions: { parse: [] },
+  });
+  return channel;
+}
+// After the start of a Track of the Week: never blocks nor breaks the announcement
+async function postersOnStart(e) {
+  if (e.type !== 'track') return;
+  try {
+    const channel = await sendPosters(e);
+    console.log(`[events] Posters of #${e.id} posted in #${channel.name}.`);
+  } catch (err) {
+    console.error(`[events] Could not post the posters of #${e.id}: ${err.message}`);
   }
 }
 
@@ -196,6 +223,7 @@ async function tick() {
   if (next) {
     console.log(`[events] Automatic Track of the Week #${next.id} started: ${next.title}`);
     await announce(startEmbed(next));
+    postersOnStart(next); // not awaited: drawing takes a few seconds (/event auto replies after this tick)
   }
 }
 
@@ -241,6 +269,7 @@ async function handle(interaction) {
     if (e.error) { await reply(`⚠️ ${e.error}`); return; }
     await announce(startEmbed(e));
     await reply(`✅ Contest #${e.id} started: **${e.title}**. Announced${ANNOUNCE_CHANNEL_ID ? ` in <#${ANNOUNCE_CHANNEL_ID}>` : ' (no announcement channel set!)'}${eventUrl(e) ? ` · ${eventUrl(e)}` : ''}`);
+    postersOnStart(e);
     return;
   }
   if (sub === 'auto') {
@@ -271,6 +300,18 @@ async function handle(interaction) {
     if (!e) { await reply('⚠️ No running contest with this number.'); return; }
     await tick();
     await reply(`⏱️ Submissions of contest #${id} closed. Results <t:${unix(e.results_at)}:R> (or use \`/event draw\`).`);
+    return;
+  }
+  if (sub === 'poster') {
+    const e = ev.getEvent(id);
+    if (!e || e.type !== 'track') { await reply('⚠️ No Track of the Week with this number.'); return; }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    try {
+      const channel = await sendPosters(e);
+      await interaction.editReply(E.toMessage(`🖼️ Posters of #${id} posted in <#${channel.id}>.`));
+    } catch (err) {
+      await interaction.editReply(E.toMessage(`⚠️ Could not make the posters: ${err.message}`));
+    }
     return;
   }
   if (sub === 'draw') {
@@ -306,4 +347,4 @@ function init(context) {
   setInterval(() => tick().catch((e) => console.error('[events]', e.message)), 60 * 1000).unref();
 }
 
-module.exports = { EVENT_COMMAND, handle, autocomplete, init, finalize, tick, onMemberJoin, startEmbed, resultsEmbed };
+module.exports = { EVENT_COMMAND, handle, autocomplete, init, finalize, tick, onMemberJoin, startEmbed, resultsEmbed, sendPosters };

@@ -155,7 +155,7 @@ All settings are in `.env` (template: `.env.example`). Only `PUBLIC_URL` and the
 | `DISCORD_VERIFIED_ROLE_ID`, `DISCORD_WR_ROLE_ID`, `DISCORD_FORMER_WR_ROLE_ID`, `DISCORD_TOP10_ROLE_ID` | — | Automatic roles |
 | `ROLE_SYNC_HOURS` | `48` | Hours between two role syncs |
 | `DISCORD_RECORDS_WEBHOOK_URL` | — | Webhook for top 10 announcements |
-| `DISCORD_STAFF_CHANNEL_ID` | Community updates channel | Channel for the update reports |
+| `DISCORD_STAFF_CHANNEL_ID` | Community updates channel | Channel for the update reports and the Track of the Week posters |
 | **Contests** | | |
 | `DISCORD_ANNOUNCE_CHANNEL_ID` | — | Contest announcements |
 | `EVENT_REVIEW_HOURS` | `24` | Delay between the end and the draw |
@@ -404,6 +404,14 @@ The registry API is public but not documented: errors are ignored and the site w
 | `/event status` | Running contests and auto mode |
 | `/event end id` / `draw id` / `cancel id` | Close now / draw now / cancel |
 | `/event auto on\|off` | Automatic Track of the Week (random track and class, never the same track twice in a row) |
+| `/event poster id` | Post the posters of a Track of the Week in the staff channel again |
+
+**Track of the Week posters**: each time a Track of the Week starts (by hand or automatic), the bot posts two posters
+(English + French, 1080×1350) in the [staff channel](#update-reports): track picture, 150cc/200cc icon, end date, prize,
+how to enter. Ready to share on the social networks. Drawn by `src/images/totwPoster.js` (sharp, no browser).
+The 150cc / 200cc icons (Nintendo artwork, not in git) are downloaded once from the Super Mario Wiki, their yellow
+background removed, and kept in `data/cc-icons/150.png` and `200.png` (a file placed there by hand is used as it is;
+without them, the class is written in text only).
 
 Life cycle: end date → submissions closed → `EVENT_REVIEW_HOURS` later, draw → results posted, a **unique winning code**
 by DM to each winner (copy to the admins) → the contest's badge and its [badge role](#automatic-roles), kept for good
@@ -445,6 +453,7 @@ New records (and ties) are posted with a link to the track page. Each network is
 | Combo parts | `npm run download-part-images` | 129 icons → `public/img/parts/` (WebP, ~620 KB) |
 | Page previews | `src/images/og.js` → `/og/<page>.png` | 1200×630, made on the fly, cached 1 day |
 | Share images | `src/images/share.js` → `/share/<id>.png?format=post\|story&lang=en\|fr` | 1080×1350 or 1080×1920 |
+| Track of the Week posters | `src/images/totwPoster.js` → staff channel | 1080×1350, English + French, see [Contests](#contests-event) |
 
 - Track and part images are **ignored by git** (Nintendo property): copy them to the server. They are picked up within
   2 min; a placeholder shows when one is missing. Your own images: `public/img/tracks/<track-id>.webp|jpg|png…`
@@ -568,8 +577,9 @@ src/
     styles.js           Puts public/css together (inlined in the pages)
   modules/              Features: badges, contests (events), private leaderboards, profile pictures (avatars), MKCentral
   discord/              Bot: index (start), review (moderator messages, DMs), interactions, commands, roles, emojis,
-                        embeds, events (/event), profile (/profil), perks (booster / supporter badges), updateNotify
-  images/               Generated images: page previews (og), share images, track image lookup
+                        embeds, events (/event), profile (/profil), perks (booster / supporter badges), updateNotify,
+                        staff (staff channel)
+  images/               Generated images: page previews (og), share images, Track of the Week posters, track image lookup
   integrations/         Record announcements (webhook), X and Reddit (social), mkwrs.com parser
   ops/                  Disk usage + WAL checkpoint (storage), update log, purge of old submissions
 public/
