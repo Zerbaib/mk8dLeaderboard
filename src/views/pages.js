@@ -6,20 +6,41 @@ const store = require('../db');
 const events = require('../modules/events');
 const privateBoards = require('../modules/privateBoards');
 const og = require('../images/og');
-const createRenderer = require('../../public/render');
+const { pathToFileURL } = require('url');
 
 const crypto = require('crypto');
 const theme = require('../config/theme');
 
 const PUBLIC = paths.PUBLIC;
 const version = (file) => crypto.createHash('sha1').update(fs.readFileSync(path.join(PUBLIC, file))).digest('hex').slice(0, 10);
+
+// Browser code: ES modules in public/js, loaded without a build step. Each file gets a version (?v=hash of its content)
+// through an import map, so browsers keep them for a year and still get the new ones right after an update.
+const ENTRY = 'js/app/main.js';
+function moduleFiles(dir = 'js') {
+  return fs.readdirSync(path.join(PUBLIC, dir), { withFileTypes: true }).flatMap((e) => {
+    const rel = `${dir}/${e.name}`;
+    if (e.isDirectory()) return moduleFiles(rel);
+    return e.name.endsWith('.js') ? [rel] : [];
+  }).sort();
+}
+function scripts() {
+  const files = moduleFiles();
+  const v = Object.fromEntries(files.map((f) => [f, `/${f}?v=${version(f)}`]));
+  const map = JSON.stringify({ imports: Object.fromEntries(files.map((f) => [`/${f}`, v[f]])) });
+  return [
+    `<script type="importmap">${map}</script>`,
+    // Every module is asked for at once (instead of one import after the other)
+    ...files.filter((f) => f !== ENTRY).map((f) => `<link rel="modulepreload" href="${v[f]}">`),
+    `<script type="module" src="${v[ENTRY]}"></script>`,
+  ].join('\n  ');
+}
 // The CSS is put directly in the page (no render-blocking request); scripts get a version for long caching
 const CSS = fs.readFileSync(path.join(PUBLIC, 'style.css'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '').replace(/\s{2,}/g, ' ');
 const TEMPLATE_EN = fs.readFileSync(path.join(paths.VIEWS, 'template.html'), 'utf8')
   .replace('<!--STYLE-->', () => `<style>${CSS}</style>`)
-  .replace('<!--V_RENDER-->', version('render.js'))
-  .replace('<!--V_APP-->', version('app.js'))
+  .replace('<!--SCRIPTS-->', () => scripts())
   // Logos get a version too, so browsers can keep them for a year
   .replace(/\/(logo-\d+\.webp)/g, (m, f) => `/${f}?v=${version(f)}`);
 
@@ -51,7 +72,9 @@ const TEMPLATE_FR = FR_TEXT.reduce((t, [en, fr]) => {
 }, TEMPLATE_EN);
 const TEMPLATES = { en: TEMPLATE_EN, fr: TEMPLATE_FR };
 
-module.exports = function createPages(meta) {
+// The renderer is shared with the browser, so it is an ES module: loaded with import() (works on every Node 22)
+module.exports = async function createPages(meta) {
+  const { createRenderer } = await import(pathToFileURL(path.join(PUBLIC, 'js', 'shared', 'render', 'index.js')).href);
   // One renderer per language; R (English) parses the routes of both
   const Rs = { en: createRenderer(meta, 'en'), fr: createRenderer(meta, 'fr') };
   const R = Rs.en;

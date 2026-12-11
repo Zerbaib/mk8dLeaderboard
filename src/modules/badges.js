@@ -9,7 +9,7 @@
 //
 // To add a badge: its entry below (order = display order) with `get` returning its data for a player, or null when
 // the player doesn't have it, then `node scripts/assets/badge-icon.js <id>`, and its tooltip in BADGE_TITLES in
-// public/render.js (English + French).
+// public/js/shared/render/pages/player.js (English + French).
 //
 // Data a badge can return: { count, country, region, text, url, extra: { tag, text, url }, details }
 //   count              shown as x2, x3... when above 1
