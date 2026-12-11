@@ -46,17 +46,21 @@ function buildMessage(playerId, cc, { avatar = null, withButton = true, authorId
     `${flag(p.country)} ${country ? country.name : p.country} · ${REGION_BY_ID[p.region]?.name || 'Other'}`,
   ];
   // Badges (src/badges.js): server emoji of the badge (named like the badge), then its text and count.
-  // The MKC badge has its own line (name and team as links); the others share one line.
+  // One line per badge: its emojis side by side with no space (a long tag is cut into several emojis), so that
+  // Discord never wraps the tag in the middle.
   const label = (b) => [b.text || (b.country ? COUNTRY_BY_CODE[b.country]?.name || b.country : '') || (b.region ? REGION_BY_ID[b.region]?.name || '' : ''),
     b.count > 1 ? `×${b.count}` : ''].filter(Boolean).join(' ');
-  const icon = (b) => E.em(b.emoji) || b.fallback || b.tag;
+  const icon = (b) => {
+    const parts = (b.emojis || [b.emoji]).map((n) => E.em(n));
+    return parts.every(Boolean) ? parts.join('') : b.fallback || b.tag;
+  };
   for (const b of badges.filter((x) => x.extra || x.url)) {
     const main = b.url ? `[${label(b)}](${b.url})` : label(b);
     const extra = b.extra ? ` · ${b.extra.url ? `[${[b.extra.tag, b.extra.text].filter(Boolean).join(' ')}](${b.extra.url})` : [b.extra.tag, b.extra.text].filter(Boolean).join(' ')}` : '';
     lines.push(`${icon(b)} ${main}${extra}`);
   }
   const others = badges.filter((x) => !x.extra && !x.url);
-  if (others.length) lines.push(others.map((b) => `${icon(b)}${label(b) ? ` ${label(b)}` : ''}`).join('  ·  '));
+  for (const b of others) lines.push(`${icon(b)}${label(b) ? ` ${label(b)}` : ''}`);
   lines.push('', `### ${E.cc(cc)} Best times`);
   if (top.length) {
     for (const r of top) {
