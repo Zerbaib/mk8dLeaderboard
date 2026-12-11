@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { db } = require('../src/db');
 require('../src/mkc'); // creates the mkc_profiles table if needed
+require('../src/events'); // creates the player_badges table if needed
 
 const name = process.argv.slice(2).join(' ').trim();
 if (!name) { console.error('Usage: npm run delete-player -- "Player name"'); process.exit(1); }
@@ -16,6 +17,7 @@ if (!player && !subs.length) { console.log(`No data found for "${name}".`); proc
 db.transaction(() => {
   subs.forEach((s) => db.prepare('DELETE FROM submissions WHERE id = ?').run(s.id));
   if (player) db.prepare('DELETE FROM players WHERE id = ?').run(player.id);
+  if (player) db.prepare('DELETE FROM player_badges WHERE player_id = ?').run(player.id);
   if (player?.discord_id) db.prepare('DELETE FROM mkc_profiles WHERE discord_id = ?').run(player.discord_id);
 })();
 const uploads = path.join(__dirname, '..', 'uploads');

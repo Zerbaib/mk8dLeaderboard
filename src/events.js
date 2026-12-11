@@ -50,6 +50,14 @@ CREATE TABLE IF NOT EXISTS invite_joins (
   joined_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_invite_joins ON invite_joins (inviter_id, joined_at);
+-- Contest badges won by the players (kept for good; shown as x2, x3... on the profile), see src/badges.js
+CREATE TABLE IF NOT EXISTS player_badges (
+  player_id  INTEGER NOT NULL,
+  badge      TEXT NOT NULL,                 -- totw, boc, progress
+  event_id   INTEGER NOT NULL,
+  awarded_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (player_id, badge, event_id)
+);
 `);
 
 const TYPES = {
@@ -223,6 +231,32 @@ const newCode = () => {
   return `MK8-${part()}-${part()}-${part()}`;
 };
 
+// Badge won with each contest type (the invitation contest gives none)
+const BADGE_OF_TYPE = { track: 'totw', progress: 'progress', countries: 'boc' };
+const awardBadge = (playerId, type, eventId) => {
+  if (playerId && BADGE_OF_TYPE[type]) {
+    db.prepare('INSERT OR IGNORE INTO player_badges (player_id, badge, event_id) VALUES (?, ?, ?)').run(playerId, BADGE_OF_TYPE[type], eventId);
+  }
+};
+// Contests that ended before the badges existed: their winners get the badge too
+db.prepare(`INSERT OR IGNORE INTO player_badges (player_id, badge, event_id, awarded_at)
+  SELECT w.player_id, CASE e.type WHEN 'track' THEN 'totw' WHEN 'progress' THEN 'progress' ELSE 'boc' END, e.id, MIN(e.results_at, datetime('now'))
+  FROM event_winners w JOIN events e ON e.id = w.event_id
+  WHERE e.status = 'ended' AND e.type IN ('track', 'progress', 'countries') AND w.player_id IS NOT NULL`).run();
+// Contest badges won by a player: { totw: [{ n, track_id, cc, at }], ... }, oldest first.
+// n = number of the contest among those of its type (Track of the Week #2...), at = date it was won.
+function badgeAwards(playerId) {
+  const out = {};
+  for (const r of db.prepare(`SELECT pb.badge, e.track_id, e.cc, pb.awarded_at AS at,
+      (SELECT COUNT(*) FROM events e2 WHERE e2.type = e.type AND e2.status = 'ended' AND e2.id <= e.id) AS n
+    FROM player_badges pb JOIN events e ON e.id = pb.event_id
+    WHERE pb.player_id = ? ORDER BY pb.awarded_at, e.id`).all(playerId)) {
+    (out[r.badge] ||= []).push({ n: r.n, track_id: r.track_id || undefined, cc: r.cc || undefined, at: r.at });
+  }
+  return out;
+}
+const forgetBadges = (playerId) => db.prepare('DELETE FROM player_badges WHERE player_id = ?').run(playerId);
+
 // Draws the winners (once). Returns { event, winners, honour } where honour lists the other players of a winning country.
 const finalizeTx = db.transaction((id) => {
   const e = getEvent(id);
@@ -248,6 +282,9 @@ const finalizeTx = db.transaction((id) => {
     ins.run(id, i + 1, w.discord_id, w.player_id || null, w.name || `<@${w.discord_id}>`, w.country || null, w.display, code);
   });
   db.prepare("UPDATE events SET status = 'ended' WHERE id = ?").run(id);
+  // Badges on the winners' profiles; Battle of Countries: every player who scored for the winning country
+  for (const w of winners) awardBadge(w.player_id, e.type, id);
+  for (const h of honour) awardBadge(h.player_id, e.type, id);
   return { event: getEvent(id), winners, honour, top: rows[0] || null };
 });
 const finalizeEvent = (id) => finalizeTx(id);
@@ -289,5 +326,5 @@ function publicEvent(e, limit = 20) {
 
 module.exports = {
   TYPES, REVIEW_HOURS, AUTO_PRIZE, AUTO_DAYS, autoTrackEnabled, setAutoTrack, pickRandomTrack, startAutoTrack, toMs, getEvent, activeEvents, listEvents, createEvent, closeEvent, cancelEvent, standings,
-  finalizeEvent, eventWinners, markDmSent, previousWinnersOfType, dueEvents, setReviewing, recordJoin, publicEvent,
+  finalizeEvent, badgeAwards, forgetBadges, BADGE_OF_TYPE, eventWinners, markDmSent, previousWinnersOfType, dueEvents, setReviewing, recordJoin, publicEvent,
 };

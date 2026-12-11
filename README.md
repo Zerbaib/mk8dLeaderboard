@@ -277,21 +277,38 @@ After each run of the [update script](#update-script), the bot posts an embed in
 
 ### Badges
 
-Badges show under the player's name on the player page and in `/profil`: a tag or an icon, an optional text and
-link, and an optional extra part (e.g. the MKC team), all as plain text with no pill around them.
+Badges show under the player's name on the player page and in `/profil`: a tag in slanted racing letters (white
+with an outline in the badge's colour), an optional text, a count (×2, ×3...) and an optional extra part (e.g. the MKC
+team), with no pill around them. A player shows every badge they have. Hovering a badge (or tapping it on a phone)
+opens a bubble listing what it was won with: the contests (`#2`, track, date) or the tracks (12 newest, then "+ N more").
 
-| Badge | Shown when | Look |
-|---|---|---|
-| `mkc` | The player's Discord account has a visible MKCentral profile | **MKC** in slanted racing letters, white with a green outline (`#246f4a`) |
+| Badge | Emoji | Shown when | Count |
+|---|---|---|---|
+| **MKC** (green) | `:MKC:` | The player's Discord account has a visible MKCentral profile | — |
+| **WR** (gold) | `:WR:` | The player holds a world record (150cc and 200cc together) | Records held |
+| **TOP 10** (blue) | `:TOP10:` | The player is in the world top 10 of a track | Tracks in the top 10 |
+| **RR** (purple) | `:RR:` | Best time of the player's region on a track (not for the "Other" region) | Regional records |
+| **NR** (red) | `:NR:` | Best time of the player's country on a track | National records |
+| **EX-WR** (grey) | `:EX_WR:` | One of the player's times was the world record when it was approved, and they lost it since | Records lost |
+| **TOTW** (orange) | `:TOTW:` | Won a Track of the Week (every winning place when there are several) | Wins |
+| **BOC** (teal) | `:BOC:` | Scored points for the winning country of a Battle of Countries | Wins |
+| **PROGRESS** (pink) | `:PROGRESS:` | Won a Biggest Progress | Wins |
+
+- **Records badges** (WR, TOP 10, RR, NR, EX-WR) are live: they follow the leaderboards.
+- **Contest badges** (TOTW, BOC, PROGRESS) are given when the results are drawn and **kept for good** (table
+  `player_badges`, filled in `src/events.js`); each new win adds one to the count. Contests that ended before the
+  badges existed gave theirs at the first start (winners only: for a past Battle of Countries, only its top
+  contributor was stored). Invites contests give no badge. Deleting a player deletes their badges.
 
 **Adding a badge:** an entry in `BADGES` in `src/badges.js` (its `get()` returns the text/link for a player, or `null`)
 and its tooltip in `BADGE_TITLES` in `public/render.js`. Its look is either a text tag (`tag` + `color`, drawn in CSS)
 or an image `icon`. `public/badges/<id>.png` is its Discord emoji; for a text tag, draw it with
 `node scripts/badge-icon.js <TAG> "<#colour>" public/badges/<id>.png`.
 
-On Discord, the bot creates the server emoji (named after the badge's `emoji`, needs **Manage Expressions**) and
-replaces it when the icon file changes; an emoji of the same name that the bot didn't upload is left alone. Without
-it, `/profil` shows the badge's `fallback` emoji.
+On Discord, the bot creates the server emojis (named exactly like the badge, needs **Manage Expressions**; 9 emoji
+slots) and replaces one when its icon file changes, or renames it when its name changes; an emoji of the same name that
+the bot didn't upload is left alone. Without it, `/profil` shows the badge's `fallback` emoji. In `/profil`, the MKC
+badge has its own line and the others share one line (`:WR: ×3 · :RR: Europe ×5 · :TOTW: ×2`).
 
 ### MKCentral badge
 

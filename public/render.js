@@ -421,21 +421,55 @@
       };
     }
 
-    // Badges under the player's name (list and data in src/badges.js). Tooltip of each badge and of its extra part:
+    // Badges under the player's name (list and data in src/badges.js). Tooltip of each badge (and of its extra part):
+    const times = (n) => (n > 1 ? ` (×${n})` : '');
+    const nTracks = (n) => tr(`${n} track${n > 1 ? 's' : ''}`, `${n} circuit${n > 1 ? 's' : ''}`);
     const BADGE_TITLES = {
-      mkc: [tr('MKCentral profile', 'Profil MKCentral'), tr('Team on MKCentral', 'Équipe sur MKCentral')],
+      mkc: () => [tr('MKCentral profile', 'Profil MKCentral'), tr('Team on MKCentral', 'Équipe sur MKCentral')],
+      wr: (b) => [tr(`World record holder: ${nTracks(b.count)}`, `Détient le record du monde : ${nTracks(b.count)}`)],
+      top10: (b) => [tr(`World top 10: ${nTracks(b.count)}`, `Top 10 mondial : ${nTracks(b.count)}`)],
+      rr: (b) => [tr(`Regional record (${regionName(b.region)}): ${nTracks(b.count)}`, `Record régional (${regionName(b.region)}) : ${nTracks(b.count)}`)],
+      nr: (b) => [tr(`National record (${countryName(b.country)}): ${nTracks(b.count)}`, `Record national (${countryName(b.country)}) : ${nTracks(b.count)}`)],
+      exwr: (b) => [tr(`Former world record holder: ${nTracks(b.count)}`, `Ancien détenteur du record du monde : ${nTracks(b.count)}`)],
+      totw: (b) => [tr(`Track of the Week winner${times(b.count)}`, `Vainqueur du circuit de la semaine${times(b.count)}`)],
+      boc: (b) => [tr(`Battle of Countries winner${times(b.count)}`, `Vainqueur de la bataille des pays${times(b.count)}`)],
+      progress: (b) => [tr(`Biggest Progress winner${times(b.count)}`, `Vainqueur de la plus grosse progression${times(b.count)}`)],
     };
-    // A badge: its tag or icon (+ its text), as a link when it has one; an optional extra part (e.g. the MKC team)
+    // Hover details of a badge: one row per record / contest won ("#2 · Rainbow Road 150cc" + its date), newest first
+    const CONTEST_NAMES = {
+      totw: tr('Track of the Week', 'Circuit de la semaine'),
+      boc: tr('Battle of Countries', 'Bataille des pays'),
+      progress: tr('Biggest Progress', 'Plus grosse progression'),
+    };
+    const MAX_DETAILS = 12;
+    function badgeDetails(b) {
+      const list = (b.details || []).slice().reverse(); // newest first
+      const lines = list.slice(0, MAX_DETAILS).map((d) => ({
+        what: [d.n ? `#${d.n}` : '', d.track_id ? `${trackName(d.track_id)}${d.cc ? ` ${d.cc}cc` : ''}` : ''].filter(Boolean).join(' · ')
+          || CONTEST_NAMES[b.id] || b.name,
+        when: d.at ? shortDate(d.at) : '',
+      }));
+      if (list.length > MAX_DETAILS) lines.push({ what: tr(`+ ${list.length - MAX_DETAILS} more`, `+ ${list.length - MAX_DETAILS} autres`), when: '' });
+      return lines;
+    }
+    // A badge: its tag, then its text (MKC name, country / region) and its count (×2, ×3...), as a link when it has one;
+    // an optional extra part (e.g. the MKC team). Hover (or tap): a bubble with its title and details.
     function badge(b) {
-      const [title = b.name, extraTitle = ''] = BADGE_TITLES[b.id] || [];
-      const link = (href, cls, tip, inner) => (href
-        ? `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(tip)}">${inner}</a>`
-        : `<span class="${cls}" title="${esc(tip)}" tabindex="0">${inner}</span>`);
-      const icon = b.tag
-        ? `<span class="badge-tag" style="--badge-c:${/^#[0-9a-f]{3,8}$/i.test(b.color || '') ? b.color : 'var(--text)'}" aria-label="${esc(b.name)}"><span>${esc(b.tag)}</span></span>`
-        : `<img class="badge-icon" src="${esc(b.icon)}" alt="${esc(b.name)}" width="22" height="22" loading="lazy" decoding="async">`;
-      return `<span class="badge${b.text ? '' : ' badge-only'}" data-badge="${esc(b.id)}">${link(b.url, 'badge-main', title, `${icon}${b.text ? `<span>${esc(b.text)}</span>` : ''}`)}${
-        b.extra ? link(b.extra.url, 'badge-extra', extraTitle, `${b.extra.tag ? `<b>${esc(b.extra.tag)}</b>` : ''}${esc(b.extra.text)}`) : ''}</span>`;
+      const [title = b.name, extraTitle = ''] = BADGE_TITLES[b.id] ? BADGE_TITLES[b.id](b) : [];
+      const link = (href, cls, tip, inner) => {
+        const [head, ...rows] = tip;
+        const bubble = `<span class="badge-tip" role="tooltip"><b>${esc(head)}</b>${rows.map((r) => `<span class="badge-tip-row"><span>${esc(r.what)}</span>${
+          r.when ? `<time>${esc(r.when)}</time>` : ''}</span>`).join('')}</span>`;
+        const aria = [head, ...rows.map((r) => [r.what, r.when].filter(Boolean).join(', '))].join(' – ');
+        return href
+          ? `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(aria)}">${inner}${bubble}</a>`
+          : `<span class="${cls}" tabindex="0" aria-label="${esc(aria)}">${inner}${bubble}</span>`;
+      };
+      const tag = `<span class="badge-tag" style="--badge-c:${/^#[0-9a-f]{3,8}$/i.test(b.color || '') ? b.color : 'var(--text)'}" aria-label="${esc(b.name)}"><span>${esc(b.tag)}</span></span>`;
+      const label = [b.text || (b.country ? countryName(b.country) : '') || (b.region ? regionName(b.region) : ''), b.count > 1 ? `×${b.count}` : '']
+        .filter(Boolean).join(' ');
+      return `<span class="badge" data-badge="${esc(b.id)}">${link(b.url, 'badge-main', [title, ...badgeDetails(b)], `${tag}${label ? `<span class="badge-label">${esc(label)}</span>` : ''}`)}${
+        b.extra ? link(b.extra.url, 'badge-extra', [extraTitle], `${b.extra.tag ? `<b>${esc(b.extra.tag)}</b>` : ''}<span class="badge-label">${esc(b.extra.text)}</span>`) : ''}</span>`;
     }
     const badgesRow = (list) => (list && list.length ? `<div class="badges">${list.map(badge).join('')}</div>` : '');
 

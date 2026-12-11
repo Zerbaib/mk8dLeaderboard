@@ -1354,3 +1354,18 @@ async function loadUpdateLog() {
   else if (route.view === 'admin') viewAdmin();
   else if (!route.redirect) bind(route);
 }());
+
+// Badge bubbles (render.js): kept inside the screen when the badge is near its right edge
+document.addEventListener('mouseover', placeBadgeTip);
+document.addEventListener('focusin', placeBadgeTip);
+function placeBadgeTip(ev) {
+  const host = ev.target.closest && ev.target.closest('.badge-main, .badge-extra');
+  const tip = host && host.querySelector('.badge-tip');
+  if (!tip) return;
+  tip.style.left = '0px';
+  requestAnimationFrame(() => {
+    const r = tip.getBoundingClientRect();
+    const over = r.right - (document.documentElement.clientWidth - 16);
+    if (over > 0) tip.style.left = `${-Math.min(over, r.left - 16)}px`;
+  });
+}
