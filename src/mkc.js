@@ -27,6 +27,13 @@ db.exec(`CREATE TABLE IF NOT EXISTS mkc_profiles (
   fetched_at INTEGER NOT NULL
 )`);
 
+// Profile picture path on MKCentral (/img/avatars/...), offered as a profile picture on the account page
+if (!db.prepare('PRAGMA table_info(mkc_profiles)').all().some((c) => c.name === 'avatar')) {
+  db.exec('ALTER TABLE mkc_profiles ADD COLUMN avatar TEXT');
+  db.exec('UPDATE mkc_profiles SET fetched_at = 0 WHERE mkc_id IS NOT NULL'); // fetched again soon, to get their pictures
+}
+const MKC_AVATAR = /^\/img\/avatars\/[\w.-]{1,120}\.(png|jpe?g|webp|gif)$/i;
+
 const HEADERS = { 'User-Agent': 'mk8dx-leaderboard (MKC badge, non-commercial fan site)', Accept: 'application/json' };
 const profileUrl = (id) => `https://mkcentral.com/en-us/registry/players/profile?id=${id}`;
 const teamUrl = (id) => `https://mkcentral.com/en-us/registry/teams/profile?id=${id}`;
@@ -39,6 +46,7 @@ function get(discordId) {
   return {
     id: r.mkc_id, name: r.name, country: r.country, url: profileUrl(r.mkc_id),
     team: r.team_id ? { name: r.team_name, tag: r.team_tag, url: teamUrl(r.team_id) } : null,
+    avatar: r.avatar ? `https://mkcentral.com${r.avatar}` : null,
   };
 }
 
@@ -109,10 +117,13 @@ async function doRefresh(discordId) {
     // team: the MK8DX roster first (150cc before 200cc), else none
     const rosters = visible ? (p.rosters || []).filter((r) => r.game === 'mk8dx') : [];
     const roster = rosters.find((r) => r.mode === '150cc') || rosters[0] || null;
-    db.prepare(`INSERT INTO mkc_profiles (discord_id, mkc_id, name, country, team_id, team_name, team_tag, fetched_at)
-      VALUES (@discord_id, @mkc_id, @name, @country, @team_id, @team_name, @team_tag, @fetched_at)
+    const avatar = visible && MKC_AVATAR.test(p.user_settings?.avatar || '') ? p.user_settings.avatar : null;
+    db.prepare(`INSERT INTO mkc_profiles (discord_id, mkc_id, name, country, team_id, team_name, team_tag, avatar, fetched_at)
+      VALUES (@discord_id, @mkc_id, @name, @country, @team_id, @team_name, @team_tag, @avatar, @fetched_at)
       ON CONFLICT(discord_id) DO UPDATE SET mkc_id = excluded.mkc_id, name = excluded.name, country = excluded.country,
-        team_id = excluded.team_id, team_name = excluded.team_name, team_tag = excluded.team_tag, fetched_at = excluded.fetched_at`).run({
+        team_id = excluded.team_id, team_name = excluded.team_name, team_tag = excluded.team_tag, avatar = excluded.avatar,
+        fetched_at = excluded.fetched_at`).run({
+      avatar,
       discord_id: String(discordId),
       mkc_id: visible ? p.id : null,
       name: visible ? String(p.name).trim().slice(0, 64) : null,
@@ -123,6 +134,8 @@ async function doRefresh(discordId) {
       fetched_at: Date.now(),
     });
     if (Boolean(before?.mkc_id) !== Boolean(visible)) changed(String(discordId));
+    // profile picture = MKCentral one: follows it (or goes when the profile is hidden)
+    await require('./avatars').refreshMkc(String(discordId)).catch(() => {});
     return get(discordId);
   } catch (e) {
     if (!e.skipped && Date.now() - lastError > 60 * 60 * 1000) console.warn(`[mkc] MKCentral lookup failed: ${e.message}`);

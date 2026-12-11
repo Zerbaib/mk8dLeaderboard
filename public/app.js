@@ -61,7 +61,8 @@ function updateAccountLink() {
   }
   if (me.user) {
     const label = me.player ? me.player.name : me.user.name;
-    a.innerHTML = `${me.user.avatar ? `<img src="${esc(me.user.avatar)}" alt="" width="28" height="28">` : ''}${ACCOUNT_ICO}<span>${esc(label)}</span>`;
+    const pic = me.player?.avatar || me.user.avatar; // profile picture chosen on the site, else the Discord avatar
+    a.innerHTML = `${pic ? `<img src="${esc(pic)}" alt="" width="28" height="28">` : ''}${ACCOUNT_ICO}<span>${esc(label)}</span>`;
     a.classList.add('logged');
     a.setAttribute('aria-label', tr('My account', 'Mon compte'));
   } else {
@@ -252,6 +253,19 @@ async function sharePrivateLink(code, button) {
 
 // ---------- Interactions of each page ----------
 function bind(route) {
+  // Moderation: an admin can remove the profile picture of a player
+  if (route.view === 'player' && me && me.isAdmin) {
+    const img = $app.querySelector('img.avatar-img[data-player]');
+    if (img) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn btn-danger btn-sm avatar-mod'; btn.textContent = tr('Remove picture (admin)', 'Retirer la photo (admin)');
+      img.insertAdjacentElement('afterend', btn);
+      btn.addEventListener('click', async () => {
+        if (!window.confirm(tr('Remove the profile picture of this player?', 'Retirer la photo de profil de ce joueur ?'))) return;
+        try { await postJson(`/api/admin/player/${img.dataset.player}/avatar/remove`); render({ scroll: false }); } catch (e) { alert(e.message); }
+      });
+    }
+  }
   if (route.view === 'private') {
     bindCountdown();
     const btn = $app.querySelector('#pbShare');
@@ -611,7 +625,8 @@ async function viewAccount(route) {
 
   const head = `
     <div class="page-head"><div class="profile-head">
-      ${me.user.avatar ? `<img class="discord-avatar" src="${esc(me.user.avatar)}" alt="" width="64" height="64">` : `<div class="avatar" aria-hidden="true">${esc((me.player ? me.player.name : me.user.name)[0].toUpperCase())}</div>`}
+      ${me.player?.avatar ? `<img class="avatar avatar-img" src="${esc(me.player.avatar)}" alt="" width="64" height="64">`
+    : me.user.avatar ? `<img class="discord-avatar" src="${esc(me.user.avatar)}" alt="" width="64" height="64">` : `<div class="avatar" aria-hidden="true">${esc((me.player ? me.player.name : me.user.name)[0].toUpperCase())}</div>`}
       <div><h1>${esc(me.player ? me.player.name : tr('Welcome!', 'Bienvenue !'))}</h1><p>${tr('Logged in with Discord as', 'Connecté avec Discord en tant que')} <b>@${esc(me.user.name)}</b></p></div>
     </div><button class="btn" id="logout">${tr('Log out', 'Déconnexion')}</button></div>`;
 
@@ -672,6 +687,22 @@ async function viewAccount(route) {
           <div class="hint">${me.renameAt ? tr(`You can change it again on ${esc(me.renameAt.slice(0, 10))}.`, `Tu pourras le changer à nouveau le ${esc(me.renameAt.slice(0, 10))}.`)
     : tr(`Your name can be changed once every ${me.renameDays} days. All your times follow.`, `Ton pseudo peut être changé une fois tous les ${me.renameDays} jours. Tous tes temps suivent.`)}</div>
         </form>
+        <div class="avatar-edit">
+          <div id="msg-avatar"></div>
+          <label>${tr('Profile picture', 'Photo de profil')}</label>
+          <div class="avatar-row">
+            ${p.avatar ? `<img class="avatar avatar-img" src="${esc(p.avatar)}" alt="" width="64" height="64">` : `<div class="avatar" aria-hidden="true">${esc(p.name[0].toUpperCase())}</div>`}
+            <div class="avatar-actions">
+              ${me.discordAvatar ? `<button class="btn" type="button" id="avatarDiscord">${R.DISCORD_ICON}${p.avatarSource === 'discord' ? tr('Update from Discord', 'Mettre à jour depuis Discord') : tr('Use my Discord avatar', 'Utiliser mon avatar Discord')}</button>` : ''}
+              ${me.mkc?.avatar ? `<button class="btn" type="button" id="avatarMkc"><span class="badge-tag" style="--badge-c:#246f4a" aria-hidden="true"><span>MKC</span></span>${p.avatarSource === 'mkc' ? tr('Update from MKCentral', 'Mettre à jour depuis MKCentral') : tr('Use my MKCentral picture', 'Utiliser ma photo MKCentral')}</button>` : ''}
+              <label class="btn" for="avatarFile">${tr('Upload an image', 'Envoyer une image')}</label>
+              <input type="file" id="avatarFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+              ${p.avatar ? `<button class="btn" type="button" id="avatarRemove">${tr('Remove', 'Retirer')}</button>` : ''}
+            </div>
+          </div>
+          <div class="hint">${tr('Shown on your public profile. PNG, JPEG, WebP or GIF, max 8 MB, cropped to a square. A Discord or MKCentral picture follows the changes you make there.',
+            'Affichée sur ton profil public. PNG, JPEG, WebP ou GIF, 8 Mo max, recadrée en carré. Une photo Discord ou MKCentral suit tes changements là-bas.')}</div>
+        </div>
         <form id="country-form" novalidate>
           <div id="msg-country"></div>
           <label for="country">${tr('Country', 'Pays')}</label>
@@ -747,6 +778,31 @@ async function viewAccount(route) {
   $app.querySelector('#rename').addEventListener('submit', (e) => {
     e.preventDefault();
     submitAction(e.target, '/api/account/name', { name: e.target.elements.namedItem('name').value }, () => viewAccount({ view: 'account' }), '#msg-name');
+  });
+  // Profile picture: Discord avatar / uploaded image / none
+  const avatarBox = $app.querySelector('.avatar-edit');
+  const avatarCall = async (href, body, headers) => {
+    const msg = avatarBox.querySelector('#msg-avatar');
+    avatarBox.querySelectorAll('button, .btn').forEach((b) => b.classList.add('is-busy'));
+    msg.innerHTML = `<div class="notice">${tr('Saving…', 'Enregistrement…')}</div>`;
+    try {
+      const res = await fetch(href, { method: 'POST', credentials: 'same-origin', headers: headers || { 'Content-Type': 'application/json' }, body: body || '{}' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || tr('Something went wrong.', 'Une erreur est survenue.'));
+      viewAccount({ view: 'account' });
+    } catch (err) {
+      msg.innerHTML = `<div class="alert alert-err">${esc(err.message)}</div>`;
+      avatarBox.querySelectorAll('.is-busy').forEach((b) => b.classList.remove('is-busy'));
+    }
+  };
+  avatarBox.querySelector('#avatarDiscord')?.addEventListener('click', () => avatarCall('/api/account/avatar/discord'));
+  avatarBox.querySelector('#avatarMkc')?.addEventListener('click', () => avatarCall('/api/account/avatar/mkc'));
+  avatarBox.querySelector('#avatarRemove')?.addEventListener('click', () => avatarCall('/api/account/avatar/remove'));
+  avatarBox.querySelector('#avatarFile').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { avatarBox.querySelector('#msg-avatar').innerHTML = `<div class="alert alert-err">${tr('Image too large (max 8 MB).', 'Image trop lourde (8 Mo max).')}</div>`; return; }
+    avatarCall('/api/account/avatar/upload', file, { 'Content-Type': /^image\//.test(file.type) ? file.type : 'image/png' });
   });
   $app.querySelector('#country-form').addEventListener('submit', (e) => {
     e.preventDefault();

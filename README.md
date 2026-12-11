@@ -319,6 +319,16 @@ itself after a restart); an emoji of the same name that the bot didn't upload is
 has its own line (its emojis, then its text and count, e.g. `:TOTW_1::TOTW_2: ×2`), so Discord never wraps a tag;
 without the emojis, it shows the badge's `fallback` emoji. `<id>.png` is also the MKC role icon.
 
+### Profile pictures
+
+On their account page, a player can choose a profile picture: their **Discord avatar**, their **MKCentral profile
+picture** or an **image they upload** (PNG, JPEG, WebP or GIF, max 8 MB). `src/avatars.js` copies it to
+`uploads/avatars/<player id>.webp` (256x256, cropped to a square), so visitors never load anything from Discord or
+MKCentral. A Discord picture follows the avatar at each login, an MKCentral one at each MKCentral refresh (7 days); it
+goes if the avatar or the MKCentral profile does. Shown on the player page, in its preview image and as the `/profil`
+thumbnail; without one, the initial (and the Discord avatar in `/profil`). Admins see a **Remove picture** button on
+player pages (moderation). Deleted with the account.
+
 ### MKCentral badge
 
 Players whose Discord account is linked on [MKCentral](https://mkcentral.com) get a badge on their player page

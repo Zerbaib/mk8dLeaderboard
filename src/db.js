@@ -69,6 +69,9 @@ if (addColumn('submissions', 'verified_at', 'TEXT')) {
 addColumn('players', 'discord_id', 'TEXT');
 addColumn('players', 'name_changed_at', 'TEXT');
 addColumn('players', 'account_created_at', 'TEXT');
+// Profile picture (src/avatars.js): version of the file, and where it comes from
+addColumn('players', 'avatar', 'TEXT');
+addColumn('players', 'avatar_source', 'TEXT');
 db.exec(`
 CREATE UNIQUE INDEX IF NOT EXISTS idx_players_discord ON players (discord_id) WHERE discord_id IS NOT NULL;
 -- Login sessions (Discord accounts). Only a hash of the session id is stored.
@@ -429,7 +432,7 @@ function worldRecords({ cc }) {
 }
 
 function playerProfile(playerId) {
-  const player = db.prepare(`SELECT p.id, p.name, p.country, p.created_at, COALESCE(cr.region, 'other') AS region
+  const player = db.prepare(`SELECT p.id, p.name, p.country, p.created_at, p.avatar, COALESCE(cr.region, 'other') AS region
     FROM players p LEFT JOIN country_regions cr ON cr.code = p.country WHERE p.id = ?`).get(playerId);
   if (!player) return null;
   // Rank in the world, the player's country and region (national / regional records: badges)
@@ -463,6 +466,8 @@ function playerProfile(playerId) {
   try { awards = require('./events').badgeAwards(playerId); } catch { awards = {}; }
   // Badges under the name (MKCentral, records, contests), see src/badges.js
   const badges = require('./badges').forPlayer({ player, records, mkc, heldWrs, awards });
+  // Profile picture (src/avatars.js): its URL, or null for the initial
+  player.avatar = player.avatar ? `/uploads/avatars/${player.id}.webp?v=${player.avatar}` : null;
   return { player, records, history, mkc, badges };
 }
 

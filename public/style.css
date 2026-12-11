@@ -422,6 +422,14 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .podium .time { font-size: 20px; }
 @media (max-width: 860px) { .podium { gap: 8px; } .podium .time { font-size: 16px; } }
 .profile-head { display: flex; align-items: center; gap: 18px; }
+.avatar-img { object-fit: cover; padding: 0; background: var(--card-2); }
+.avatar-edit { margin: 4px 0 14px; }
+.avatar-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+.avatar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.avatar-actions .btn svg { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
+.avatar-actions .btn .badge-tag { font-size: 13px; margin-right: 6px; padding: 0 2px; }
+.avatar-mod { position: absolute; margin-top: 70px; font-size: 11px; padding: 3px 8px; }
+.is-busy { opacity: .6; pointer-events: none; }
 .avatar { flex: none; align-self: flex-start; width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; font: 400 26px var(--font-title); background: linear-gradient(135deg, var(--red), var(--blue)); }
 .history .table-wrap, .progress .table-wrap { max-height: 320px; overflow: auto; }
 .progress-list { display: grid; gap: 10px; }

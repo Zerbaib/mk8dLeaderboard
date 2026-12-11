@@ -22,5 +22,6 @@ db.transaction(() => {
 })();
 const uploads = path.join(__dirname, '..', 'uploads');
 subs.filter((s) => s.proof_file).forEach((s) => fs.rmSync(path.join(uploads, path.basename(s.proof_file)), { force: true }));
+if (player) fs.rmSync(path.join(uploads, 'avatars', `${Number(player.id)}.webp`), { force: true }); // profile picture
 console.log(`Deleted ${subs.length} submission(s)${player ? ` and player "${player.name}"` : ''}.`);
 console.log('Remember to also delete the related messages in the Discord review channel.');

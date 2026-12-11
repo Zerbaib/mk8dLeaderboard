@@ -494,7 +494,7 @@
         }],
         html: `
     <div class="page-head"><div class="profile-head">
-        <div class="avatar" aria-hidden="true">${esc(p.name[0].toUpperCase())}</div>
+        ${p.avatar ? `<img class="avatar avatar-img" src="${esc(p.avatar)}" alt="${esc(p.name)}" width="64" height="64" data-player="${p.id}">` : `<div class="avatar" aria-hidden="true">${esc(p.name[0].toUpperCase())}</div>`}
         <div><h1>${esc(p.name)}</h1><p>${flag(p.country)}${esc(countryName(p.country))} · ${esc(regionName(p.region))}</p>${badgesRow(badges)}</div>
       </div>${ccToggle(cc, (c) => url.player(p.name, c))}</div>
     <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
@@ -730,7 +730,7 @@
     <p>Every submission is reviewed by volunteer moderators before publication. Moderators may approve or reject any submission at their sole discretion, may ask for additional proof, and may remove an approved time or a player from the leaderboard at any time if a rule appears to have been broken. Moderation decisions are not subject to any compensation.</p>
     <h2>6. Content you submit</h2>
     <p>You remain the owner of the proofs you submit. By submitting them, you grant the Publisher a free, non-exclusive, worldwide licence to store, reproduce and display them on the Site and to share them with moderators, for as long as the time is displayed, solely for the purpose of running the leaderboard.</p>
-    <p>You must not submit content that is illegal, offensive, hateful, sexually explicit, violent, defamatory, contains personal data of other people, or is unrelated to the submitted time. The same applies to player names and comments.</p>
+    <p>You must not submit content that is illegal, offensive, hateful, sexually explicit, violent, defamatory, contains personal data of other people, or is unrelated to the submitted time. The same applies to player names, comments and profile pictures; moderators may remove a profile picture at any time.</p>
     <h2>7. Prohibited behaviour</h2>
     <ul>
       <li>Attempting to disrupt, overload or gain unauthorised access to the Site or its database;</li>
@@ -766,6 +766,7 @@
       <li>an optional comment;</li>
       <li>your <b>Discord user ID and username</b>, when you confirm the submission with <code>/verif</code>;</li>
       <li>if you <b>log in with Discord</b>: your Discord user ID, username and avatar. We never receive your email address or password, and we do not keep the access token Discord gives us. While you are logged in, we also record the time of your last activity on the Site (at most once a minute), used only for the Site's internal statistics (e.g. number of players online) and deleted with your session;</li>
+      <li>if you <b>choose a profile picture</b> on your account page (optional): your Discord avatar, your MKCentral profile picture or an image you upload. A copy is stored on our server and shown publicly on your player page, in its preview image and in the Discord <code>/profil</code> command. A Discord or MKCentral picture is updated when you change it there. You can remove it at any time; it is deleted with your account;</li>
       <li>if your Discord account is linked to a public profile on <b>MKCentral</b> (mkcentral.com): the public information of that profile (MKCentral player name, country and team), refreshed every 7 days;</li>
       <li>the date of submission, and the review result (approved/rejected, moderator name, optional reason).</li>
       <li>if you take part in a <a href="/events">contest</a>: when you join our Discord server, the invite link you used and who created it (to count the invitations), and, if you win, your winning code and the payment details you send us to receive the prize (deleted once the prize is paid, except where the law requires keeping a proof of payment).</li>

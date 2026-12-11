@@ -93,7 +93,7 @@ function specFor(route, data, page, R, meta) {
       const p = data.player; const list = (data.records || []).filter((r) => r.cc === route.cc);
       const pts = list.reduce((a, r) => a + r.points, 0); const wrs = list.filter((r) => r.world_rank === 1).length;
       return {
-        kicker: tr(`Mario Kart 8 Deluxe ${route.cc}cc player`, `Joueur Mario Kart 8 Deluxe ${route.cc}cc`), title: p.name, initial: p.name[0].toUpperCase(), flag: p.country,
+        kicker: tr(`Mario Kart 8 Deluxe ${route.cc}cc player`, `Joueur Mario Kart 8 Deluxe ${route.cc}cc`), title: p.name, initial: p.name[0].toUpperCase(), avatar: p.avatar || null, flag: p.country,
         big: `${Math.round(pts).toLocaleString(tr('en-US', 'fr-FR'))} pts`,
         lines: [tr(`${list.length}/96 tracks · ${wrs} record${wrs === 1 ? '' : 's'}`, `${list.length}/96 circuits · ${wrs} record${wrs > 1 ? 's' : ''}`), R.countryName(p.country)],
       };
@@ -230,7 +230,23 @@ async function render(spec) {
   const left = 64;
   // Player initial in a circle
   let textLeft = left;
-  if (spec.initial) {
+  // Profile picture of the player (src/avatars.js) in a circle, else the initial
+  let picture = null;
+  if (spec.avatar) {
+    const m = /^\/uploads\/avatars\/(\d+)\.webp/.exec(spec.avatar);
+    try {
+      if (m) {
+        const round = Buffer.from('<svg width="144" height="144"><circle cx="72" cy="72" r="72" fill="#fff"/></svg>');
+        picture = await sharp(path.join(__dirname, '..', 'uploads', 'avatars', `${m[1]}.webp`)).resize(144, 144)
+          .composite([{ input: round, blend: 'dest-in' }]).png().toBuffer();
+      }
+    } catch { picture = null; }
+  }
+  if (picture) {
+    layers.push({ input: Buffer.from(`<svg width="150" height="150"><circle cx="75" cy="75" r="74" fill="${THEME.line}"/></svg>`), left, top: y });
+    layers.push({ input: picture, left: left + 3, top: y + 3 });
+    textLeft = left + 180;
+  } else if (spec.initial) {
     layers.push({ input: Buffer.from(`<svg width="150" height="150"><defs><linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${THEME.red}"/><stop offset="1" stop-color="#ff8a00"/></linearGradient></defs><circle cx="75" cy="75" r="72" fill="url(#c)"/></svg>`), left, top: y });
     const ini = await text(`<span foreground="#ffffff">${xml(spec.initial)}</span>`, { font: 'Russo One', fontfile: FONT_TITLE, size: 80 });
     layers.push({ input: ini.data, left: left + 75 - Math.round(ini.info.width / 2), top: y + 75 - Math.round(ini.info.height / 2) });
