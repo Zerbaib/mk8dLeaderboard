@@ -563,7 +563,7 @@ public/
   img/                  badges, logos, tracks and parts (the last two: not in git, see Images)
   favicon.png, logo.png, og-image.png
 scripts/
-  admin/                delete-player, import-mkwrs
+  admin/                delete-player, set-combo, import-mkwrs
   assets/               badge-icon, download-track-images, download-part-images
   dev/                  seed, test-webhook, test-social
   update.sh             Server + site update (see Update script)
@@ -622,3 +622,4 @@ Backup: the update script makes one before each update. By hand:
 | `npm run test-webhook` | Test the records webhook |
 | `npm run test-social` | Check the X / Reddit keys |
 | `npm run delete-player -- "Name"` | Delete all of a player's data |
+| `npm run set-combo -- <id> tires=azure-roller` | Fix the combo of a time (`character=` `body=` `tires=` `glider=`, by id or name; the id alone shows it). The submission id is in the Discord review message and in `/api/leaderboard/track/<track>?cc=` |
