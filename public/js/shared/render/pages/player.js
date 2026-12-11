@@ -69,7 +69,8 @@ export default function playerPages(ctx) {
         : `<span class="${cls}" tabindex="0" aria-label="${esc(aria)}">${inner}${bubble}</span>`;
     };
     const tag = `<span class="badge-tag" style="--badge-c:${/^#[0-9a-f]{3,8}$/i.test(b.color || '') ? b.color : 'var(--text)'}" aria-label="${esc(b.name)}"><span>${esc(b.tag)}</span></span>`;
-    const label = b.text || (b.country ? countryName(b.country) : '') || (b.region ? regionName(b.region) : '');
+    // Own text only (MKC name): the country / region of RR / NR is already under the player's name (and in the bubble)
+    const label = b.text || '';
     // Count (×2, ×3...): a game-like combo counter stuck to the tag (gloss + outline layer drawn from data-n in CSS)
     const combo = b.count > 1 ? `<span class="badge-combo" style="${comboColors(b.count)}" data-n="×${b.count}" aria-label="×${b.count}"><span aria-hidden="true">×${b.count}</span></span>` : '';
     return `<span class="badge" data-badge="${esc(b.id)}">${link(b.url, 'badge-main', [title, ...badgeDetails(b)], `${tag}${combo}${label ? `<span class="badge-label">${esc(label)}</span>` : ''}`)}${
