@@ -108,6 +108,9 @@ function updateLangLinks() {
 }
 function updateNav(route) {
   closeMenu();
+  // "Submit a time" of the header: on a track page, that track and engine class are pre-filled
+  const submitBtn = document.querySelector('.btn-submit');
+  if (submitBtn) submitBtn.href = route.view === 'track' && route.id ? url.submit(route.id, '', '', route.cc) : h('/submit');
   const section = { track: 'tracks', player: 'players', event: 'events', eventRules: 'events' }[route.view] || route.view;
   document.querySelectorAll('[data-nav]').forEach((a) => {
     const on = a.dataset.nav === section;
@@ -471,6 +474,11 @@ async function showSubmit(route) {
   const pending = session.get('pendingVerify');
   if (pending && !route.fresh && !account) { viewVerify(pending); return; }
   const saved = (() => { try { return JSON.parse(localGet('player', '{}')); } catch { return {}; } })();
+  // Combo: the last one used in this browser, else (logged in, other device) the one of the latest time sent with a full combo
+  if (account && !(saved.combo && saved.combo.character)) {
+    const last = (me.submissions || []).find((x) => R.PART_KINDS.every(([k]) => x[k]));
+    if (last) saved.combo = Object.fromEntries(R.PART_KINDS.map(([k]) => [k, last[k]]));
+  }
   // Link of a private leaderboard: its track and engine class are fixed while it is running
   let board = null; let boardError = '';
   if (route.private) {
@@ -527,7 +535,23 @@ async function showSubmit(route) {
     form.querySelector('#proofFile').style.display = proofMode === 'file' ? '' : 'none';
   }));
   const drop = form.querySelector('#proofFile'); const fileInput = drop.querySelector('input');
-  const showFile = () => { form.querySelector('#fileLabel').textContent = fileInput.files[0] ? `📎 ${fileInput.files[0].name}` : tr('Drop a screenshot or video here, or click to choose one (max 50 MB)', 'Dépose une capture ou une vidéo ici, ou clique pour en choisir une (50 Mo max)'); };
+  const showFile = () => { form.querySelector('#fileLabel').textContent = fileInput.files[0] ? `📎 ${fileInput.files[0].name}` : tr('Drop a screenshot or video here, paste it (Ctrl+V) or click to choose one (max 50 MB)', 'Dépose une capture ou une vidéo ici, colle-la (Ctrl+V) ou clique pour en choisir une (50 Mo max)'); };
+  // A screenshot copied to the clipboard (Ctrl+V anywhere on the page, except in a text field): becomes the proof file
+  const onPaste = (e) => {
+    if (!document.body.contains(form)) { document.removeEventListener('paste', onPaste); return; }
+    const item = [...(e.clipboardData?.items || [])].find((i) => i.kind === 'file' && /^(image|video)\//.test(i.type));
+    if (!item) return; // text: normal paste (e.g. a link in the proof field)
+    const blob = item.getAsFile();
+    if (!blob) return;
+    e.preventDefault();
+    const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
+    const file = new File([blob], blob.name && blob.name !== 'image.png' ? blob.name : `screenshot-${Date.now()}.${ext}`, { type: blob.type });
+    const dt = new DataTransfer(); dt.items.add(file);
+    fileInput.files = dt.files;
+    form.querySelector('#proofSeg button[data-p="file"]').click();
+    showFile();
+  };
+  document.addEventListener('paste', onPaste);
   fileInput.addEventListener('change', showFile);
   ['dragover', 'dragenter'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('drag'); }));
   ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('drag')));
@@ -1415,6 +1439,7 @@ async function loadUpdateLog() {
   loadMe();
   if (!consent.get()) showCookieBanner();
   const route = R.parseRoute(location.pathname, location.search);
+  if (!route.redirect) updateNav(route); // header links that depend on the page (submit button of a track page)
   delete $app.dataset.ssr;
   if (route.view === 'submit') showSubmit(route);
   else if (route.view === 'account') viewAccount(route);
