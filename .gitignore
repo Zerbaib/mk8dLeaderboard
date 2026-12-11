@@ -17,3 +17,6 @@ public/img/parts/*
 public/tracks/
 public/parts/
 data/fonts/
+
+# 150cc / 200cc icons of the Track of the Week posters (Nintendo artwork, downloaded by the site)
+data/cc-icons/
