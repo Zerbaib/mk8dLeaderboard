@@ -1,6 +1,7 @@
 {
   "name": "mk8dx-leaderboard",
   "version": "1.0.0",
+  "private": true,
   "description": "Mario Kart 8 Deluxe time trial leaderboard with Discord bot review",
   "main": "src/server.js",
   "scripts": {
@@ -20,7 +21,7 @@
     "url": "git+https://github.com/Zerbaib/mk8dLeaderboard.git"
   },
   "author": "",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "bugs": {
     "url": "https://github.com/Zerbaib/mk8dLeaderboard/issues"
   },
