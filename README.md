@@ -142,6 +142,7 @@ All settings are in `.env` (template: `.env.example`). Only `PUBLIC_URL` and the
 | `BADGE_EMOJIS` | `split` | Badge emojis the bot writes: `split` (long tags cut into several emojis, as big as the text; the single ones are uploaded too, for the members) or `single` (one emoji per badge, long tags on two lines; only these are uploaded). See [Badges](#badges) |
 | `MKCENTRAL` | `on` | `off` disables the MKCentral badges and lookups |
 | `MKCENTRAL_MAX_PER_HOUR` | `60` | Max requests to MKCentral per hour |
+| `MKCENTRAL_CLAIM_MIN_DAYS` | `30` | Minimum age of the MKCentral profile that proves a world record holder (see [below](#world-record-holders-linked-by-mkcentral)) |
 | `THEME` | *(auto)* | Force a theme: `default`, `christmas`. Empty = seasonal themes by date |
 | `UPDATE_SCRIPT` | `/root/update.sh` | Script started by **Run update now** on `/admin` |
 | **Discord** | | |
@@ -197,7 +198,8 @@ Slash commands are registered on the server of `DISCORD_CHANNEL_ID` at startup. 
 | Review | DM to the player: approved (with rank) or rejected (with reason) |
 | Overtaken | DM to every top 10 player passed by an approved time |
 
-- One Discord account = one player name. Names imported from mkwrs.com are linked by a moderator with `/link`.
+- One Discord account = one player name. Names imported from mkwrs.com are linked by a moderator with `/link`,
+  unless MKCentral proves it is them ([details](#world-record-holders-linked-by-mkcentral)).
 - Limits: 5 wrong codes per submission, 20 attempts per IP / 10 min, 30 s cooldown on `/verif`.
 - Unverified submissions are deleted after 24 h.
 - Logged-in players (see [Accounts](#accounts-login-with-discord)) skip this step.
@@ -388,6 +390,24 @@ in `/profil`: name → profile, each team → its team page). Nothing to configu
 | Off switch | `MKCENTRAL=off` |
 
 The registry API is public but not documented: errors are ignored and the site works without it.
+
+### World record holders linked by MKCentral
+
+mkwrs.com gives a name and a country, never an account, so an imported name normally needs a moderator (`/link`).
+When someone picks such a name (account setup, or `/verif` code of a submission), the site asks MKCentral
+(`?name=<name>`, up to 4 pages) and links it **without `/link`** only if all of these hold:
+
+- exactly **one** MKCentral profile has this exact name (case ignored; hidden profiles count too, so a homonym blocks it);
+- it is visible, **linked to this same Discord account** (MKCentral checks the Discord accounts itself);
+- it has the **same country** as on mkwrs.com;
+- it is at least `MKCENTRAL_CLAIM_MIN_DAYS` days old (default 30: a profile made just for the claim is refused);
+- the Discord account has no other player name yet.
+
+Otherwise (no profile, homonyms, other country, MKCentral unreachable…) the usual message asks for a moderator and
+`/link` works as before. Each automatic link is told in the [staff channel](#update-reports) with the MKC profile, so a
+moderator can check it (and fix it with `/link`). Code: `provesImported` in `src/modules/mkc.js`.
+On the 52 world record holders of December 2026: 11 would be linked this way, 16 have homonyms on MKCentral,
+18 have no MKCentral profile with their name.
 
 ## Contests (`/event`)
 

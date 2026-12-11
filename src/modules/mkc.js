@@ -185,6 +185,43 @@ async function sweep() {
   }
 }
 
+// ---------- World record holders imported from mkwrs.com ----------
+// mkwrs.com gives a name and a country, never an account: such a name normally needs a moderator (/link).
+// It is claimed without /link when MKCentral proves it: exactly one MKCentral profile has this exact name
+// (hidden ones included, so a homonym blocks it), it is visible, linked to this same Discord account
+// (MKCentral checks it), has the same country as on mkwrs.com and is at least MIN_PROFILE_DAYS old.
+// Anything else (no profile, several, MKCentral unreachable...) keeps /link.
+const MIN_PROFILE_DAYS = Number(process.env.MKCENTRAL_CLAIM_MIN_DAYS || 30);
+const MAX_PAGES = 4; // 50 names per page: a name found more than 200 times is too common to be proof
+const sameName = (a, b) => String(a || '').normalize('NFKC').trim().toLowerCase() === String(b || '').normalize('NFKC').trim().toLowerCase();
+
+// { mkcId, url } if MKCentral proves this Discord account is the imported player `playerName`, else null
+async function provesImported(playerName, discordId) {
+  if (!ENABLED || !/^\d{5,25}$/.test(String(discordId || ''))) return null;
+  const { isImported } = require('../db/submissions');
+  const player = db.prepare('SELECT id, name, country, discord_id FROM players WHERE name = ?').get(String(playerName || '').trim());
+  if (!player || player.discord_id || !isImported(player.id)) return null;
+  if (db.prepare('SELECT 1 FROM players WHERE discord_id = ?').get(String(discordId))) return null;
+  try {
+    const found = [];
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const data = await mkcFetch(`${API}?name=${encodeURIComponent(player.name)}&page=${page}`);
+      found.push(...(data.player_list || []).filter((p) => sameName(p.name, player.name)));
+      if (page === 1 && Number(data.page_count) > MAX_PAGES) return null;
+      if (page >= Number(data.page_count || 1)) break;
+    }
+    if (found.length !== 1) return null;
+    const p = found[0];
+    if (p.is_hidden || p.is_shadow || p.is_banned) return null;
+    if (String(p.discord?.discord_id) !== String(discordId)) return null;
+    if (!player.country || player.country !== p.country_code) return null;
+    if (!(p.join_date > 0) || Date.now() / 1000 - p.join_date < MIN_PROFILE_DAYS * 86400) return null;
+    return { mkcId: p.id, url: profileUrl(p.id) };
+  } catch {
+    return null; // MKCentral unreachable or paused: /link as before
+  }
+}
+
 // Account deleted: its MKCentral data goes too
 function forget(discordId) {
   db.prepare('DELETE FROM mkc_profiles WHERE discord_id = ?').run(String(discordId));
@@ -209,4 +246,4 @@ function status() {
   };
 }
 
-module.exports = { get, refresh, ensure, forget, start, holders, onChange, status, ENABLED };
+module.exports = { get, refresh, ensure, forget, start, holders, onChange, status, provesImported, ENABLED };

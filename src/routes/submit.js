@@ -7,6 +7,7 @@ const express = require('express');
 const paths = require('../config/paths');
 const store = require('../db');
 const discord = require('../discord');
+const mkc = require('../modules/mkc');
 const auth = require('./auth');
 const PARTS = require('../game/parts');
 const privateBoards = require('../modules/privateBoards');
@@ -124,8 +125,12 @@ router.post('/api/submissions/:id/verify', async (req, res) => {
   if (verifyLimited(req.ip)) return res.status(429).json({ error: 'Too many attempts, please wait a few minutes.' });
   const code = String(req.body?.code || '').replace(/\s/g, '');
   if (!/^\d{6}$/.test(code)) return res.status(400).json({ error: 'The code has 6 digits.' });
-  const result = store.verifySubmission(Number(req.params.id), req.body?.token, code);
+  // A world record holder's name: MKCentral may prove it is them (no /link needed)
+  const peek = store.peekVerify(Number(req.params.id), req.body?.token, code);
+  const proof = peek ? await mkc.provesImported(peek.playerName, peek.discordId) : null;
+  const result = store.verifySubmission(Number(req.params.id), req.body?.token, code, proof);
   if (result.error) return res.status(result.status).json({ error: result.error });
+  if (proof && !result.already) discord.notifyMkcClaim(result.sub.player_name, result.sub.discord_id, proof);
   if (!result.already) {
     await sendToModerators(result.sub);
     discord.notifyPending(result.sub);

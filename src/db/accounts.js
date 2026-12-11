@@ -83,11 +83,11 @@ function setSubmissionCombo(discordId, id, combo) {
 }
 
 // First login: chooses a player name (or claims an existing one, with the same rules as /verif)
-const setupTx = db.transaction((discordId, name, country) => {
+const setupTx = db.transaction((discordId, name, country, mkcProof) => {
   if (accountPlayer(discordId)) return { error: 'Your account already has a player name.' };
   const invalid = validName(name);
   if (invalid) return { error: invalid };
-  const err = claimError(name, discordId);
+  const err = claimError(name, discordId, mkcProof);
   if (err) return { error: err };
   const existing = findPlayer.get(name);
   if (existing) {
@@ -97,7 +97,7 @@ const setupTx = db.transaction((discordId, name, country) => {
   }
   return { player: accountPlayer(discordId) };
 });
-const setupAccount = (discordId, name, country) => setupTx(discordId, name, country);
+const setupAccount = (discordId, name, country, mkcProof = null) => setupTx(discordId, name, country, mkcProof);
 
 const renameTx = db.transaction((discordId, name) => {
   const player = accountPlayer(discordId);

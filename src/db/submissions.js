@@ -152,8 +152,9 @@ function issueCode(discordId, discordName) {
 const isImported = (playerId) => !!db.prepare(`SELECT 1 FROM submissions
   WHERE player_id = ? AND reviewed_by = 'mkwrs.com import' LIMIT 1`).get(playerId);
 
-// Returns an error message if this Discord account may not submit under this player name
-function claimError(playerName, discordId) {
+// Returns an error message if this Discord account may not submit under this player name.
+// mkcProof: MKCentral proved that this Discord account is the imported world record holder (mkc.provesImported)
+function claimError(playerName, discordId, mkcProof = null) {
   const player = findPlayer.get(playerName);
   if (player && player.discord_id && player.discord_id !== discordId) {
     return `The player name "${player.name}" is already linked to another Discord account.`;
@@ -162,8 +163,9 @@ function claimError(playerName, discordId) {
   if (own && own.name.toLowerCase() !== playerName.toLowerCase()) {
     return `Your Discord account is already linked to the player "${own.name}". Submit your times under that name.`;
   }
-  if (player && !player.discord_id && isImported(player.id)) {
-    return `"${player.name}" is a world record holder imported from mkwrs.com. If it's you, ask a moderator to link this name to your Discord account.`;
+  if (player && !player.discord_id && isImported(player.id) && !mkcProof) {
+    return `"${player.name}" is a world record holder imported from mkwrs.com. If it's you, ask a moderator to link this name to your Discord account `
+      + '(or link this Discord account to your MKCentral profile with the same name and country, then try again).';
   }
   const otherPending = db.prepare(`SELECT 1 FROM submissions WHERE player_name = ? COLLATE NOCASE
     AND discord_id IS NOT NULL AND discord_id != ? AND status = 'pending' LIMIT 1`).get(playerName, discordId);
@@ -172,7 +174,7 @@ function claimError(playerName, discordId) {
 }
 
 // Checks the code typed on the website and links the submission to the Discord account
-const verifyTx = db.transaction((id, token, code) => {
+const verifyTx = db.transaction((id, token, code, mkcProof) => {
   const sub = getSubmission(id);
   const sameToken = sub && sub.verify_token && token && sub.verify_token.length === token.length
     && crypto.timingSafeEqual(Buffer.from(sub.verify_token), Buffer.from(token));
@@ -183,7 +185,7 @@ const verifyTx = db.transaction((id, token, code) => {
 
   const row = db.prepare('SELECT * FROM verification_codes WHERE code = ? AND expires_at > ?').get(code, Date.now());
   if (!row) return { status: 400, error: 'Invalid or expired code. Type /verif again on Discord to get a new one.' };
-  const err = claimError(sub.player_name, row.discord_id);
+  const err = claimError(sub.player_name, row.discord_id, mkcProof);
   if (err) return { status: 409, error: err };
 
   db.prepare('DELETE FROM verification_codes WHERE code = ?').run(code);
@@ -194,8 +196,17 @@ const verifyTx = db.transaction((id, token, code) => {
   return { sub: getSubmission(id) };
 });
 
-function verifySubmission(id, token, code) {
-  return verifyTx(id, String(token || ''), String(code || ''));
+function verifySubmission(id, token, code, mkcProof = null) {
+  return verifyTx(id, String(token || ''), String(code || ''), mkcProof);
+}
+
+// Before verifySubmission, without changing anything: the player name and the Discord account of a valid code
+// (to ask MKCentral first, see claimError)
+function peekVerify(id, token, code) {
+  const sub = getSubmission(id);
+  if (!sub || sub.verified_at || !sub.verify_token || sub.verify_token !== String(token || '')) return null;
+  const row = db.prepare('SELECT discord_id FROM verification_codes WHERE code = ? AND expires_at > ?').get(String(code || ''), Date.now());
+  return row ? { playerName: sub.player_name, discordId: row.discord_id } : null;
 }
 
 // Moderator command: link a player name to a Discord account
@@ -208,4 +219,4 @@ function linkPlayer(playerName, discordId) {
   return { player: player.name };
 }
 
-module.exports = { createSubmission, purgeRejected, purgeUnverified, getSubmission, unsentSubmissions, setSubmissionDiscord, setDiscordMessage, findPlayer, TOP, rankingChange, approveSubmission, rejectSubmission, issueCode, claimError, verifySubmission, linkPlayer };
+module.exports = { createSubmission, purgeRejected, purgeUnverified, getSubmission, unsentSubmissions, setSubmissionDiscord, setDiscordMessage, findPlayer, TOP, rankingChange, approveSubmission, rejectSubmission, issueCode, claimError, verifySubmission, peekVerify, isImported, linkPlayer };
