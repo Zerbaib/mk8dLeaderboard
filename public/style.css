@@ -448,11 +448,13 @@ a.badge-main:hover .badge-label, a.badge-extra:hover .badge-label { text-decorat
   text-shadow: 2.0px 0px 0 var(--badge-c), 1.73px 1.0px 0 var(--badge-c), 1.0px 1.73px 0 var(--badge-c), 0px 2.0px 0 var(--badge-c), -1.0px 1.73px 0 var(--badge-c), -1.73px 1.0px 0 var(--badge-c), -2.0px 0px 0 var(--badge-c), -1.73px -1.0px 0 var(--badge-c), -1.0px -1.73px 0 var(--badge-c), 0px -2.0px 0 var(--badge-c), 1.0px -1.73px 0 var(--badge-c), 1.73px -1.0px 0 var(--badge-c); }
 .badge-tag span { display: block; transform: skewX(-12deg); }
 /* Bubble on hover / tap: title of the badge, then what it was won with (contests, tracks, dates) */
-.badge-tip { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; display: none; flex-direction: column; gap: 4px;
+/* Fixed (placed by app.js under the badge, inside the screen): it can never widen the page on a phone */
+.badge-tip { position: fixed; z-index: 60; top: 0; left: 0; visibility: hidden; pointer-events: none; display: none; flex-direction: column; gap: 4px;
   width: max-content; min-width: 220px; max-width: min(420px, calc(100vw - 32px)); padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px;
   background: var(--card-2); box-shadow: 0 8px 24px var(--shadow); color: var(--text-2); font-size: 13px; font-weight: 500; line-height: 1.35; white-space: normal; }
 .badge-tip b { color: var(--text); font-weight: 700; margin-bottom: 2px; }
 .badge-tip-row { display: flex; justify-content: space-between; gap: 14px; }
+.badge-tip.placed { visibility: visible; }
 .badge-tip-row time { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
 .badge-main:hover .badge-tip, .badge-main:focus-visible .badge-tip, .badge-main:focus .badge-tip,
 .badge-extra:hover .badge-tip, .badge-extra:focus-visible .badge-tip, .badge-extra:focus .badge-tip { display: flex; }
