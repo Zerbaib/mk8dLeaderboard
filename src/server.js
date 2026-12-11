@@ -1,23 +1,24 @@
 require('dotenv').config({ quiet: true });
 const path = require('path');
+const paths = require('./config/paths');
 const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
 const multer = require('multer');
 const store = require('./db');
 const discord = require('./discord');
-const E = require('./embeds');
-const webhook = require('./webhook');
-const createPages = require('./pages');
-const trackImages = require('./trackImages');
-const PARTS = require('./parts');
-const auth = require('./auth');
-const privateBoards = require('./privateBoards');
-const { TRACKS, TRACK_BY_ID, CUPS, CUPS_FR } = require('./tracks');
-const { COUNTRIES, COUNTRY_BY_CODE, REGIONS, REGION_BY_ID } = require('./countries');
+const E = require('./discord/embeds');
+const webhook = require('./integrations/webhook');
+const createPages = require('./views/pages');
+const trackImages = require('./images/trackImages');
+const PARTS = require('./game/parts');
+const auth = require('./routes/auth');
+const privateBoards = require('./modules/privateBoards');
+const { TRACKS, TRACK_BY_ID, CUPS, CUPS_FR } = require('./game/tracks');
+const { COUNTRIES, COUNTRY_BY_CODE, REGIONS, REGION_BY_ID } = require('./game/countries');
 
 const PORT = Number(process.env.PORT || 3000);
-const UPLOAD_DIR = path.join(__dirname, '..', 'uploads');
+const UPLOAD_DIR = paths.UPLOADS;
 const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 50);
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
@@ -89,12 +90,12 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.static(path.join(__dirname, '..', 'public'), { index: false, redirect: false, cacheControl: false }));
+app.use(express.static(paths.PUBLIC, { index: false, redirect: false, cacheControl: false }));
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
 // Self-hosted flags and fonts: no request is made to third-party servers
-app.use('/flags', express.static(path.join(__dirname, '..', 'node_modules', 'flag-icons', 'flags', '4x3'), { maxAge: '30d' }));
-app.use('/fonts/inter', express.static(path.join(__dirname, '..', 'node_modules', '@fontsource', 'inter', 'files'), { maxAge: '30d' }));
-app.use('/fonts/russo-one', express.static(path.join(__dirname, '..', 'node_modules', '@fontsource', 'russo-one', 'files'), { maxAge: '30d' }));
+app.use('/flags', express.static(path.join(paths.NODE_MODULES, 'flag-icons', 'flags', '4x3'), { maxAge: '30d' }));
+app.use('/fonts/inter', express.static(path.join(paths.NODE_MODULES, '@fontsource', 'inter', 'files'), { maxAge: '30d' }));
+app.use('/fonts/russo-one', express.static(path.join(paths.NODE_MODULES, '@fontsource', 'russo-one', 'files'), { maxAge: '30d' }));
 
 const ccOf = (v) => (Number(v) === 200 ? 200 : 150);
 const clean = (v, max = 100) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, max);
@@ -115,11 +116,11 @@ const scanTrackImages = () => {
 scanTrackImages();
 setInterval(scanTrackImages, 2 * 60 * 1000).unref();
 const pages = createPages(META);
-require('./embeds').setPageImageResolver((p) => { const i = p.indexOf('?'); return i < 0 ? pages.ogUrl(p) : pages.ogUrl(p.slice(0, i), p.slice(i)); });
+require('./discord/embeds').setPageImageResolver((p) => { const i = p.indexOf('?'); return i < 0 ? pages.ogUrl(p) : pages.ogUrl(p.slice(0, i), p.slice(i)); });
 app.get('/api/meta', (req, res) => res.json(META));
 
 // ---------- Search engines ----------
-// Preview images of the pages for social networks (see src/og.js)
+// Preview images of the pages for social networks (see src/images/og.js)
 app.get(/^\/og\/(.+)\.png$/, async (req, res) => {
   const fallback = () => res.redirect(302, '/og-image.png');
   try {
@@ -133,7 +134,7 @@ app.get(/^\/og\/(.+)\.png$/, async (req, res) => {
   }
 });
 // Share image of an approved time (Share button): /share/123.png?format=post|story&lang=en|fr[&download=1]
-const shareImage = require('./shareImage');
+const shareImage = require('./images/share');
 app.get(/^\/share\/(\d+)\.png$/, async (req, res) => {
   if (!shareImage.enabled) return res.status(404).end();
   const format = req.query.format === 'story' ? 'story' : 'post';
@@ -157,10 +158,10 @@ app.get('/api/share/:id', (req, res) => {
 });
 // ---------- Contests: what the submit form needs (/submit?event=<id>) ----------
 app.get('/api/events/:id', (req, res) => {
-  const e = require('./events').getEvent(Number(req.params.id));
+  const e = require('./modules/events').getEvent(Number(req.params.id));
   if (!e || e.status === 'cancelled') return res.status(404).json({ error: 'This contest does not exist.' });
   res.set('Cache-Control', 'no-store').json({ id: e.id, type: e.type, title: e.title, track_id: e.track_id, cc: e.cc, status: e.status, ends_at: e.ends_at,
-    emoji: require('./events').TYPES[e.type].emoji, label: require('./events').TYPES[e.type].label });
+    emoji: require('./modules/events').TYPES[e.type].emoji, label: require('./modules/events').TYPES[e.type].label });
 });
 // ---------- Private leaderboards ----------
 app.get('/api/private/:code', (req, res) => {
@@ -377,8 +378,8 @@ function purge() {
 }
 purge();
 setInterval(purge, 60 * 60 * 1000).unref();
-require('./mkc').start(); // MKCentral badges: profiles of the players linked to Discord, refreshed every 7 days
-require('./storage').startChecks(); // empties the WAL file every hour, warns when the disk is almost full
+require('./modules/mkc').start(); // MKCentral badges: profiles of the players linked to Discord, refreshed every 7 days
+require('./ops/storage').startChecks(); // empties the WAL file every hour, warns when the disk is almost full
 
 // ---------- HTML pages (rendered on the server) ----------
 app.get('/index.html', (req, res) => res.redirect(301, '/'));
@@ -404,6 +405,6 @@ app.use((req, res, next) => {
 app.listen(PORT, () => {
   console.log(`🏁 MK8DX Leaderboard running on http://localhost:${PORT}`);
   console.log(`[webhook] Record announcements: ${webhook.isEnabled() ? 'enabled' : 'disabled (DISCORD_RECORDS_WEBHOOK_URL not set)'}`);
-  console.log(`[social] Automatic posts: ${require('./social').status()}`);
+  console.log(`[social] Automatic posts: ${require('./integrations/social').status()}`);
   discord.start().catch((e) => console.error('[discord] Could not connect:', e.message));
 });

@@ -6,13 +6,13 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "seed": "node scripts/seed.js",
-    "delete-player": "node scripts/delete-player.js",
-    "import-wrs": "node scripts/import-mkwrs.js",
-    "test-webhook": "node scripts/test-webhook.js",
-    "download-track-images": "node scripts/download-track-images.js",
-    "download-part-images": "node scripts/download-part-images.js",
-    "test-social": "node scripts/test-social.js"
+    "seed": "node scripts/dev/seed.js",
+    "delete-player": "node scripts/admin/delete-player.js",
+    "import-wrs": "node scripts/admin/import-mkwrs.js",
+    "test-webhook": "node scripts/dev/test-webhook.js",
+    "download-track-images": "node scripts/assets/download-track-images.js",
+    "download-part-images": "node scripts/assets/download-part-images.js",
+    "test-social": "node scripts/dev/test-social.js"
   },
   "repository": {
     "type": "git",
