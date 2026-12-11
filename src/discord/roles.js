@@ -156,4 +156,31 @@ function scheduleRoleSync() {
   setInterval(check, 60 * 60 * 1000).unref();
 }
 
-module.exports = { syncMember, roleHolders, getGuild, syncRoles, ensureBadgeRoles, scheduleRoleSync };
+// Roles given or taken by hand in Discord (not by the bot): a badge role given to someone the leaderboard doesn't give it
+// to becomes a role given by hand (like /manual-role: kept for good, and its badge shows on the site); removing a role
+// given by hand removes it from the list (the leaderboard decides again).
+const LINKED_ROLES = ['wr', 'formerWr', 'top10', 'rr', 'nr', 'totw', 'progress', 'boc'];
+async function onMemberRoles(before, member) {
+  if (member.user.bot || before.partial || member.guild.id !== (await getGuild()).id) return;
+  const changed = LINKED_ROLES.filter((k) => ROLE_IDS[k] && before.roles.cache.has(ROLE_IDS[k]) !== member.roles.cache.has(ROLE_IDS[k]));
+  if (!changed.length) return;
+  const holders = roleHolders();
+  const manual = new Set(store.listManualRoles().filter((r) => r.discord_id === member.id).map((r) => r.role_key));
+  for (const key of changed) {
+    if (member.roles.cache.has(ROLE_IDS[key])) {
+      if (holders[key].has(member.id)) continue; // given by the bot (or already given by hand)
+      store.addManualRole(member.id, key, 'Discord');
+      console.log(`[roles] ${ROLE_LABELS[key]} given by hand to ${member.user.tag} on Discord: kept, badge shown`);
+    } else if (manual.has(key)) {
+      store.removeManualRole(member.id, key);
+      console.log(`[roles] ${ROLE_LABELS[key]} removed by hand from ${member.user.tag} on Discord: no longer given by hand`);
+    }
+  }
+}
+function watchManualRoles(client) {
+  if (!bot.membersIntent) return;
+  const { Events } = require('discord.js');
+  client.on(Events.GuildMemberUpdate, (before, member) => { onMemberRoles(before, member).catch((e) => console.error('[roles] Manual role:', e.message)); });
+}
+
+module.exports = { syncMember, roleHolders, getGuild, syncRoles, ensureBadgeRoles, scheduleRoleSync, watchManualRoles };

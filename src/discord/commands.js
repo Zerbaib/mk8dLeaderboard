@@ -26,7 +26,7 @@ const COMMANDS = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
     .addUserOption((o) => o.setName('user').setDescription('Discord member to check').setRequired(true)),
   new SlashCommandBuilder().setName('manual-role')
-    .setDescription('Admins: give a leaderboard role by hand (kept by the automatic sync)')
+    .setDescription('Admins: give a leaderboard role by hand (kept by the sync, its badge shows on the site)')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
     .addSubcommand((c) => c.setName('add').setDescription('Give a role by hand (never removed by the sync)')
       .addUserOption((o) => o.setName('user').setDescription('Member').setRequired(true))
@@ -153,13 +153,13 @@ async function handleCommand(interaction) {
       const added = store.addManualRole(target.id, key, interaction.user.username);
       await syncMember(target.id);
       await ephemeral(added
-        ? `✅ <@${target.id}> now has **${ROLE_LABELS[key]}**, given by hand: the automatic sync will never remove it.`
+        ? `✅ <@${target.id}> now has **${ROLE_LABELS[key]}**, given by hand: the automatic sync will never remove it, and its badge shows on their player page.`
         : `<@${target.id}> already had **${ROLE_LABELS[key]}** given by hand.`);
     } else {
       const removed = store.removeManualRole(target.id, key);
       await syncMember(target.id);
       await ephemeral(removed
-        ? `🗑️ Manual **${ROLE_LABELS[key]}** removed for <@${target.id}>: they keep it only if the leaderboard gives it to them.`
+        ? `🗑️ Manual **${ROLE_LABELS[key]}** removed for <@${target.id}>: they keep it (and its badge) only if the leaderboard gives it to them.`
         : `<@${target.id}> had no **${ROLE_LABELS[key]}** given by hand.`);
     }
     return;
