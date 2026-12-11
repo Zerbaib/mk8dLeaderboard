@@ -8,7 +8,7 @@ const E = require('./embeds');
 const { COUNTRY_BY_CODE, REGION_BY_ID } = require('./countries');
 
 const BUTTON_LIFE = 5 * 60 * 1000;
-const PREFIX = 'mk8p:'; // mk8p:<playerId>:<cc>
+const PREFIX = 'mk8p:'; // mk8p:<playerId>:<cc>:<Discord ID of the author of the command>
 
 const COMMAND = new SlashCommandBuilder().setName('profil')
   .setDescription('Show a player\'s profile and best times (150cc / 200cc)')
@@ -21,15 +21,15 @@ const num = (n) => Math.round(n).toLocaleString('en-US');
 const playerPath = (name, cc) => `/player/${encodeURIComponent(String(name).toLowerCase())}${cc === 200 ? '?cc=200' : ''}`;
 
 // Button showing the other engine class, with its server emoji when there is one
-function toggleRow(playerId, cc) {
+function toggleRow(playerId, cc, authorId) {
   const other = cc === 150 ? 200 : 150;
-  const button = new ButtonBuilder().setCustomId(`${PREFIX}${playerId}:${other}`).setStyle(ButtonStyle.Secondary).setLabel(`Show ${other}cc`);
+  const button = new ButtonBuilder().setCustomId(`${PREFIX}${playerId}:${other}:${authorId}`).setStyle(ButtonStyle.Secondary).setLabel(`Show ${other}cc`);
   const emoji = E.em(String(other));
   if (/^<a?:\w+:\d+>$/.test(emoji)) button.setEmoji(emoji);
   return new ActionRowBuilder().addComponents(button);
 }
 
-function buildMessage(playerId, cc, { avatar = null, withButton = true } = {}) {
+function buildMessage(playerId, cc, { avatar = null, withButton = true, authorId = '' } = {}) {
   const profile = store.playerProfile(playerId);
   if (!profile) return null;
   const { player: p, records, mkc } = profile;
@@ -75,9 +75,9 @@ function buildMessage(playerId, cc, { avatar = null, withButton = true } = {}) {
       { name: 'Records', value: `${wrs ? `${E.medal(1)} ` : ''}**${wrs}**`, inline: true },
       { name: 'Top 10', value: `**${top10}** track${top10 === 1 ? '' : 's'}`, inline: true },
     ],
-    footer: withButton ? 'The class button works for 5 minutes' : 'mk8dxtimes.com',
+    footer: withButton ? 'The class button works for 5 minutes, for the author of the command' : 'mk8dxtimes.com',
   });
-  return { embeds: [embed], components: withButton ? [toggleRow(p.id, cc)] : [] };
+  return { embeds: [embed], components: withButton ? [toggleRow(p.id, cc, authorId)] : [] };
 }
 
 async function avatarOf(client, discordId) {
@@ -106,7 +106,7 @@ async function handle(interaction) {
   const has200 = store.db.prepare(`SELECT 1 FROM submissions WHERE player_id = ? AND status = 'approved' AND cc = 200 LIMIT 1`).get(player.id);
   const cc = !has150 && has200 ? 200 : 150;
   const avatar = await avatarOf(interaction.client, player.discord_id);
-  await interaction.reply({ ...buildMessage(player.id, cc, { avatar }), allowedMentions: { parse: [] } });
+  await interaction.reply({ ...buildMessage(player.id, cc, { avatar, authorId: interaction.user.id }), allowedMentions: { parse: [] } });
   // the button is removed after 5 minutes (the reply can be edited for 15 minutes)
   setTimeout(async () => {
     try {
@@ -118,7 +118,12 @@ async function handle(interaction) {
 }
 
 async function button(interaction) {
-  const [, rawId, rawCc] = interaction.customId.split(':');
+  const [, rawId, rawCc, authorId] = interaction.customId.split(':');
+  // only the member who ran /profil can switch the class
+  if (authorId && interaction.user.id !== authorId) {
+    await interaction.reply({ ...E.toMessage('⛔ Only the member who used this command can switch the class: use `/profil` yourself.'), flags: MessageFlags.Ephemeral });
+    return;
+  }
   if (Date.now() - interaction.message.createdTimestamp > BUTTON_LIFE) {
     await interaction.update({ components: [] }).catch(() => {});
     await interaction.followUp({ ...E.toMessage('⏳ This button has expired: use `/profil` again.'), flags: MessageFlags.Ephemeral });
@@ -126,7 +131,7 @@ async function button(interaction) {
   }
   const cc = Number(rawCc) === 200 ? 200 : 150;
   const thumb = interaction.message.embeds[0]?.thumbnail?.url;
-  const msg = buildMessage(Number(rawId), cc, { avatar: /^https:\/\//.test(thumb || '') ? thumb : null });
+  const msg = buildMessage(Number(rawId), cc, { avatar: /^https:\/\//.test(thumb || '') ? thumb : null, authorId: interaction.user.id });
   if (!msg) { await interaction.update({ components: [] }); return; }
   await interaction.update(msg);
 }

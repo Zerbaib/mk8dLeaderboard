@@ -204,7 +204,7 @@ Slash commands are registered on the server of `DISCORD_CHANNEL_ID` at startup. 
 | Command | Default permission | Role |
 |---|---|---|
 | `/verif` | everyone | Get a verification code |
-| `/profil [user] [player]` | everyone | Public card of a player (yourself by default): points, ranking, records, top 10 tracks, top 5 times by points (podium emojis), 150cc ⇄ 200cc button for 5 minutes |
+| `/profil [user] [player]` | everyone | Public card of a player (yourself by default): points, ranking, records, top 10 tracks, top 5 times by points (podium emojis), 150cc ⇄ 200cc button for 5 minutes, usable only by the author of the command |
 | `/link player user` | Manage Messages | Link a player name to a member |
 | `/sync-roles` | Manage Roles | Recompute the roles now |
 | `/roles-check user` | Manage Roles | Expected vs actual roles, and what blocks them |
