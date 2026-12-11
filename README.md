@@ -141,6 +141,7 @@ All settings are in `.env` (template: `.env.example`). Only `PUBLIC_URL` and the
 | `UPDATE_LOG` | `/var/log/mk8dxtimes-update.log` | Log of the update script, read by `/admin` |
 | `MKCENTRAL` | `on` | `off` disables the MKCentral badges and lookups |
 | `MKCENTRAL_MAX_PER_HOUR` | `60` | Max requests to MKCentral per hour |
+| `THEME` | *(auto)* | Force a theme: `default`, `christmas`. Empty = seasonal themes by date |
 | `UPDATE_SCRIPT` | `/root/update.sh` | Script started by **Run update now** on `/admin` |
 | **Discord** | | |
 | `DISCORD_TOKEN` | — | Bot token |
@@ -375,6 +376,16 @@ stylesheet only uses these variables, so changing a few values re-themes the who
   colour (`theme-color`) follow the CSS. Keep those variables as plain `#hex`. New colours = new image URLs, so
   Discord, X... fetch the new previews by themselves.
 - Other palettes that were tried are listed in a comment in the theme block (graphite, night blue, violet).
+
+**Seasonal themes.** A block `:root[data-theme="<name>"] { ... }` in `style.css` lists only the colours that change
+(plus optional decorations scoped to `[data-theme="<name>"]`). The server puts `data-theme` on `<html>` while the season
+lasts; the dates are in `SEASONS` in `src/theme.js` (server local time). Images and `theme-color` follow too.
+
+| Theme | Active | Look |
+|---|---|---|
+| `christmas` | Dec 1, 0:00 → Dec 26, 4:00 (the nightly update) | Fir green, Christmas red and gold, candy-cane stripe, light snow, 🎄 next to the logo |
+
+`THEME=christmas` in `.env` forces a theme (to test it), `THEME=default` turns seasonal themes off.
 - The stylesheet is in numbered sections (base, top bar, buttons and forms, tables, tracks...), listed at the top.
 
 ## Importing world records

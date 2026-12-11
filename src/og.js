@@ -1,7 +1,7 @@
 // Social preview images (Open Graph, 1200x630) generated for each page: track record, player stats, contest...
 // Shown by Discord, Reddit, X, WhatsApp... when a link is shared. Needs the optional "sharp" package;
 // without it, the site keeps using the static public/og-image.png.
-const THEME = require('./theme');
+const theme = require('./theme');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -139,7 +139,7 @@ function cut(t, max) {
 // Bump when the drawing changes, so social networks fetch the new images (their cache follows the URL).
 // The theme colours are part of the hash: a new palette gives new URLs on its own.
 const LAYOUT_VERSION = 7;
-const hash = (spec) => crypto.createHash('sha1').update(JSON.stringify([LAYOUT_VERSION, THEME, spec])).digest('hex').slice(0, 10);
+const hash = (spec) => crypto.createHash('sha1').update(JSON.stringify([LAYOUT_VERSION, theme.colors(), spec])).digest('hex').slice(0, 10);
 
 // Text layer (Pango markup) rendered with the site's fonts
 // Emojis with their modifiers (skin tone, variation, zero-width joiner sequences); the spaces stay in the text font
@@ -199,6 +199,7 @@ async function alignFlag(y, flagH, font, fontfile, size) {
 }
 
 async function render(spec) {
+  const THEME = theme.colors();
   const layers = [];
   // Background: the track image, darkened, or the site's colours
   let base;
