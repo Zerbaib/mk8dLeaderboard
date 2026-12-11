@@ -136,7 +136,7 @@ function cut(t, max) {
 }
 
 // Bump when the drawing changes, so social networks fetch the new images (their cache follows the URL)
-const LAYOUT_VERSION = 6;
+const LAYOUT_VERSION = 7;
 const hash = (spec) => crypto.createHash('sha1').update(JSON.stringify([LAYOUT_VERSION, spec])).digest('hex').slice(0, 10);
 
 // Text layer (Pango markup) rendered with the site's fonts
@@ -203,24 +203,24 @@ async function render(spec) {
   const img = spec.image && path.join(ROOT, 'public', decodeURIComponent(spec.image.split('?')[0]));
   if (img && fs.existsSync(img)) {
     base = sharp(await sharp(img).resize(W, H, { fit: 'cover' }).blur(2).toBuffer());
-    layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#0d1017" stop-opacity=".96"/><stop offset=".65" stop-color="#0d1017" stop-opacity=".82"/><stop offset="1" stop-color="#0d1017" stop-opacity=".45"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#g)"/></svg>`) });
+    layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#06181d" stop-opacity=".96"/><stop offset=".65" stop-color="#06181d" stop-opacity=".82"/><stop offset="1" stop-color="#06181d" stop-opacity=".45"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#g)"/></svg>`) });
   } else {
     base = sharp(Buffer.from(`<svg width="${W}" height="${H}"><defs>
       <radialGradient id="a" cx=".1" cy="-.1" r=".9"><stop offset="0" stop-color="#e5352b" stop-opacity=".35"/><stop offset="1" stop-color="#e5352b" stop-opacity="0"/></radialGradient>
-      <radialGradient id="b" cx="1" cy="0" r=".8"><stop offset="0" stop-color="#2d8cff" stop-opacity=".28"/><stop offset="1" stop-color="#2d8cff" stop-opacity="0"/></radialGradient></defs>
-      <rect width="${W}" height="${H}" fill="#0d1017"/><rect width="${W}" height="${H}" fill="url(#a)"/><rect width="${W}" height="${H}" fill="url(#b)"/></svg>`));
+      <radialGradient id="b" cx="1" cy="0" r=".8"><stop offset="0" stop-color="#ffc928" stop-opacity=".18"/><stop offset="1" stop-color="#ffc928" stop-opacity="0"/></radialGradient></defs>
+      <rect width="${W}" height="${H}" fill="#06181d"/><rect width="${W}" height="${H}" fill="url(#a)"/><rect width="${W}" height="${H}" fill="url(#b)"/></svg>`));
   }
   // Chequered strip at the bottom, like the site's header
   const cells = Array.from({ length: 2 * (W / 15) }, (_, i) => { const x = (i % (W / 15)) * 15; const y = Math.floor(i / (W / 15)) * 15;
-    return (x / 15 + y / 15) % 2 ? '' : `<rect x="${x}" y="${H - 30 + y}" width="15" height="15" fill="#eef1f7" fill-opacity=".85"/>`; }).join('');
-  layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><rect y="${H - 30}" width="${W}" height="30" fill="#0d1017"/>${cells}</svg>`) });
+    return (x / 15 + y / 15) % 2 ? '' : `<rect x="${x}" y="${H - 30 + y}" width="15" height="15" fill="#eefbfa" fill-opacity=".85"/>`; }).join('');
+  layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><rect y="${H - 30}" width="${W}" height="30" fill="#06181d"/>${cells}</svg>`) });
 
   // Logo + site name
   const logo = path.join(ROOT, 'public', 'logo.png');
   if (fs.existsSync(logo)) layers.push({ input: await sharp(logo).resize(72, 72, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(), left: 64, top: 52 });
-  const brand = await text('<span foreground="#eef1f7">MK8DX</span><span foreground="#ffc928">Times</span>', { font: 'Russo One', fontfile: FONT_TITLE, size: 38 });
+  const brand = await text('<span foreground="#eefbfa">MK8DX</span><span foreground="#ffc928">Times</span>', { font: 'Russo One', fontfile: FONT_TITLE, size: 38 });
   layers.push({ input: brand.data, left: 150, top: 88 - Math.round(brand.info.height / 2) });
-  const domain = await text('<span foreground="#8f9bb3">mk8dxtimes.com</span>', { font: 'Inter', fontfile: FONT_TEXT, size: 26 });
+  const domain = await text('<span foreground="#8db3b7">mk8dxtimes.com</span>', { font: 'Inter', fontfile: FONT_TEXT, size: 26 });
   layers.push({ input: domain.data, left: W - 64 - domain.info.width, top: 88 - Math.round(domain.info.height / 2) });
 
   let y = 190;
@@ -265,7 +265,7 @@ async function render(spec) {
   }
   for (const [i, line] of (spec.lines || []).filter(Boolean).entries()) {
     if (y > H - 110) break;
-    const l = await text(`<span foreground="${i === 0 ? '#eef1f7' : '#8f9bb3'}">${xml(line)}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 32, width: W - (i === 0 ? lineLeft : textLeft) - 64 });
+    const l = await text(`<span foreground="${i === 0 ? '#eefbfa' : '#8db3b7'}">${xml(line)}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 32, width: W - (i === 0 ? lineLeft : textLeft) - 64 });
     layers.push({ input: l.data, left: i === 0 ? lineLeft : textLeft, top: y }); y += l.info.height + 10;
     // The next lines start well below the flag, which is taller than the text next to it
     if (i === 0 && flagBottom) y = Math.max(y, flagBottom + 16);
