@@ -14,10 +14,11 @@ const ROLE_IDS = {
   wr: process.env.DISCORD_WR_ROLE_ID,
   formerWr: process.env.DISCORD_FORMER_WR_ROLE_ID,
   top10: process.env.DISCORD_TOP10_ROLE_ID,
-  mkc: null, // created by the bot itself (see ensureMkcRole)
+  // Created by the bot itself, one per badge that has no role above (see BADGE_ROLES in roles.js)
+  mkc: null, rr: null, nr: null, totw: null, progress: null, boc: null,
 };
-const ROLE_LABELS = { verified: 'Verified', wr: 'WR holder', formerWr: 'Former WR', top10: 'Top 10', mkc: 'MKC' };
-const MKC_COLOR = 0x246f4a; // green of the MKCentral logo
+const ROLE_LABELS = { verified: 'Verified', wr: 'WR holder', formerWr: 'Former WR', top10: 'Top 10', mkc: 'MKC',
+  rr: 'Regional record', nr: 'National record', totw: 'Track of the Week', progress: 'Biggest Progress', boc: 'Battle of Countries' };
 const ROLE_SYNC_HOURS = Number(process.env.ROLE_SYNC_HOURS || 48);
 const rolesEnabled = () => Object.values(ROLE_IDS).some(Boolean);
 const MAX_ATTACH = 8 * 1024 * 1024; // above this size we send a link instead of the file
@@ -31,4 +32,4 @@ const flag = (code) => (code && code.length === 2
 // Shared state: set by start() in index.js
 const bot = { client: null, ready: false, membersIntent: false };
 
-module.exports = { bot, CHANNEL_ID, MOD_ROLE_ID, UPLOAD_DIR, MAX_ATTACH, COLORS, LABELS, flag, PUBLIC_URL, ROLE_IDS, ROLE_LABELS, rolesEnabled, MKC_COLOR, ROLE_SYNC_HOURS, TOKEN, BOT_STATUS };
+module.exports = { bot, CHANNEL_ID, MOD_ROLE_ID, UPLOAD_DIR, MAX_ATTACH, COLORS, LABELS, flag, PUBLIC_URL, ROLE_IDS, ROLE_LABELS, rolesEnabled, ROLE_SYNC_HOURS, TOKEN, BOT_STATUS };

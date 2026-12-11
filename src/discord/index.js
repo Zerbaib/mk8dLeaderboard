@@ -6,7 +6,7 @@ const { bot, TOKEN, CHANNEL_ID, BOT_STATUS } = require('./bot');
 const { buildEmbed, buildButtons, dm, notifyPending, notifySubmission } = require('./review');
 const { handleInteraction } = require('./interactions');
 const { COMMANDS } = require('./commands');
-const { ensureMkcRole, getGuild, syncRoles, syncMember, scheduleRoleSync } = require('./roles');
+const { ensureBadgeRoles, getGuild, syncRoles, syncMember, scheduleRoleSync } = require('./roles');
 const { ensureBadgeEmojis, loadServerEmojis } = require('./emojis');
 
 // Sends the verified submissions that arrived while the bot was offline
@@ -42,7 +42,7 @@ async function start(withMembers = true) {
     console.log(`[discord] Logged in as ${c.user.tag}`);
     registerCommands().catch((e) => console.error('[discord] Could not register slash commands:', e.message));
     sendBacklog().catch((e) => console.error('[discord] Could not send waiting submissions:', e.message));
-    ensureMkcRole().finally(scheduleRoleSync);
+    ensureBadgeRoles().finally(scheduleRoleSync);
     require('../modules/mkc').onChange((discordId) => syncMember(discordId)); // MKC profile found or gone: role at once
     eventsBot.init({ client: bot.client, getGuild, dm });
     require('./updateNotify').init({ client: bot.client, getGuild }); // update results in the staff channel

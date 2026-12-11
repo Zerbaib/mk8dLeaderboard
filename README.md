@@ -226,14 +226,24 @@ Members listed in `ADMIN_DISCORD_IDS` can also use the admin commands.
 | `DISCORD_FORMER_WR_ROLE_ID` | Held a record, holds none now (a lone time on a track does not count) |
 | `DISCORD_TOP10_ROLE_ID` | Top 10 on at least one track |
 | *(created by the bot)* **MKC** | Players with a visible [MKCentral](#mkcentral-badge) profile |
+| *(created by the bot)* **🗺️ Regional record holder** | RR badge: best time of their region on at least one track |
+| *(created by the bot)* **🏠 National record holder** | NR badge: best time of their country on at least one track |
+| *(created by the bot)* **🏁 Track of the Week Winner** | TOTW badge (kept for good) |
+| *(created by the bot)* **📈 Biggest Progress Winner** | PROGRESS badge (kept for good) |
+| *(created by the bot)* **🌍 Battle of Countries Champion** | BOC badge (kept for good) |
 
 - Verified role: given at once. Other roles: at every sync (`ROLE_SYNC_HOURS`) and when a member joins.
 - Members without an account lose the roles at the next sync. Bots are never touched.
-- **MKC** role: created by the bot at startup (ID kept in `kv`), MKCentral green `#246F4A`, no permission, not
-  mentionable, not shown as its own group in the member list, placed just above the verified role. Its settings are
-  enforced at every start. Given as soon as an
-  MKCentral profile is found, removed when it disappears. Not available in `/manual-role`. On servers that can show
-  role icons (boost level 2), the MKC badge is set as the role icon (updated when it changes).
+- **Badge roles** (one per badge without a `DISCORD_*_ROLE_ID` above, list `BADGE_ROLES` in `src/discord/roles.js`):
+  created by the bot at startup when missing (IDs kept in `kv` as `<badge>_role_id`); a role that already has the same
+  name (emoji and case ignored) is used instead. Badge colour, no permission, not mentionable, not shown as its own
+  group in the member list; these settings are enforced at every start. A new role is placed just above the verified
+  role once (then left where the staff moves it); **MKC** is always kept just above the verified role. On servers
+  that can show role icons (boost level 2), the badge is set as the role icon (updated when it changes).
+- The record roles follow the leaderboards like the badges; the contest roles are kept for good like the badges
+  (given at the draw, and to everyone who has the badge at each sync).
+- **MKC**: given as soon as an MKCentral profile is found, removed when it disappears. Not available in
+  `/manual-role` (the other badge roles are).
 
 ### Server emojis
 
@@ -318,7 +328,7 @@ The bot (needs **Manage Expressions**) uploads the emojis, replaces one when its
 name changes, and removes the ones it made that the badges don't use any more (switching `BADGE_EMOJIS` cleans up by
 itself after a restart); an emoji of the same name that the bot didn't upload is left alone. In `/profil` each badge
 has its own line (its emojis, then its text and count, e.g. `:TOTW_1::TOTW_2: ×2`), so Discord never wraps a tag;
-without the emojis, it shows the badge's `fallback` emoji. `<id>.png` is also the MKC role icon.
+without the emojis, it shows the badge's `fallback` emoji. `<id>.png` is also the icon of the badge's role.
 
 ### Profile pictures
 
@@ -366,7 +376,8 @@ The registry API is public but not documented: errors are ignored and the site w
 | `/event auto on\|off` | Automatic Track of the Week (random track and class, never the same track twice in a row) |
 
 Life cycle: end date → submissions closed → `EVENT_REVIEW_HOURS` later, draw → results posted, a **unique winning code**
-by DM to each winner (copy to the admins) → winner role per contest type moved to the new winners.
+by DM to each winner (copy to the admins) → the contest's badge and its [badge role](#automatic-roles), kept for good
+(the Invitation contest, which has no badge, moves its `🤝 Top Recruiter` role to the new winners).
 
 Public pages: `/events`, `/events/<id>` (live standings), `/events/rules`.
 

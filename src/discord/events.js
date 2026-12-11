@@ -111,8 +111,16 @@ async function ensureRole(guild, type) {
   return role;
 }
 
-// The role goes to the new winners; previous winners of the same contest type lose it
+// Contests with a badge (Track of the Week, Biggest Progress, Battle of Countries): the badge role, kept for good
+// like the badge (src/discord/roles.js). Invitation contest: its role goes to the new winners and the previous
+// winners lose it.
 async function giveWinnerRoles(e, discordIds) {
+  if (ev.BADGE_OF_TYPE[e.type]) {
+    const roles = require('./roles');
+    await roles.ensureBadgeRoles();
+    for (const id of discordIds) await roles.syncMember(id);
+    return;
+  }
   try {
     const guild = await ctx.getGuild();
     const role = await ensureRole(guild, e.type);
