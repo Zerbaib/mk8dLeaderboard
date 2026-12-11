@@ -2,6 +2,7 @@
 //   npm run set-combo -- <submission id>                       shows the time and its combo
 //   npm run set-combo -- <submission id> tires=azure-roller    changes one or more parts (character= body= tires= glider=)
 // A part is given by its id (t-azure-roller) or its name (azure-roller, "Azure Roller"), of the right kind.
+require('dotenv').config({ path: require('path').join(__dirname, '../../.env'), quiet: true }); // same database as the site
 const { db } = require('../../src/db');
 const { ALL } = require('../../src/game/parts');
 const { TRACK_BY_ID } = require('../../src/game/tracks');
