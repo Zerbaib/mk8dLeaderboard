@@ -8,7 +8,7 @@ export default function playerPages(ctx) {
   const times = (n) => (n > 1 ? ` (×${n})` : '');
   const nTracks = (n) => tr(`${n} track${n > 1 ? 's' : ''}`, `${n} circuit${n > 1 ? 's' : ''}`);
   const BADGE_TITLES = {
-    mkc: () => [tr('MKCentral profile', 'Profil MKCentral'), tr('Team on MKCentral', 'Équipe sur MKCentral')],
+    mkc: (b) => [tr(`MKCentral profile: ${b.text}`, `Profil MKCentral : ${b.text}`), tr('Team on MKCentral', 'Équipe sur MKCentral')],
     wr: (b) => [tr(`World record holder: ${nTracks(b.count)}`, `Détient le record du monde : ${nTracks(b.count)}`)],
     top10: (b) => [tr(`World top 10: ${nTracks(b.count)}`, `Top 10 mondial : ${nTracks(b.count)}`)],
     rr: (b) => [tr(`Regional record (${regionName(b.region)}): ${nTracks(b.count)}`, `Record régional (${regionName(b.region)}) : ${nTracks(b.count)}`)],
@@ -69,11 +69,11 @@ export default function playerPages(ctx) {
         : `<span class="${cls}" tabindex="0" aria-label="${esc(aria)}">${inner}${bubble}</span>`;
     };
     const tag = `<span class="badge-tag" style="--badge-c:${/^#[0-9a-f]{3,8}$/i.test(b.color || '') ? b.color : 'var(--text)'}" aria-label="${esc(b.name)}"><span>${esc(b.tag)}</span></span>`;
-    // Own text only (MKC name): the country / region of RR / NR is already under the player's name (and in the bubble)
-    const label = b.text || '';
+    // No text after the tag: the MKC name, the country / region of RR / NR are in the bubble (and the country / region
+    // under the player's name)
     // Count (×2, ×3...): a game-like combo counter stuck to the tag (gloss + outline layer drawn from data-n in CSS)
     const combo = b.count > 1 ? `<span class="badge-combo" style="${comboColors(b.count)}" data-n="×${b.count}" aria-label="×${b.count}"><span aria-hidden="true">×${b.count}</span></span>` : '';
-    return `<span class="badge" data-badge="${esc(b.id)}">${link(b.url, 'badge-main', [title, ...badgeDetails(b)], `${tag}${combo}${label ? `<span class="badge-label">${esc(label)}</span>` : ''}`)}${
+    return `<span class="badge" data-badge="${esc(b.id)}">${link(b.url, 'badge-main', [title, ...badgeDetails(b)], `${tag}${combo}`)}${
       b.extra ? link(b.extra.url, 'badge-extra', [extraTitle], `${b.extra.tag ? `<b>${esc(b.extra.tag)}</b>` : ''}<span class="badge-label">${esc(b.extra.text)}</span>`) : ''}</span>`;
   }
   const badgesRow = (list) => (list && list.length ? `<div class="badges">${list.map(badge).join('')}</div>` : '');
