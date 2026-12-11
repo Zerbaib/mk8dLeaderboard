@@ -208,9 +208,9 @@ Sitemap: ${base}/sitemap.xml
   }
 
   // Address (path) of the preview image of a page, or null: used by the Discord bot to put it in its embeds
-  function ogUrl(pathname) {
+  function ogUrl(pathname, search = '') {
     if (!og.enabled) return null;
-    const resolved = resolve(pathname, '');
+    const resolved = resolve(pathname, search);
     if (resolved.status !== 200 || resolved.redirect) return null;
     const RL = Rs[langOf(resolved.route)];
     const p = RL.page(resolved.route, resolved.data);
