@@ -24,15 +24,16 @@ moderated through a Discord bot. Live at [mk8dxtimes.com](https://mk8dxtimes.com
 9. [Private leaderboards](#private-leaderboards)
 10. [Record announcements](#record-announcements) — webhook, X, Reddit
 11. [Images](#images) — tracks, combo parts, previews, share images
-12. [Importing world records](#importing-world-records)
-13. [Admin panel](#admin-panel)
-14. [SEO](#seo)
-15. [Points](#points)
-16. [Legal and privacy](#legal-and-privacy)
-17. [Project structure](#project-structure)
-18. [Database](#database)
-19. [API and routes](#api-and-routes)
-20. [npm scripts](#npm-scripts)
+12. [Theme and colours](#theme-and-colours)
+13. [Importing world records](#importing-world-records)
+14. [Admin panel](#admin-panel)
+15. [SEO](#seo)
+16. [Points](#points)
+17. [Legal and privacy](#legal-and-privacy)
+18. [Project structure](#project-structure)
+19. [Database](#database)
+20. [API and routes](#api-and-routes)
+21. [npm scripts](#npm-scripts)
 
 ## Features
 
@@ -173,7 +174,7 @@ A bot is needed for the buttons (a webhook cannot receive clicks).
 
 ### Setup
 
-1. [Developer Portal](https://discord.com/developers/applications) → **New Application** → **Bot** → **Reset Token** → `DISCORD_TOKEN`.
+22. [Developer Portal](https://discord.com/developers/applications) → **New Application** → **Bot** → **Reset Token** → `DISCORD_TOKEN`.
 2. **Bot** → **Privileged Gateway Intents** → enable **Server Members Intent** (needed for the roles and contests).
 3. **OAuth2 → URL Generator**: scopes `bot` + `applications.commands`. Permissions:
    *View Channels, Send Messages, Embed Links, Attach Files, Manage Roles, Manage Server, Manage Expressions*.
@@ -354,6 +355,28 @@ New records (and ties) are posted with a link to the track page. Each network is
   else the bundled one-colour Noto Emoji. The log says which: `[og] Emojis in the images: …`.
 - Discord caches link previews per URL: add `?v=2` to a link to force a new preview.
 
+## Theme and colours
+
+All the colours live in **one block** at the top of `public/style.css` (`/* ===== 0. Theme */`). The rest of the
+stylesheet only uses these variables, so changing a few values re-themes the whole site.
+
+| Variable | Used for |
+|---|---|
+| `--bg` `--bg-2` `--card` `--card-2` `--line` | Surfaces, from darkest to lightest, and borders |
+| `--text` `--text-2` `--muted` | Main text, paragraphs and labels, hints |
+| `--red` `--red-2` `--yellow` `--blue` `--green` | Buttons, highlights and 150/200cc, links and focus, success |
+| `--glow-1` `--glow-2` (+ `-strength`) | Coloured glow at the top of the page |
+| `--gold` `--silver` `--bronze` `--medal-*` | Podium and ranks 1-3 |
+| `--discord` `--instagram` `--mkc` | Other brands (official colours, leave as they are) |
+| `--font` `--font-title` `--radius` | Fonts and rounded corners |
+
+- Tints (hover, alerts, pills, shadows) are mixed from these colours with `color-mix()`: no `rgba()` to update.
+- `src/theme.js` reads the `#hex` values of this block, so the **preview and share images** and the mobile browser
+  colour (`theme-color`) follow the CSS. Keep those variables as plain `#hex`. New colours = new image URLs, so
+  Discord, X... fetch the new previews by themselves.
+- Other palettes that were tried are listed in a comment in the theme block (graphite, night blue, violet).
+- The stylesheet is in numbered sections (base, top bar, buttons and forms, tables, tracks...), listed at the top.
+
 ## Importing world records
 
 `npm run import-wrs` imports the current 150cc / 200cc world records from [mkwrs.com](https://mkwrs.com/mk8dx/)
@@ -438,11 +461,12 @@ src/
   countries.js        Countries and regions
   mkwrs.js            mkwrs.com parser
   mkc.js              MKCentral profiles (badge, pre-filled account)
+  theme.js            Site colours read from style.css (for the generated images)
   trackImages.js      Track image lookup
 public/
   render.js           Page rendering shared by server and browser (en/fr)
   app.js              Browser: navigation, forms, account, admin
-  style.css
+  style.css           All the styles; theme colours at the top
 scripts/              npm scripts (below) and update.sh
 deploy/               systemd service
 ```

@@ -16,6 +16,8 @@ const CSS = fs.readFileSync(path.join(PUBLIC, 'style.css'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '').replace(/\s{2,}/g, ' ');
 const TEMPLATE_EN = fs.readFileSync(path.join(__dirname, 'template.html'), 'utf8')
   .replace('<!--STYLE-->', () => `<style>${CSS}</style>`)
+  // Mobile browser bar in the theme's background colour
+  .replace(/(<meta name="theme-color" content=")[^"]*/, (m, start) => start + require('./theme').bg)
   .replace('<!--V_RENDER-->', version('render.js'))
   .replace('<!--V_APP-->', version('app.js'))
   // Logos get a version too, so browsers can keep them for a year
