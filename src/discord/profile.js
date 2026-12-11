@@ -55,12 +55,12 @@ function buildMessage(playerId, cc, { avatar = null, withButton = true, authorId
     const parts = (b.emojis || [b.emoji]).map((n) => E.em(n));
     return parts.every(Boolean) ? parts.join('') : b.fallback || b.tag;
   };
-  for (const b of badges.filter((x) => x.extra || x.url)) {
+  const team = (t) => { const name = [t.tag, t.text].filter(Boolean).join(' '); return t.url ? `[${name}](${t.url})` : name; };
+  for (const b of badges.filter((x) => x.teams?.length || x.url)) {
     const main = b.url ? `[${label(b)}](${b.url})` : label(b);
-    const extra = b.extra ? ` · ${b.extra.url ? `[${[b.extra.tag, b.extra.text].filter(Boolean).join(' ')}](${b.extra.url})` : [b.extra.tag, b.extra.text].filter(Boolean).join(' ')}` : '';
-    lines.push(`${icon(b)} ${main}${extra}`);
+    lines.push(`${icon(b)} ${main}${(b.teams || []).map((t) => ` · ${team(t)}`).join('')}`);
   }
-  const others = badges.filter((x) => !x.extra && !x.url);
+  const others = badges.filter((x) => !x.teams?.length && !x.url);
   for (const b of others) lines.push(`${icon(b)}${label(b) ? ` ${label(b)}` : ''}`);
   lines.push('', `### ${E.cc(cc)} Best times`);
   if (top.length) {

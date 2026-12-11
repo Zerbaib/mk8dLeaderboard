@@ -8,7 +8,7 @@ export default function playerPages(ctx) {
   const times = (n) => (n > 1 ? ` (×${n})` : '');
   const nTracks = (n) => tr(`${n} track${n > 1 ? 's' : ''}`, `${n} circuit${n > 1 ? 's' : ''}`);
   const BADGE_TITLES = {
-    mkc: (b) => [tr(`MKCentral profile: ${b.text}`, `Profil MKCentral : ${b.text}`), tr('Team on MKCentral', 'Équipe sur MKCentral')],
+    mkc: (b) => [tr(`MKCentral profile: ${b.text}`, `Profil MKCentral : ${b.text}`)],
     wr: (b) => [tr(`World record holder: ${nTracks(b.count)}`, `Détient le record du monde : ${nTracks(b.count)}`)],
     top10: (b) => [tr(`World top 10: ${nTracks(b.count)}`, `Top 10 mondial : ${nTracks(b.count)}`)],
     rr: (b) => [tr(`Regional record (${regionName(b.region)}): ${nTracks(b.count)}`, `Record régional (${regionName(b.region)}) : ${nTracks(b.count)}`)],
@@ -31,6 +31,8 @@ export default function playerPages(ctx) {
   };
   const MAX_DETAILS = 12;
   function badgeDetails(b) {
+    // MKC: its teams ("[TAG] Team name" + 150cc / 200cc)
+    if (b.teams) return b.teams.map((t) => ({ what: [t.tag ? `[${t.tag}]` : '', t.text].filter(Boolean).join(' '), when: (t.modes || []).join(' · ') }));
     const list = (b.details || []).slice().reverse(); // newest first
     const lines = list.slice(0, MAX_DETAILS).map((d) => ({
       what: [d.n ? `#${d.n}` : '', d.track_id ? `${trackName(d.track_id)}${d.cc ? ` ${d.cc}cc` : ''}` : ''].filter(Boolean).join(' · ')
@@ -55,10 +57,10 @@ export default function playerPages(ctx) {
     const c = METALS[i].map((x, k) => mix(x, METALS[i + 1][k], t - i));
     return `--c1:${c[0]};--c2:${c[1]};--c3:${c[2]};--c4:${c[3]};--co:${c[4]}`;
   }
-  // A badge: its tag, then its text (MKC name, country / region) and its count (×2, ×3...), as a link when it has one;
-  // an optional extra part (e.g. the MKC team). Hover (or tap): a bubble with its title and details.
+  // A badge: its tag and its count (×2, ×3...), as a link when it has one. Hover (or tap): a bubble with its title and
+  // details (tracks, contests, dates, MKCentral teams).
   function badge(b) {
-    const [title = b.name, extraTitle = ''] = BADGE_TITLES[b.id] ? BADGE_TITLES[b.id](b) : [];
+    const [title = b.name] = BADGE_TITLES[b.id] ? BADGE_TITLES[b.id](b) : [];
     const link = (href, cls, tip, inner) => {
       const [head, ...rows] = tip;
       const bubble = `<span class="badge-tip" role="tooltip"><b>${esc(head)}</b>${rows.map((r) => `<span class="badge-tip-row"><span>${esc(r.what)}</span>${
@@ -73,8 +75,7 @@ export default function playerPages(ctx) {
     // under the player's name)
     // Count (×2, ×3...): a game-like combo counter stuck to the tag (gloss + outline layer drawn from data-n in CSS)
     const combo = b.count > 1 ? `<span class="badge-combo" style="${comboColors(b.count)}" data-n="×${b.count}" aria-label="×${b.count}"><span aria-hidden="true">×${b.count}</span></span>` : '';
-    return `<span class="badge" data-badge="${esc(b.id)}">${link(b.url, 'badge-main', [title, ...badgeDetails(b)], `${tag}${combo}`)}${
-      b.extra ? link(b.extra.url, 'badge-extra', [extraTitle], `${b.extra.tag ? `<b>${esc(b.extra.tag)}</b>` : ''}<span class="badge-label">${esc(b.extra.text)}</span>`) : ''}</span>`;
+    return `<span class="badge" data-badge="${esc(b.id)}">${link(b.url, 'badge-main', [title, ...badgeDetails(b)], `${tag}${combo}`)}</span>`;
   }
   const badgesRow = (list) => (list && list.length ? `<div class="badges">${list.map(badge).join('')}</div>` : '');
 

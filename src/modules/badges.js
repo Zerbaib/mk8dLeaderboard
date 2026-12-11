@@ -12,9 +12,10 @@
 // the player doesn't have it, then `node scripts/assets/badge-icon.js <id>`, and its tooltip in BADGE_TITLES in
 // public/js/shared/render/pages/player.js (English + French).
 //
-// Data a badge can return: { count, country, region, text, url, extra: { tag, text, url }, details }
+// Data a badge can return: { count, country, region, text, url, teams: [{ tag, text, url, modes }], details }
 //   count              shown as x2, x3... when above 1
 //   country / region   code of the country / region (in the hover bubble on the site, before the count in /profil)
+//   text / teams       MKCentral name and teams (in the hover bubble on the site, as links in /profil)
 //   details            what the badge was won with, shown when hovering it on the site:
 //                      [{ track_id, cc, at }] for the records, [{ n, track_id, cc, at }] for the contests (#n),
 //                      [{ at }] for the Discord ones (since when)
@@ -35,7 +36,7 @@ const BADGES = [
     get: ({ mkc }) => (mkc ? {
       text: mkc.name,
       url: mkc.url,
-      extra: mkc.team ? { tag: mkc.team.tag || '', text: mkc.team.name, url: mkc.team.url } : null,
+      teams: (mkc.teams || []).map((t) => ({ tag: t.tag || '', text: t.name, url: t.url, modes: t.modes || [] })),
     } : null),
   },
   // ----- Records (live: they follow the leaderboards, 150cc and 200cc together) -----

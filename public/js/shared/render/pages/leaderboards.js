@@ -126,8 +126,6 @@ export default function leaderboardPages(ctx) {
     };
   }
 
-  // Badges under the player's name (list and data in src/modules/badges.js). Tooltip of each badge (and of its extra part):
-
   function countries(route, { rows }) {
     const { cc } = route;
     return {

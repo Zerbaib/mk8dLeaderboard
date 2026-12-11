@@ -24,16 +24,11 @@
 .progress[open] summary { margin-bottom: 12px; }
 .progress[open] summary::after { content: '▴'; }
 .progress-name { font-weight: 600; flex: 1; }
-/* Player badges (under the name; list in src/modules/badges.js): tag or icon + text, and an optional extra part */
+/* Player badges (under the name; list in src/modules/badges.js): tag + combo counter, details in a bubble on hover / tap */
 .badges { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }
 .badge { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; font-size: 14px; font-weight: 600; line-height: 1; }
-.badge-main, .badge-extra { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; color: var(--text); text-decoration: none; }
-.badge-label { overflow: hidden; text-overflow: ellipsis; }
-.badge-extra { gap: 5px; color: var(--muted); }
-.badge-extra::before { content: '·'; color: var(--muted); margin-right: 3px; }
-.badge-extra b { color: var(--text); }
-a.badge-main:hover .badge-label, a.badge-extra:hover .badge-label { text-decoration: underline; }
-.badge-main:focus-visible, .badge-extra:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+.badge-main { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; color: var(--text); text-decoration: none; }
+.badge-main:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
 /* Text tag: slanted racing letters, white with an outline in the badge colour (same look as its Discord emoji) */
 .badge-tag { display: inline-block; flex: none; font: 400 17px/1 var(--font-title); letter-spacing: .05em; color: #fff; padding: 2px 4px;
   /* outline all around the letters (works in every browser, unlike text-stroke) */
@@ -62,8 +57,7 @@ a.badge-main:hover .badge-label, a.badge-extra:hover .badge-label { text-decorat
 .badge-tip-row { display: flex; justify-content: space-between; gap: 14px; }
 .badge-tip.placed { visibility: visible; }
 .badge-tip-row time { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
-.badge-main:hover .badge-tip, .badge-main:focus-visible .badge-tip, .badge-main:focus .badge-tip,
-.badge-extra:hover .badge-tip, .badge-extra:focus-visible .badge-tip, .badge-extra:focus .badge-tip { display: flex; }
+.badge-main:hover .badge-tip, .badge-main:focus-visible .badge-tip, .badge-main:focus .badge-tip { display: flex; }
 .badge-icon { width: 22px; height: 22px; border-radius: 6px; flex: none; display: block; }
 .mkc-hint { display: flex; align-items: center; gap: 8px; margin: -4px 0 14px; }
 

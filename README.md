@@ -293,12 +293,11 @@ After each run of the [update script](#update-script), the bot posts an embed in
 ### Badges
 
 Badges show under the player's name on the player page and in `/profil`: a tag in slanted racing letters (white
-with an outline in the badge's colour), a count and an optional extra part (e.g. the MKC
-team), with no pill around them. The count (×2, ×3...) is drawn like a racing game combo counter, stuck to the tag:
+with an outline in the badge's colour) and a count, with no text after them and no pill around them. The count (×2, ×3...) is drawn like a racing game combo counter, stuck to the tag:
 metal letters with a gloss and a fine grain, dark outline, slightly tilted, going like the podium from bronze (×2) to
 silver (about ×6) and gold (×10 and more) (`.badge-combo` in CSS, colours from `comboColors()` in
 `public/js/shared/render/pages/player.js`; plain `×2` text in `/profil`). A player shows every badge they have. Hovering a badge (or tapping it on a phone)
-opens a bubble (with the MKCentral name, the region / country of RR / NR) listing what it was won with: the contests (`#2`, track, date) or the tracks (12 newest, then "+ N more").
+opens a bubble (with the MKCentral name and teams, the region / country of RR / NR) listing what it was won with: the contests (`#2`, track, date) or the tracks (12 newest, then "+ N more").
 
 | Badge | Emojis (`split`) | Shown when | Count |
 |---|---|---|---|
@@ -357,11 +356,12 @@ player pages (moderation). Deleted with the account.
 ### MKCentral badge
 
 Players whose Discord account is linked on [MKCentral](https://mkcentral.com) get a badge on their player page
-(MKC name → MKC profile, team tag and name → team page). Nothing to configure.
+(click → MKC profile; the MKC name and up to **two MK8DX teams**, 150cc and 200cc when they differ, in its bubble;
+in `/profil`: name → profile, each team → its team page). Nothing to configure.
 
 | Step | Details |
 |---|---|
-| Lookup | `GET mkcentral.com/api/registry/players?discord_id=<id>`, then `/players/<mkc id>` for the teams (MK8DX roster, 150cc first) |
+| Lookup | `GET mkcentral.com/api/registry/players?discord_id=<id>`, then `/players/<mkc id>` for the teams (MK8DX rosters, 150cc first, the same team once, 2 at most) |
 | When | At login (3 s max, so the setup form is pre-filled), then every 10 min for 5 linked players whose profile is missing or older than 7 days |
 | Cache | Pages, badges, form and Discord role read the `mkc_profiles` table only, never MKCentral. A profile (or "no profile") is asked again after 7 days |
 | Limits | `MKCENTRAL_MAX_PER_HOUR` requests per hour in total (default 60); one request at a time per account; after an error, 429 or 5xx: pause of 30 min, doubled up to 6 h (`Retry-After` respected) |
@@ -585,7 +585,7 @@ SQLite, WAL mode. Tables are created and migrated at startup.
 | `kv` | Small settings (auto contest mode, last role sync, last update reported…) |
 | `events`, `event_snapshots`, `event_winners`, `invite_joins` | Contests |
 | `private_boards` | Private leaderboards |
-| `mkc_profiles` | MKCentral profiles found from the Discord IDs (badge, team) |
+| `mkc_profiles` | MKCentral profiles found from the Discord IDs (badge, teams) |
 
 Backup: the update script makes one before each update. By hand:
 `node -e "require('better-sqlite3')('data/leaderboard.db').backup('backup.db')"`.
