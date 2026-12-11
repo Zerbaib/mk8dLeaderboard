@@ -204,6 +204,7 @@ Slash commands are registered on the server of `DISCORD_CHANNEL_ID` at startup. 
 | Command | Default permission | Role |
 |---|---|---|
 | `/verif` | everyone | Get a verification code |
+| `/profil [user] [player]` | everyone | Public card of a player (yourself by default): points, ranking, top 5 times by points, 150cc ⇄ 200cc button for 5 minutes |
 | `/link player user` | Manage Messages | Link a player name to a member |
 | `/sync-roles` | Manage Roles | Recompute the roles now |
 | `/roles-check user` | Manage Roles | Expected vs actual roles, and what blocks them |
@@ -239,7 +240,7 @@ The bot uses these server emojis when they exist (read again every 10 min), else
 | `redShell` | A top 10 player is passed |
 | `first`, `second`, `third` | Podiums |
 | `coin` | Contest prizes |
-| `150`, `200` | Engine class |
+| `150`, `200` | Engine class (also on the `/profil` button) |
 
 Custom emojis only show in embed descriptions and field values (not in titles or footers): the record
 announcements use a `##` heading in the description for this reason.
@@ -423,6 +424,7 @@ src/
   embeds.js           Shared embed helpers (colours, images, server emojis)
   events.js           Contests: data and scoring
   eventsBot.js        Contests: Discord commands, announcements, draws
+  profileBot.js       /profil command (player card, 150cc / 200cc button)
   privateBoards.js    Private leaderboards
   webhook.js          Top 10 announcements
   social.js           Posts on X and Reddit

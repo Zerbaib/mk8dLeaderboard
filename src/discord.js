@@ -10,6 +10,7 @@ const PARTS = require('./parts');
 const webhook = require('./webhook');
 const social = require('./social');
 const eventsBot = require('./eventsBot');
+const profileBot = require('./profileBot');
 const { COUNTRY_BY_CODE, REGION_BY_ID } = require('./countries');
 const E = require('./embeds');
 
@@ -199,6 +200,7 @@ async function refreshMessage(interaction, sub) {
 async function handleInteraction(interaction) {
   if (interaction.isAutocomplete()) {
     if (interaction.commandName === 'event') await eventsBot.autocomplete(interaction);
+    if (interaction.commandName === 'profil') await profileBot.autocomplete(interaction);
     return;
   }
   if (interaction.isChatInputCommand()) {
@@ -206,6 +208,8 @@ async function handleInteraction(interaction) {
     return;
   }
   const id = interaction.customId || '';
+  // public /profil button (150cc <-> 200cc), anyone can use it
+  if (interaction.isButton() && id.startsWith(profileBot.PREFIX)) { await profileBot.button(interaction); return; }
   if (!id.startsWith('mk8:')) return;
   const [, action, rawId] = id.split(':');
   const subId = Number(rawId);
@@ -328,6 +332,7 @@ const COMMANDS = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuildExpressions)
     .addStringOption((o) => o.setName('emoji').setDescription('The emoji (e.g. :myEmoji: from another server), its ID or an image link').setRequired(true))
     .addStringOption((o) => o.setName('name').setDescription('Name on this server (2-32 letters, digits or _)').setRequired(true).setMinLength(2).setMaxLength(32)),
+  profileBot.COMMAND,
 ];
 
 // Reads a custom emoji (<:name:id>, <a:name:id>), an emoji ID, an emoji link or an image link: { url, animated } or null
@@ -343,6 +348,7 @@ function parseEmoji(input) {
 
 async function handleCommand(interaction) {
   if (interaction.commandName === 'event') { await eventsBot.handle(interaction); return; }
+  if (interaction.commandName === 'profil') { await profileBot.handle(interaction); return; }
   const ephemeral = (content) => interaction.reply({ ...E.toMessage(content), flags: MessageFlags.Ephemeral });
 
   if (interaction.commandName === 'verif') {

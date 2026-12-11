@@ -115,7 +115,7 @@ const scanTrackImages = () => {
 scanTrackImages();
 setInterval(scanTrackImages, 2 * 60 * 1000).unref();
 const pages = createPages(META);
-require('./embeds').setPageImageResolver((p) => pages.ogUrl(p));
+require('./embeds').setPageImageResolver((p) => { const i = p.indexOf('?'); return i < 0 ? pages.ogUrl(p) : pages.ogUrl(p.slice(0, i), p.slice(i)); });
 app.get('/api/meta', (req, res) => res.json(META));
 
 // ---------- Search engines ----------
