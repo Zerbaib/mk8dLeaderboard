@@ -343,6 +343,17 @@ is skipped (logged) without stopping the others. In `/profil` each badge
 has its own line (its emojis, then its text and count, e.g. `:TOTW_1::TOTW_2: ×2`), so Discord never wraps a tag;
 without the emojis, it shows the badge's `fallback` emoji. `<id>.png` is also the icon of the badge's role.
 
+**Logo emojis.** The bot also uploads the site logo, handy in announcements (files in `public/img/emojis/`, drawn by
+`node scripts/assets/logo-emoji.js` from `public/logo.png`; run it again when the logo changes):
+
+| Emoji | What |
+|---|---|
+| `:MK8DXTimes:` | The stopwatch alone |
+| `:MK8DXTimes_1:` to `_5:` | The "MK8DX Times" text (white and yellow, dark outline: readable on light Discord too), cut into squares |
+
+Full logo: `:MK8DXTimes::MK8DXTimes_1::MK8DXTimes_2::MK8DXTimes_3::MK8DXTimes_4::MK8DXTimes_5:` (no spaces). With
+the badge emojis that makes 40 emoji slots used by the bot.
+
 ### Profile pictures
 
 On their account page, a player can choose a profile picture: their **Discord avatar**, their **MKCentral profile
@@ -564,7 +575,7 @@ public/
   favicon.png, logo.png, og-image.png
 scripts/
   admin/                delete-player, set-combo, import-mkwrs
-  assets/               badge-icon, download-track-images, download-part-images
+  assets/               badge-icon, logo-emoji, download-track-images, download-part-images
   dev/                  seed, test-webhook, test-social
   update.sh             Server + site update (see Update script)
 deploy/                 systemd service

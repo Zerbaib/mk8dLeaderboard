@@ -1,4 +1,8 @@
 // Badge emojis created by the bot, and the custom emojis of the server used in the messages
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const paths = require('../config/paths');
 const store = require('../db');
 const E = require('./embeds');
 const { bot } = require('./bot');
@@ -8,6 +12,20 @@ const { getGuild } = require('./roles');
 // bot writes (TOTW_1 + TOTW_2) and the single one for the members (TOTW); with single, only the single ones.
 // kv badge_emoji_<name> = "<emoji id>:<file version>" of each emoji the bot made: replaced when the file changes,
 // removed when the badge doesn't use it any more (e.g. TOTW after switching to TOTW_1 + TOTW_2).
+// Site logo emojis (drawn by scripts/assets/logo-emoji.js): the stopwatch :MK8DXTimes: and the "MK8DX Times" text cut
+// into squares :MK8DXTimes_1: ... (full logo: the stopwatch then the text squares, no spaces)
+const LOGO = { name: 'MK8DX Times logo', emoji: 'MK8DXTimes' };
+function logoEmojis() {
+  const dir = path.join(paths.IMG, 'emojis');
+  const version = (file) => crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex').slice(0, 8);
+  const list = [];
+  if (fs.existsSync(path.join(dir, 'logo.png'))) list.push({ name: LOGO.emoji, file: path.join(dir, 'logo.png') });
+  for (let i = 1; fs.existsSync(path.join(dir, `logo-${i}.png`)); i++) list.push({ name: `${LOGO.emoji}_${i}`, file: path.join(dir, `logo-${i}.png`) });
+  return list.map((e) => ({ ...e, version: version(e.file) }));
+}
+// Full logo to paste in a message (empty when the emojis are missing)
+const logoText = () => logoEmojis().map((e) => `:${e.name}:`).join('');
+
 async function ensureBadgeEmojis() {
   try {
     const guild = await getGuild();
@@ -18,8 +36,9 @@ async function ensureBadgeEmojis() {
     const find = (name) => list.find((e) => e.name.toLowerCase() === name.toLowerCase());
 
     // Emojis the bot made that no badge uses now: removed first (frees their slots)
-    const wanted = new Set(badges.BADGES.flatMap((b) => badges.uploadedEmojis(b).map((e) => e.name.toLowerCase())));
-    for (const b of badges.BADGES) {
+    const wanted = new Set([...badges.BADGES.flatMap((b) => badges.uploadedEmojis(b).map((e) => e.name.toLowerCase())),
+      ...logoEmojis().map((e) => e.name.toLowerCase())]);
+    for (const b of [...badges.BADGES, LOGO]) {
       for (const name of badges.emojiNames(b)) {
         if (wanted.has(name.toLowerCase())) continue;
         const e = find(name);
@@ -32,9 +51,11 @@ async function ensureBadgeEmojis() {
       }
     }
 
-    // The emojis the bot writes first (they matter most when the server runs out of slots), then the single ones
+    // The emojis the bot writes first (they matter most when the server runs out of slots), then the logo, then the
+    // single badge ones
     const todo = [
       ...badges.BADGES.flatMap((b) => badges.emojis(b).map((e) => ({ b, ...e }))),
+      ...logoEmojis().map((e) => ({ b: LOGO, ...e })),
       ...badges.BADGES.flatMap((b) => badges.uploadedEmojis(b).filter((e) => !badges.emojis(b).includes(e)).map((e) => ({ b, ...e }))),
     ];
     for (const { b, name, file, version } of todo) {
@@ -78,4 +99,4 @@ async function loadServerEmojis() {
   }
 }
 
-module.exports = { loadServerEmojis, ensureBadgeEmojis };
+module.exports = { loadServerEmojis, ensureBadgeEmojis, logoText };
