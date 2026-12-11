@@ -32,20 +32,30 @@ if (!db.prepare('PRAGMA table_info(mkc_profiles)').all().some((c) => c.name === 
   db.exec('ALTER TABLE mkc_profiles ADD COLUMN avatar TEXT');
   db.exec('UPDATE mkc_profiles SET fetched_at = 0 WHERE mkc_id IS NOT NULL'); // fetched again soon, to get their pictures
 }
+// MK8DX teams (up to 2: 150cc and 200cc rosters when they are different teams), JSON [{ id, name, tag, modes }].
+// The team_* columns keep the first one. Profiles fetched before: fetched again soon, to get their second team.
+if (!db.prepare('PRAGMA table_info(mkc_profiles)').all().some((c) => c.name === 'teams')) {
+  db.exec('ALTER TABLE mkc_profiles ADD COLUMN teams TEXT');
+  db.exec('UPDATE mkc_profiles SET fetched_at = 0 WHERE mkc_id IS NOT NULL');
+}
 const MKC_AVATAR = /^\/img\/avatars\/[\w.-]{1,120}\.(png|jpe?g|webp|gif)$/i;
 
 const HEADERS = { 'User-Agent': 'mk8dx-leaderboard (MKC badge, non-commercial fan site)', Accept: 'application/json' };
 const profileUrl = (id) => `https://mkcentral.com/en-us/registry/players/profile?id=${id}`;
 const teamUrl = (id) => `https://mkcentral.com/en-us/registry/teams/profile?id=${id}`;
 
-// { id, name, country, team, url } or null
+// { id, name, country, team, teams, url } or null. teams: [{ name, tag, url, modes }] (team = the first one)
 function get(discordId) {
   if (!discordId) return null;
   const r = db.prepare('SELECT * FROM mkc_profiles WHERE discord_id = ? AND mkc_id IS NOT NULL').get(String(discordId));
   if (!r) return null;
+  let teams = [];
+  try { teams = JSON.parse(r.teams || '[]'); } catch { teams = []; }
+  if (!teams.length && r.team_id) teams = [{ id: r.team_id, name: r.team_name, tag: r.team_tag, modes: [] }];
+  teams = teams.map((t) => ({ name: t.name, tag: t.tag, url: teamUrl(t.id), modes: t.modes || [] }));
   return {
     id: r.mkc_id, name: r.name, country: r.country, url: profileUrl(r.mkc_id),
-    team: r.team_id ? { name: r.team_name, tag: r.team_tag, url: teamUrl(r.team_id) } : null,
+    team: teams[0] || null, teams,
     avatar: r.avatar ? `https://mkcentral.com${r.avatar}` : null,
   };
 }
@@ -114,16 +124,26 @@ async function doRefresh(discordId) {
       // the list has no teams: full profile of the player
       p = { ...p, ...(await mkcFetch(`${API}/${Number(p.id)}`)) };
     }
-    // team: the MK8DX roster first (150cc before 200cc), else none
-    const rosters = visible ? (p.rosters || []).filter((r) => r.game === 'mk8dx') : [];
-    const roster = rosters.find((r) => r.mode === '150cc') || rosters[0] || null;
+    // teams: the MK8DX rosters (150cc before 200cc), the same team only once, 2 at most
+    const rosters = visible ? (p.rosters || []).filter((r) => r.game === 'mk8dx')
+      .sort((a, b) => (a.mode === '150cc' ? 0 : 1) - (b.mode === '150cc' ? 0 : 1)) : [];
+    const teams = [];
+    for (const r of rosters) {
+      const known = teams.find((t) => t.id === r.team_id);
+      if (known) { if (r.mode && !known.modes.includes(r.mode)) known.modes.push(r.mode); continue; }
+      if (teams.length < 2) {
+        teams.push({ id: r.team_id, name: String(r.team_name).trim().slice(0, 64), tag: String(r.team_tag || '').trim().slice(0, 16),
+          modes: r.mode ? [r.mode] : [] });
+      }
+    }
+    const roster = rosters[0] || null;
     const avatar = visible && MKC_AVATAR.test(p.user_settings?.avatar || '') ? p.user_settings.avatar : null;
-    db.prepare(`INSERT INTO mkc_profiles (discord_id, mkc_id, name, country, team_id, team_name, team_tag, avatar, fetched_at)
-      VALUES (@discord_id, @mkc_id, @name, @country, @team_id, @team_name, @team_tag, @avatar, @fetched_at)
+    db.prepare(`INSERT INTO mkc_profiles (discord_id, mkc_id, name, country, team_id, team_name, team_tag, teams, avatar, fetched_at)
+      VALUES (@discord_id, @mkc_id, @name, @country, @team_id, @team_name, @team_tag, @teams, @avatar, @fetched_at)
       ON CONFLICT(discord_id) DO UPDATE SET mkc_id = excluded.mkc_id, name = excluded.name, country = excluded.country,
-        team_id = excluded.team_id, team_name = excluded.team_name, team_tag = excluded.team_tag, avatar = excluded.avatar,
-        fetched_at = excluded.fetched_at`).run({
-      avatar,
+        team_id = excluded.team_id, team_name = excluded.team_name, team_tag = excluded.team_tag, teams = excluded.teams,
+        avatar = excluded.avatar, fetched_at = excluded.fetched_at`).run({
+      avatar, teams: teams.length ? JSON.stringify(teams) : null,
       discord_id: String(discordId),
       mkc_id: visible ? p.id : null,
       name: visible ? String(p.name).trim().slice(0, 64) : null,

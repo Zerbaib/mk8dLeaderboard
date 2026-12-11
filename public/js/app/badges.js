@@ -6,7 +6,7 @@ document.addEventListener('focusin', (ev) => placeBadgeTip(ev.target));
 window.addEventListener('scroll', () => badgeHost && placeBadgeTip(badgeHost), { passive: true });
 window.addEventListener('resize', () => badgeHost && placeBadgeTip(badgeHost));
 function placeBadgeTip(target) {
-  const host = target && target.closest && target.closest('.badge-main, .badge-extra');
+  const host = target && target.closest && target.closest('.badge-main');
   const tip = host && host.querySelector('.badge-tip');
   if (!tip) return;
   badgeHost = host;
