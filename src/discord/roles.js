@@ -1,6 +1,6 @@
 // Automatic roles (verified, WR, former WR, top 10, and one per badge) given from the leaderboard and the badges
 const store = require('../db');
-const { bot, CHANNEL_ID, ROLE_IDS, ROLE_LABELS, ROLE_SYNC_HOURS, rolesEnabled } = require('./bot');
+const { bot, CHANNEL_ID, ROLE_IDS, PERK_ROLE_IDS, ROLE_LABELS, ROLE_SYNC_HOURS, rolesEnabled } = require('./bot');
 
 // ---------- Automatic roles ----------
 // Leaderboard roles + MKC: Discord accounts with a visible MKCentral profile (src/modules/mkc.js)
@@ -14,7 +14,8 @@ function roleHolders() {
 // icon (when the server can show role icons, boost level 2). No permission, not mentionable, not shown as its own
 // group in the member list (no hoist). An existing role with the same name (emoji and case ignored) is used.
 // Their settings are enforced at every start; their IDs are kept in the database (kv "<key>_role_id").
-// The record roles follow the leaderboards; the contest ones are kept for good, like the badges.
+// The record roles follow the leaderboards; the contest ones are kept for good, like the badges. The supporter role
+// works the other way: the staff gives it, the badge follows it.
 const BADGE_ROLES = [
   { key: 'mkc', name: 'MKC', enabled: () => require('../modules/mkc').ENABLED },
   { key: 'rr', name: '🗺️ Regional record holder' },
@@ -22,6 +23,8 @@ const BADGE_ROLES = [
   { key: 'totw', type: 'track' },
   { key: 'progress', type: 'progress' },
   { key: 'boc', type: 'countries' },
+  // Given by hand by the staff (donors); the bot reads it for the badge but never gives or removes it (perks.js)
+  { key: 'supporter', name: '💖 Supporter', perk: true },
 ];
 const roleName = (def) => def.name || require('../modules/events').TYPES[def.type].role;
 const plain = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -48,7 +51,7 @@ async function ensureBadgeRole(guild, def, below) {
     if (Object.keys(edits).length) await role.edit({ ...edits, reason });
   }
   store.kvSet(`${def.key}_role_id`, role.id);
-  ROLE_IDS[def.key] = role.id;
+  (def.perk ? PERK_ROLE_IDS : ROLE_IDS)[def.key] = role.id;
   if (guild.features.includes('ROLE_ICONS') && (!role.icon || store.kvGet(`${def.key}_role_icon`) !== badges.iconVersion(badge))) {
     await role.setIcon(badges.iconFile(badge), reason)
       .then(() => store.kvSet(`${def.key}_role_icon`, badges.iconVersion(badge)))
@@ -113,6 +116,7 @@ function syncRoles() {
     const missing = Object.entries(ROLE_IDS).filter(([, id]) => id && !guild.roles.cache.has(id)).map(([k]) => ROLE_LABELS[k]);
     if (missing.length) console.warn(`[roles] Role(s) not found on the server: ${missing.join(', ')} — check the IDs in .env`);
     const members = await guild.members.fetch();
+    require('./perks').fromMembers(members); // booster / supporter badges
     const holders = roleHolders();
     const counts = { errors: 0 };
     Object.keys(ROLE_IDS).forEach((k) => { counts[k] = { added: 0, removed: 0 }; });

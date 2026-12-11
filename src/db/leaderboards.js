@@ -132,8 +132,10 @@ function playerProfile(playerId) {
   // Contest badges won (table of src/modules/events.js)
   let awards = {};
   try { awards = require('../modules/events').badgeAwards(playerId); } catch { awards = {}; }
-  // Badges under the name (MKCentral, records, contests), see src/modules/badges.js
-  const badges = require('../modules/badges').forPlayer({ player, records, mkc, heldWrs, awards });
+  // Discord server booster / supporter (table read from the server by src/discord/perks.js)
+  const perks = discordId ? require('./roles').perksOf(discordId) : {};
+  // Badges under the name (MKCentral, records, contests, Discord), see src/modules/badges.js
+  const badges = require('../modules/badges').forPlayer({ player, records, mkc, heldWrs, awards, perks });
   // Profile picture (src/modules/avatars.js): its URL, or null for the initial
   player.avatar = player.avatar ? `/uploads/avatars/${player.id}.webp?v=${player.avatar}` : null;
   return { player, records, history, mkc, badges };

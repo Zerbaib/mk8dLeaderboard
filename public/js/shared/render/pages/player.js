@@ -17,12 +17,17 @@ export default function playerPages(ctx) {
     totw: (b) => [tr(`Track of the Week winner${times(b.count)}`, `Vainqueur du circuit de la semaine${times(b.count)}`)],
     boc: (b) => [tr(`Battle of Countries winner${times(b.count)}`, `Vainqueur de la bataille des pays${times(b.count)}`)],
     progress: (b) => [tr(`Biggest Progress winner${times(b.count)}`, `Vainqueur de la plus grosse progression${times(b.count)}`)],
+    booster: () => [tr('Boosts the MK8DX Times Discord server', 'Booste le serveur Discord MK8DX Times')],
+    supporter: () => [tr('Supports MK8DX Times: thank you!', 'Soutient MK8DX Times : merci !')],
   };
-  // Hover details of a badge: one row per record / contest won ("#2 · Rainbow Road 150cc" + its date), newest first
+  // Hover details of a badge: one row per record / contest won ("#2 · Rainbow Road 150cc" + its date), newest first;
+  // for the Discord badges, "Booster since" + the date
   const CONTEST_NAMES = {
     totw: tr('Track of the Week', 'Circuit de la semaine'),
     boc: tr('Battle of Countries', 'Bataille des pays'),
     progress: tr('Biggest Progress', 'Plus grosse progression'),
+    booster: tr('Booster since', 'Booster depuis'),
+    supporter: tr('Supporter since', 'Supporter depuis'),
   };
   const MAX_DETAILS = 12;
   function badgeDetails(b) {

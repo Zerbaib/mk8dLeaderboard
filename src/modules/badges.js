@@ -15,7 +15,8 @@
 //   count              shown as x2, x3... when above 1
 //   country / region   code of the country / region shown before the count (translated on the site)
 //   details            what the badge was won with, shown when hovering it on the site:
-//                      [{ track_id, cc, at }] for the records, [{ n, track_id, cc, at }] for the contests (#n)
+//                      [{ track_id, cc, at }] for the records, [{ n, track_id, cc, at }] for the contests (#n),
+//                      [{ at }] for the Discord ones (since when)
 const fs = require('fs');
 const path = require('path');
 const paths = require('../config/paths');
@@ -79,6 +80,17 @@ const BADGES = [
     id: 'progress', name: 'Biggest Progress winner', tag: 'PROGRESS', lines: 'PRO|GRESS', color: '#c2255c', emoji: 'PROGRESS', fallback: '📈',
     get: ({ awards = {} }) => some(awards.progress || []),
   },
+  // ----- Discord server (read from the server: src/discord/perks.js) -----
+  {
+    // Boosts the Discord server (Discord's own "Server Booster" role)
+    id: 'booster', name: 'Server Booster', tag: 'BOOST', color: '#d63fd0', emoji: 'BOOST', fallback: '💎',
+    get: ({ perks = {} }) => (perks.booster ? { details: [{ at: perks.booster }] } : null),
+  },
+  {
+    // Has the supporter role (given by the staff to the donors: src/discord/roles.js)
+    id: 'supporter', name: 'Supporter', tag: 'SUPPORTER', lines: 'SUPP|ORTER', color: '#e8364f', emoji: 'SUPPORTER', fallback: '💖',
+    get: ({ perks = {} }) => (perks.supporter ? { details: [{ at: perks.supporter }] } : null),
+  },
 ];
 
 const iconPath = (b) => `/img/badges/${b.id}.png`;
@@ -107,7 +119,7 @@ function emojis(b) {
 // Every emoji name a badge may have used (both ways), to remove the ones the bot made that are not used any more
 const emojiNames = (b) => (b.emoji ? [b.emoji, ...Array.from({ length: 9 }, (_, i) => `${b.emoji}_${i + 1}`)] : []);
 
-// Badges of a player. ctx: { player, records, mkc, heldWrs, awards }
+// Badges of a player. ctx: { player, records, mkc, heldWrs, awards, perks }
 function forPlayer(ctx) {
   const out = [];
   for (const b of BADGES) {

@@ -80,4 +80,28 @@ function listManualRoles() {
   return db.prepare('SELECT discord_id, role_key, added_by, added_at FROM manual_roles ORDER BY role_key, added_at').all();
 }
 
-module.exports = { kvGet, kvSet, roleHolders, addManualRole, removeManualRole, listManualRoles };
+// ---------- Discord perks (booster, supporter) ----------
+// { booster: since, supporter: since } of a Discord account (missing = doesn't have it)
+function perksOf(discordId) {
+  return Object.fromEntries(db.prepare('SELECT perk, since FROM discord_perks WHERE discord_id = ?').all(discordId)
+    .map((r) => [r.perk, r.since]));
+}
+// One member: has the perk (since a date) or not
+function setPerk(discordId, perk, since) {
+  if (since) {
+    db.prepare(`INSERT INTO discord_perks (discord_id, perk, since) VALUES (?, ?, ?)
+      ON CONFLICT(discord_id, perk) DO UPDATE SET since = excluded.since`).run(discordId, perk, since);
+  } else {
+    db.prepare('DELETE FROM discord_perks WHERE discord_id = ? AND perk = ?').run(discordId, perk);
+  }
+}
+// Whole server: exactly these members have the perk (Map discordId -> since, or null to keep the known date)
+const setPerkHolders = db.transaction((perk, holders) => {
+  const known = new Map(db.prepare('SELECT discord_id, since FROM discord_perks WHERE perk = ?').all(perk).map((r) => [r.discord_id, r.since]));
+  db.prepare('DELETE FROM discord_perks WHERE perk = ?').run(perk);
+  const ins = db.prepare('INSERT INTO discord_perks (discord_id, perk, since) VALUES (?, ?, ?)');
+  const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  for (const [id, since] of holders) ins.run(id, perk, since || known.get(id) || now);
+});
+
+module.exports = { kvGet, kvSet, roleHolders, addManualRole, removeManualRole, listManualRoles, perksOf, setPerk, setPerkHolders };

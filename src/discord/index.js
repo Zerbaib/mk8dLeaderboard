@@ -42,7 +42,8 @@ async function start(withMembers = true) {
     console.log(`[discord] Logged in as ${c.user.tag}`);
     registerCommands().catch((e) => console.error('[discord] Could not register slash commands:', e.message));
     sendBacklog().catch((e) => console.error('[discord] Could not send waiting submissions:', e.message));
-    ensureBadgeRoles().finally(scheduleRoleSync);
+    ensureBadgeRoles().finally(() => { scheduleRoleSync(); require('./perks').refresh(); });
+    require('./perks').watch(bot.client); // booster / supporter badges kept up to date
     require('../modules/mkc').onChange((discordId) => syncMember(discordId)); // MKC profile found or gone: role at once
     eventsBot.init({ client: bot.client, getGuild, dm });
     require('./updateNotify').init({ client: bot.client, getGuild }); // update results in the staff channel

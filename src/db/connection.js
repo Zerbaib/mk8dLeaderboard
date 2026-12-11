@@ -104,6 +104,14 @@ db.exec(`CREATE TABLE IF NOT EXISTS manual_roles (
   added_at   TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (discord_id, role_key)
 )`);
+// Read from the Discord server (src/discord/perks.js): members who boost it (booster) or have the supporter role
+// (supporter), with the date since when. Shown as badges on the player page.
+db.exec(`CREATE TABLE IF NOT EXISTS discord_perks (
+  discord_id TEXT NOT NULL,
+  perk       TEXT NOT NULL,
+  since      TEXT NOT NULL,
+  PRIMARY KEY (discord_id, perk)
+)`);
 
 db.transaction(() => {
   db.prepare('DELETE FROM country_regions').run();
