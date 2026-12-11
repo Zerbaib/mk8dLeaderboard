@@ -10,7 +10,8 @@ function roleHolders() {
   return holders;
 }
 
-// MKC role: created by the bot, MKCentral green, no permission, not mentionable, just above the verified role.
+// MKC role: created by the bot, MKCentral green, no permission, not mentionable, not shown as its own group in the
+// member list (no hoist), just above the verified role.
 // Its settings are enforced at every start; its ID is kept in the database (kv "mkc_role_id").
 async function ensureMkcRole() {
   if (!require('../modules/mkc').ENABLED) return;
@@ -28,6 +29,7 @@ async function ensureMkcRole() {
       if (role.colors?.primaryColor !== MKC_COLOR) edits.colors = { primaryColor: MKC_COLOR };
       if (role.permissions.bitfield !== 0n) edits.permissions = [];
       if (role.mentionable) edits.mentionable = false;
+      if (role.hoist) edits.hoist = false; // not shown as its own group in the member list
       if (Object.keys(edits).length) await role.edit({ ...edits, reason });
     }
     store.kvSet('mkc_role_id', role.id);
