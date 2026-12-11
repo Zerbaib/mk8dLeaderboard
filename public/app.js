@@ -471,7 +471,18 @@ async function showSubmit(route) {
       boardError = tr('This private leaderboard does not exist (any more).', 'Ce classement privé n’existe pas (ou plus).');
     }
   }
-  const p = R.page(route, {}, { saved, account, board });
+  // Link of a contest (/submit?event=<id>): a Track of the Week fixes its track and engine class
+  let event = null;
+  if (route.event && !route.private) {
+    try {
+      const r = await fetch(`/api/events/${route.event}`);
+      if (r.ok) event = await r.json();
+      if (event && event.status !== 'running') {
+        boardError = tr('This contest is not accepting times any more: your time will only count on the leaderboard.', 'Ce concours n’accepte plus de temps : ton temps ne comptera que pour le classement.');
+      }
+    } catch { event = null; }
+  }
+  const p = R.page(route, {}, { saved, account, board, event });
   $app.innerHTML = p.html;
   updateHead(p);
 
