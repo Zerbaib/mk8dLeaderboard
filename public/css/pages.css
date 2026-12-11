@@ -42,7 +42,7 @@ a.badge-main:hover .badge-label, a.badge-extra:hover .badge-label { text-decorat
 /* Count (×2, ×3...): combo counter of a racing game, stuck on the corner of the tag. Metal letters (gloss on the top half,
    fine diagonal grain) going from bronze (×2) to silver then gold (×10 and more): colours --c1..--c4 and outline --co
    set by comboColors() in player.js. Dark outline drawn by a copy of the text behind (::before, from data-n) */
-.badge-combo { position: relative; isolation: isolate; flex: none; align-self: center; margin: 0 2px 0 -15px; z-index: 1;
+.badge-combo { position: relative; isolation: isolate; flex: none; align-self: center; margin: 0 2px 0 -12px; z-index: 1;
   font: 400 15px/1 var(--font-title); letter-spacing: .02em; transform: translateY(4px) rotate(-4deg) skewX(-10deg); pointer-events: none;
   --c1: #fffbe0; --c2: #ffe45c; --c3: #ff9a00; --c4: #ffb13b; --co: #2a1600; }
 .badge-combo > span, .badge-combo::before { display: block; padding: 1px 2px; }
