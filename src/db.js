@@ -444,7 +444,9 @@ function playerProfile(playerId) {
   // MKCentral profile of the linked Discord account (badge), see src/mkc.js
   const { discord_id: discordId } = db.prepare('SELECT discord_id FROM players WHERE id = ?').get(playerId);
   const mkc = discordId ? require('./mkc').get(discordId) : null;
-  return { player, records, history, mkc };
+  // Badges under the name (MKCentral...), see src/badges.js
+  const badges = require('./badges').forPlayer({ player, records, mkc });
+  return { player, records, history, mkc, badges };
 }
 
 // A single approved time, for its share image: rank of this time among the players' best times on the track

@@ -614,7 +614,7 @@ async function viewAccount(route) {
         <div class="field"><label for="name">${tr('Player name', 'Pseudo')}</label><input id="name" name="name" required maxlength="32" placeholder="${tr('Your nickname', 'Ton pseudo')}" value="${esc(me.mkc?.name || '')}"></div>
         <div class="field"><label for="country">${tr('Country', 'Pays')}</label><select id="country" name="country" required>${R.countryOptions(me.mkc?.country || '', tr('Select your country', 'Choisis ton pays'))}</select></div>
       </div>
-      ${me.mkc ? `<p class="hint mkc-hint"><span class="mkc-logo">MKC</span><span>${tr(`Pre-filled from your <a href="${esc(me.mkc.url)}" target="_blank" rel="noopener">MKCentral profile</a>: you can change them.`, `Prérempli depuis ton <a href="${esc(me.mkc.url)}" target="_blank" rel="noopener">profil MKCentral</a> : tu peux les modifier.`)}</span></p>` : ''}
+      ${me.mkc ? `<p class="hint mkc-hint"><img class="badge-icon" src="/badges/mkc.png" alt="MKC" width="22" height="22"><span>${tr(`Pre-filled from your <a href="${esc(me.mkc.url)}" target="_blank" rel="noopener">MKCentral profile</a>: you can change them.`, `Prérempli depuis ton <a href="${esc(me.mkc.url)}" target="_blank" rel="noopener">profil MKCentral</a> : tu peux les modifier.`)}</span></p>` : ''}
       <button class="btn btn-primary" type="submit">${tr('Create my profile', 'Créer mon profil')}</button>
     </form>`;
     bindLogout();

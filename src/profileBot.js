@@ -32,7 +32,7 @@ function toggleRow(playerId, cc, authorId) {
 function buildMessage(playerId, cc, { avatar = null, withButton = true, authorId = '' } = {}) {
   const profile = store.playerProfile(playerId);
   if (!profile) return null;
-  const { player: p, records, mkc } = profile;
+  const { player: p, records, badges = [] } = profile;
   const list = records.filter((r) => r.cc === cc).sort((a, b) => b.points - a.points);
   const top = list.slice(0, 5);
   const points = list.reduce((a, r) => a + r.points, 0);
@@ -45,7 +45,13 @@ function buildMessage(playerId, cc, { avatar = null, withButton = true, authorId
   const lines = [
     `${flag(p.country)} ${country ? country.name : p.country} · ${REGION_BY_ID[p.region]?.name || 'Other'}`,
   ];
-  if (mkc) lines.push(`MKC: [${mkc.name}](${mkc.url})${mkc.team ? ` · [${mkc.team.tag ? `${mkc.team.tag} ` : ''}${mkc.team.name}](${mkc.team.url})` : ''}`);
+  // Badges (src/badges.js): server emoji of the badge, its text and link, then its extra part (e.g. the MKC team)
+  for (const b of badges) {
+    const icon = E.em(b.emoji) || b.fallback || '';
+    const main = b.text ? (b.url ? `[${b.text}](${b.url})` : `**${b.text}**`) : b.name;
+    const extra = b.extra ? ` · ${b.extra.url ? `[${[b.extra.tag, b.extra.text].filter(Boolean).join(' ')}](${b.extra.url})` : [b.extra.tag, b.extra.text].filter(Boolean).join(' ')}` : '';
+    lines.push(`${icon} ${main}${extra}`.trim());
+  }
   lines.push('', `### ${E.cc(cc)} Best times`);
   if (top.length) {
     for (const r of top) {

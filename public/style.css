@@ -84,8 +84,6 @@
   /* Other brands (keep their official colours) */
   --discord: #5865f2;
   --instagram: #ff0069;
-  --mkc: #246f4a;
-  --on-mkc: #fff;
 
   /* Shape & type */
   --radius: 14px;
@@ -175,8 +173,8 @@ a { color: inherit; }
 .nav a { text-decoration: none; padding: 8px 14px; border-radius: 999px; color: var(--muted); font-weight: 600; }
 .nav a:hover { color: var(--text); background: var(--card); }
 .nav a.active { color: var(--text); background: var(--card-2); box-shadow: inset 0 0 0 1px var(--line); }
-.account-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 600; color: var(--muted);
-  padding: 6px 12px; border-radius: 999px; white-space: nowrap; max-width: 180px; }
+.account-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 600; color: var(--muted); line-height: 1;
+  min-height: 36px; padding: 6px 12px; border-radius: 999px; white-space: nowrap; max-width: 180px; }
 .account-link span { overflow: hidden; text-overflow: ellipsis; }
 .account-link:hover, .account-link.active { color: var(--text); background: var(--card); }
 .account-link.logged { color: var(--text); padding: 4px 12px 4px 4px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
@@ -434,13 +432,21 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .progress[open] summary { margin-bottom: 12px; }
 .progress[open] summary::after { content: '▴'; }
 .progress-name { font-weight: 600; flex: 1; }
-.mkc-line { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.mkc-badge, .mkc-team { display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px 3px 3px; border-radius: 999px; font-size: 13px; font-weight: 600;
-  color: var(--text); text-decoration: none; background: var(--card-2); box-shadow: inset 0 0 0 1px var(--line); }
-.mkc-team { padding-left: 10px; color: var(--muted); }
-.mkc-team b { color: var(--text); }
-.mkc-badge:hover, .mkc-team:hover { box-shadow: inset 0 0 0 1px var(--muted); }
-.mkc-logo { display: inline-block; padding: 2px 7px; border-radius: 999px; font: 400 11px var(--font-title); letter-spacing: .04em; color: var(--on-mkc); background: var(--mkc); }
+/* Player badges (under the name; list in src/badges.js): icon tile + text, and an optional extra part */
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.badge { display: inline-flex; align-items: stretch; height: 30px; border-radius: 999px; background: var(--card-2);
+  box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 600; line-height: 1; overflow: hidden; }
+.badge-main, .badge-extra { display: inline-flex; align-items: center; gap: 7px; color: var(--text); text-decoration: none; }
+.badge-main { padding: 0 12px 0 4px; }
+.badge-only .badge-main { padding: 0 4px; }
+.badge-extra { padding: 0 12px 0 10px; gap: 5px; color: var(--muted); border-left: 1px solid var(--line); }
+.badge-extra b { color: var(--text); }
+a.badge-main:hover, a.badge-extra:hover { background: var(--hover-strong); }
+.badge-main:focus-visible, .badge-extra:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 999px; }
+.badge { max-width: 100%; }
+.badge-main, .badge-extra { min-width: 0; white-space: nowrap; }
+.badge-main span, .badge-extra { overflow: hidden; text-overflow: ellipsis; }
+.badge-icon { width: 22px; height: 22px; border-radius: 6px; flex: none; display: block; }
 .mkc-hint { display: flex; align-items: center; gap: 8px; margin: -4px 0 14px; }
 
 /* ===== 8. Account & Discord verification =============================== */
