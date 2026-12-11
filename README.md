@@ -297,12 +297,12 @@ opens a bubble listing what it was won with: the contests (`#2`, track, date) or
 
 - **Records badges** (WR, TOP 10, RR, NR, EX-WR) are live: they follow the leaderboards.
 - **Contest badges** (TOTW, BOC, PROGRESS) are given when the results are drawn and **kept for good** (table
-  `player_badges`, filled in `src/events.js`); each new win adds one to the count. Contests that ended before the
+  `player_badges`, filled in `src/modules/events.js`); each new win adds one to the count. Contests that ended before the
   badges existed gave theirs at the first start (winners only: for a past Battle of Countries, only its top
   contributor was stored). Invites contests give no badge. Deleting a player deletes their badges.
 
-**Adding a badge:** an entry in `BADGES` in `src/badges.js` (its `get()` returns the data for a player, or `null`),
-its emojis with `node scripts/badge-icon.js <id>` (or no argument to redraw them all), and its tooltip in
+**Adding a badge:** an entry in `BADGES` in `src/modules/badges.js` (its `get()` returns the data for a player, or `null`),
+its emojis with `node scripts/assets/badge-icon.js <id>` (or no argument to redraw them all), and its tooltip in
 `BADGE_TITLES` in `public/render.js`.
 
 **Discord emojis.** Discord shows emojis in a small square (22px in a message), where a long tag would be tiny. Each
@@ -322,7 +322,7 @@ without the emojis, it shows the badge's `fallback` emoji. `<id>.png` is also th
 ### Profile pictures
 
 On their account page, a player can choose a profile picture: their **Discord avatar**, their **MKCentral profile
-picture** or an **image they upload** (PNG, JPEG, WebP or GIF, max 8 MB). `src/avatars.js` copies it to
+picture** or an **image they upload** (PNG, JPEG, WebP or GIF, max 8 MB). `src/modules/avatars.js` copies it to
 `uploads/avatars/<player id>.webp` (256x256, cropped to a square), so visitors never load anything from Discord or
 MKCentral. A Discord picture follows the avatar at each login, an MKCentral one at each MKCentral refresh (7 days); it
 goes if the avatar or the MKCentral profile does. Shown on the player page, in its preview image and as the `/profil`
@@ -401,8 +401,8 @@ New records (and ties) are posted with a link to the track page. Each network is
 |---|---|---|
 | Track images | `npm run download-track-images` | 96 icons from the Super Mario Wiki → `public/tracks/` (WebP, ~1.4 MB) |
 | Combo parts | `npm run download-part-images` | 129 icons → `public/parts/` (WebP, ~620 KB) |
-| Page previews | `src/og.js` → `/og/<page>.png` | 1200×630, made on the fly, cached 1 day |
-| Share images | `src/shareImage.js` → `/share/<id>.png?format=post\|story&lang=en\|fr` | 1080×1350 or 1080×1920 |
+| Page previews | `src/images/og.js` → `/og/<page>.png` | 1200×630, made on the fly, cached 1 day |
+| Share images | `src/images/share.js` → `/share/<id>.png?format=post\|story&lang=en\|fr` | 1080×1350 or 1080×1920 |
 
 - Track and part images are **ignored by git** (Nintendo property): copy them to the server. They are picked up within
   2 min; a placeholder shows when one is missing. Your own images: `public/tracks/<track-id>.webp|jpg|png…`
@@ -427,14 +427,14 @@ stylesheet only uses these variables, so changing a few values re-themes the who
 | `--font` `--font-title` `--radius` | Fonts and rounded corners |
 
 - Tints (hover, alerts, pills, shadows) are mixed from these colours with `color-mix()`: no `rgba()` to update.
-- `src/theme.js` reads the `#hex` values of this block, so the **preview and share images** and the mobile browser
+- `src/config/theme.js` reads the `#hex` values of this block, so the **preview and share images** and the mobile browser
   colour (`theme-color`) follow the CSS. Keep those variables as plain `#hex`. New colours = new image URLs, so
   Discord, X... fetch the new previews by themselves.
 - Other palettes that were tried are listed in a comment in the theme block (graphite, night blue, violet).
 
 **Seasonal themes.** A block `:root[data-theme="<name>"] { ... }` in `style.css` lists only the colours that change
 (plus optional decorations scoped to `[data-theme="<name>"]`). The server puts `data-theme` on `<html>` while the season
-lasts; the dates are in `SEASONS` in `src/theme.js` (server local time). Images and `theme-color` follow too.
+lasts; the dates are in `SEASONS` in `src/config/theme.js` (server local time). Images and `theme-color` follow too.
 
 | Theme | Active | Look |
 |---|---|---|
@@ -488,7 +488,7 @@ points = 1000 × record time ÷ player time        (record holder = 1000)
 ```
 
 - Players: sum over all tracks. Countries / regions: sum of their players.
-- Country → region mapping: `src/countries.js`.
+- Country → region mapping: `src/game/countries.js`.
 
 ## Legal and privacy
 

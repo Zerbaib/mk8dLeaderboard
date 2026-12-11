@@ -422,7 +422,7 @@
       };
     }
 
-    // Badges under the player's name (list and data in src/badges.js). Tooltip of each badge (and of its extra part):
+    // Badges under the player's name (list and data in src/modules/badges.js). Tooltip of each badge (and of its extra part):
     const times = (n) => (n > 1 ? ` (×${n})` : '');
     const nTracks = (n) => tr(`${n} track${n > 1 ? 's' : ''}`, `${n} circuit${n > 1 ? 's' : ''}`);
     const BADGE_TITLES = {

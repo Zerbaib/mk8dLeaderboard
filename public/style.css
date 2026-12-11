@@ -34,7 +34,7 @@
      Violet    : #120c24 #1a1233 #21173f #2a1e4f #3a2b66 #a99cc9
    The server reads --bg, --text, --muted, --red, --yellow and --glow-*
    from this block for the preview images and the mobile browser colour
-   (src/theme.js), so keep them as plain #hex values. */
+   (src/config/theme.js), so keep them as plain #hex values. */
 :root {
   /* Surfaces */
   --bg: #06181d;
@@ -94,7 +94,7 @@
 
 /* ----- Seasonal themes ------------------------------------------------
    Turned on by the server with <html data-theme="..."> while the season
-   lasts (dates in src/theme.js; THEME=<name> in .env forces one).
+   lasts (dates in src/config/theme.js; THEME=<name> in .env forces one).
    Only the colours that change are listed. */
 
 /* Christmas: from December 1 to December 26, 4:00 (nightly update) */
@@ -440,7 +440,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .progress[open] summary { margin-bottom: 12px; }
 .progress[open] summary::after { content: '▴'; }
 .progress-name { font-weight: 600; flex: 1; }
-/* Player badges (under the name; list in src/badges.js): tag or icon + text, and an optional extra part */
+/* Player badges (under the name; list in src/modules/badges.js): tag or icon + text, and an optional extra part */
 .badges { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }
 .badge { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; font-size: 14px; font-weight: 600; line-height: 1; }
 .badge-main, .badge-extra { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; color: var(--text); text-decoration: none; }
