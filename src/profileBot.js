@@ -37,7 +37,7 @@ function buildMessage(playerId, cc, { avatar = null, withButton = true } = {}) {
   const top = list.slice(0, 5);
   const points = list.reduce((a, r) => a + r.points, 0);
   const wrs = list.filter((r) => r.world_rank === 1).length;
-  const podiums = list.filter((r) => r.world_rank <= 3).length;
+  const top10 = list.filter((r) => r.world_rank <= 10).length;
   const ranking = store.playerRanking({ cc, limit: 100000 });
   const rank = ranking.findIndex((r) => r.player_id === p.id) + 1;
 
@@ -73,7 +73,7 @@ function buildMessage(playerId, cc, { avatar = null, withButton = true } = {}) {
       { name: 'Ranking', value: rank ? `**#${rank}** of ${num(ranking.length)}` : '—', inline: true },
       { name: 'Tracks', value: `**${list.length}**/96`, inline: true },
       { name: 'Records', value: `${wrs ? `${E.medal(1)} ` : ''}**${wrs}**`, inline: true },
-      { name: 'Top 3', value: `**${podiums}** track${podiums === 1 ? '' : 's'}`, inline: true },
+      { name: 'Top 10', value: `**${top10}** track${top10 === 1 ? '' : 's'}`, inline: true },
     ],
     footer: withButton ? 'The class button works for 5 minutes' : 'mk8dxtimes.com',
   });
