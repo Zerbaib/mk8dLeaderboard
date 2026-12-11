@@ -1,0 +1,4 @@
+{
+  "//": "The files of this folder are ES modules (also for Node, which imports js/shared/render on the server)",
+  "type": "module"
+}

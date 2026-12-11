@@ -19,7 +19,9 @@ router.use((req, res, next) => {
 // Cache: versioned files (?v=...) for a year, the other static files for a day
 router.use((req, res, next) => {
   if (req.method === 'GET' && !/^\/(fonts|flags|uploads)\//.test(req.path) && /\.(js|css|webp|png|jpe?g|avif|svg|ico|woff2)$/.test(req.path)) {
-    res.set('Cache-Control', req.query.v ? 'public, max-age=31536000, immutable' : 'public, max-age=86400');
+    // Browser code asked for without a version (old browser without import maps): always checked, never out of date
+    const plain = req.path.startsWith('/js/') ? 'no-cache' : 'public, max-age=86400';
+    res.set('Cache-Control', req.query.v ? 'public, max-age=31536000, immutable' : plain);
   }
   next();
 });

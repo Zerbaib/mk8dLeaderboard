@@ -1,0 +1,126 @@
+// Player page: records, badges, progression
+import { esc, fmt, gap } from '../core.js';
+
+export default function playerPages(ctx) {
+  const { tr, regionName, countryName, trackName, shortDate, suffix, num, crumb, url, flag, ccToggle, trackById,
+    comboCell, proofCell, shareBtn, empty, trackImage, secs, progressChart } = ctx;
+
+  const times = (n) => (n > 1 ? ` (×${n})` : '');
+  const nTracks = (n) => tr(`${n} track${n > 1 ? 's' : ''}`, `${n} circuit${n > 1 ? 's' : ''}`);
+  const BADGE_TITLES = {
+    mkc: () => [tr('MKCentral profile', 'Profil MKCentral'), tr('Team on MKCentral', 'Équipe sur MKCentral')],
+    wr: (b) => [tr(`World record holder: ${nTracks(b.count)}`, `Détient le record du monde : ${nTracks(b.count)}`)],
+    top10: (b) => [tr(`World top 10: ${nTracks(b.count)}`, `Top 10 mondial : ${nTracks(b.count)}`)],
+    rr: (b) => [tr(`Regional record (${regionName(b.region)}): ${nTracks(b.count)}`, `Record régional (${regionName(b.region)}) : ${nTracks(b.count)}`)],
+    nr: (b) => [tr(`National record (${countryName(b.country)}): ${nTracks(b.count)}`, `Record national (${countryName(b.country)}) : ${nTracks(b.count)}`)],
+    exwr: (b) => [tr(`Former world record holder: ${nTracks(b.count)}`, `Ancien détenteur du record du monde : ${nTracks(b.count)}`)],
+    totw: (b) => [tr(`Track of the Week winner${times(b.count)}`, `Vainqueur du circuit de la semaine${times(b.count)}`)],
+    boc: (b) => [tr(`Battle of Countries winner${times(b.count)}`, `Vainqueur de la bataille des pays${times(b.count)}`)],
+    progress: (b) => [tr(`Biggest Progress winner${times(b.count)}`, `Vainqueur de la plus grosse progression${times(b.count)}`)],
+  };
+  // Hover details of a badge: one row per record / contest won ("#2 · Rainbow Road 150cc" + its date), newest first
+  const CONTEST_NAMES = {
+    totw: tr('Track of the Week', 'Circuit de la semaine'),
+    boc: tr('Battle of Countries', 'Bataille des pays'),
+    progress: tr('Biggest Progress', 'Plus grosse progression'),
+  };
+  const MAX_DETAILS = 12;
+  function badgeDetails(b) {
+    const list = (b.details || []).slice().reverse(); // newest first
+    const lines = list.slice(0, MAX_DETAILS).map((d) => ({
+      what: [d.n ? `#${d.n}` : '', d.track_id ? `${trackName(d.track_id)}${d.cc ? ` ${d.cc}cc` : ''}` : ''].filter(Boolean).join(' · ')
+        || CONTEST_NAMES[b.id] || b.name,
+      when: d.at ? shortDate(d.at) : '',
+    }));
+    if (list.length > MAX_DETAILS) lines.push({ what: tr(`+ ${list.length - MAX_DETAILS} more`, `+ ${list.length - MAX_DETAILS} autres`), when: '' });
+    return lines;
+  }
+  // A badge: its tag, then its text (MKC name, country / region) and its count (×2, ×3...), as a link when it has one;
+  // an optional extra part (e.g. the MKC team). Hover (or tap): a bubble with its title and details.
+  function badge(b) {
+    const [title = b.name, extraTitle = ''] = BADGE_TITLES[b.id] ? BADGE_TITLES[b.id](b) : [];
+    const link = (href, cls, tip, inner) => {
+      const [head, ...rows] = tip;
+      const bubble = `<span class="badge-tip" role="tooltip"><b>${esc(head)}</b>${rows.map((r) => `<span class="badge-tip-row"><span>${esc(r.what)}</span>${
+        r.when ? `<time>${esc(r.when)}</time>` : ''}</span>`).join('')}</span>`;
+      const aria = [head, ...rows.map((r) => [r.what, r.when].filter(Boolean).join(', '))].join(' – ');
+      return href
+        ? `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(aria)}">${inner}${bubble}</a>`
+        : `<span class="${cls}" tabindex="0" aria-label="${esc(aria)}">${inner}${bubble}</span>`;
+    };
+    const tag = `<span class="badge-tag" style="--badge-c:${/^#[0-9a-f]{3,8}$/i.test(b.color || '') ? b.color : 'var(--text)'}" aria-label="${esc(b.name)}"><span>${esc(b.tag)}</span></span>`;
+    const label = [b.text || (b.country ? countryName(b.country) : '') || (b.region ? regionName(b.region) : ''), b.count > 1 ? `×${b.count}` : '']
+      .filter(Boolean).join(' ');
+    return `<span class="badge" data-badge="${esc(b.id)}">${link(b.url, 'badge-main', [title, ...badgeDetails(b)], `${tag}${label ? `<span class="badge-label">${esc(label)}</span>` : ''}`)}${
+      b.extra ? link(b.extra.url, 'badge-extra', [extraTitle], `${b.extra.tag ? `<b>${esc(b.extra.tag)}</b>` : ''}<span class="badge-label">${esc(b.extra.text)}</span>`) : ''}</span>`;
+  }
+  const badgesRow = (list) => (list && list.length ? `<div class="badges">${list.map(badge).join('')}</div>` : '');
+
+  function player(route, { player: p, records, history = [], badges = [] }) {
+    const { cc } = route;
+    const list = records.filter((r) => r.cc === cc);
+    const pts = list.reduce((a, r) => a + r.points, 0);
+    const wrs = list.filter((r) => r.world_rank === 1).length;
+    const allWrs = records.filter((r) => r.world_rank === 1).length;
+    return {
+      title: tr(`${p.name} – Mario Kart 8 Deluxe ${cc}cc Times & Records${suffix}`, `${p.name} – Temps et records Mario Kart 8 Deluxe en ${cc}cc${suffix}`),
+      description: tr(`${p.name} (${countryName(p.country)}) on the Mario Kart 8 Deluxe time trial leaderboard: ${list.length} track${list.length === 1 ? '' : 's'} in ${cc}cc, ${wrs} record${wrs === 1 ? '' : 's'}, ${num(pts)} points.`,
+        `${p.name} (${countryName(p.country)}) au classement contre-la-montre de Mario Kart 8 Deluxe : ${list.length} circuit${list.length > 1 ? 's' : ''} en ${cc}cc, ${wrs} record${wrs > 1 ? 's' : ''}, ${num(pts)} points.`),
+      crumbs: [crumb(tr('Players', 'Joueurs'), url.players(cc)), crumb(p.name, url.player(p.name, cc))],
+      jsonLd: [{
+        '@context': 'https://schema.org', '@type': 'ProfilePage', dateCreated: `${p.created_at.replace(' ', 'T')}Z`,
+        mainEntity: {
+          '@type': 'Person', name: p.name, nationality: { '@type': 'Country', name: countryName(p.country) },
+          description: tr(`Mario Kart 8 Deluxe time trial player – ${allWrs} record${allWrs === 1 ? '' : 's'}`, `Joueur contre-la-montre Mario Kart 8 Deluxe – ${allWrs} record${allWrs > 1 ? 's' : ''}`),
+        },
+      }],
+      html: `
+  <div class="page-head"><div class="profile-head">
+      ${p.avatar ? `<img class="avatar avatar-img" src="${esc(p.avatar)}" alt="${esc(p.name)}" width="64" height="64" data-player="${p.id}">` : `<div class="avatar" aria-hidden="true">${esc(p.name[0].toUpperCase())}</div>`}
+      <div><h1>${esc(p.name)}</h1><p>${flag(p.country)}${esc(countryName(p.country))} · ${esc(regionName(p.region))}</p>${badgesRow(badges)}</div>
+    </div>${ccToggle(cc, (c) => url.player(p.name, c))}</div>
+  <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
+    <div class="card stat"><b>${num(pts)}</b><span>${tr(`${cc}cc points`, `points en ${cc}cc`)}</span></div>
+    <div class="card stat"><b>${list.length}/96</b><span>${tr('tracks played', 'circuits joués')}</span></div>
+    <div class="card stat"><b>${wrs}</b><span>records</span></div>
+  </div>
+  ${list.length ? `<div class="card table-wrap"><table>
+    <thead><tr><th>${tr('Track', 'Circuit')}</th><th class="hide-sm">Combo</th><th class="num">${tr('Time', 'Temps')}</th><th class="num">${tr('Rank', 'Rang')}</th><th class="num hide-sm">${tr('Gap to record', 'Écart au record')}</th><th class="num">Points</th><th>${tr('Proof', 'Preuve')}</th></tr></thead>
+    <tbody>${list.map((r) => `<tr>
+      <td><a class="player-link" href="${url.track(r.track_id, cc)}">${esc(trackById[r.track_id]?.name)}</a></td>
+      <td class="hide-sm">${comboCell(r)}</td>
+      <td class="num time">${fmt(r.time_ms)}</td>
+      <td class="num">${r.world_rank === 1 ? '<span class="pill pill-wr">🏆 Record</span>' : `${r.world_rank}/${r.total}`}</td>
+      <td class="num gap hide-sm">${gap(r.time_ms, r.wr_ms) || '—'}</td>
+      <td class="num">${num(r.points)}</td>
+      <td class="proof-cell">${proofCell(r)}${shareBtn(r)}</td></tr>`).join('')}</tbody></table></div>`
+  : empty(tr(`No ${cc}cc times`, `Aucun temps en ${cc}cc`), tr('This player has no approved time in this class yet.', 'Ce joueur n’a pas encore de temps validé dans cette cylindrée.'))}
+  ${progression(p, list, history.filter((h) => h.cc === cc), cc)}`,
+    };
+  }
+
+  // Personal progression: tracks where the player improved their time at least once
+  function progression(p, list, history, cc) {
+    const byTrack = {};
+    history.forEach((h) => { (byTrack[h.track_id] = byTrack[h.track_id] || []).push(h); });
+    // Personal bests only (each time that beat the previous best)
+    const pbs = (id) => { const st = []; (byTrack[id] || []).forEach((h) => { if (!st.length || h.time_ms < st[st.length - 1].time_ms) st.push(h); }); return st; };
+    const tracksWithProgress = list.map((r) => r.track_id).filter((id) => pbs(id).length >= 2);
+    if (!tracksWithProgress.length) return '';
+    return `<h2 class="section-title">${tr(`${esc(p.name)}'s progression`, `Progression de ${esc(p.name)}`)}</h2>
+  <div class="progress-list">${tracksWithProgress.map((id, i) => {
+      const steps = pbs(id);
+      const gain = steps[0].time_ms - steps[steps.length - 1].time_ms;
+      const t = trackById[id];
+      return `<details class="card progress"${i === 0 ? ' open' : ''}><summary>${t ? trackImage(t, 'tp-thumb') : ''}<span class="progress-name">${esc(t?.name || id)}</span>
+        <span class="muted small">${tr(`${steps.length} personal best${steps.length > 1 ? 's' : ''}`, `${steps.length} record${steps.length > 1 ? 's' : ''} perso`)}</span><span class="gap">${gain ? `−${secs(gain)}` : ''}</span></summary>
+        ${progressChart(steps, tr(`${p.name}'s personal bests on ${t?.name || id} ${cc}cc`, `Records personnels de ${p.name} sur ${t?.name || id} ${cc}cc`))}
+        <div class="table-wrap"><table><tbody>${steps.slice().reverse().map((h, j, arr) => `<tr><td class="muted">${shortDate(h.date)}</td>
+          <td class="num time">${fmt(h.time_ms)}</td><td class="num gap">${j < arr.length - 1 ? `−${secs(arr[j + 1].time_ms - h.time_ms)}` : tr('First time', 'Premier temps')}</td></tr>`).join('')}</tbody></table></div>
+      </details>`;
+    }).join('')}</div>`;
+  }
+
+
+  return { times, nTracks, BADGE_TITLES, CONTEST_NAMES, MAX_DETAILS, badgeDetails, badge, badgesRow, player, progression };
+}

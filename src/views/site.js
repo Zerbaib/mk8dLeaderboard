@@ -22,7 +22,17 @@ const scanTrackImages = () => {
 };
 scanTrackImages();
 setInterval(scanTrackImages, 2 * 60 * 1000).unref();
-const pages = createPages(META);
-require('../discord/embeds').setPageImageResolver((p) => { const i = p.indexOf('?'); return i < 0 ? pages.ogUrl(p) : pages.ogUrl(p.slice(0, i), p.slice(i)); });
 
-module.exports = { META, pages, LEGAL };
+// pages: the page renderer, ready once init() is done (server.js waits for it before loading the routes)
+const site = {
+  META,
+  LEGAL,
+  pages: null,
+  async init() {
+    const pages = await createPages(META);
+    site.pages = pages;
+    require('../discord/embeds').setPageImageResolver((p) => { const i = p.indexOf('?'); return i < 0 ? pages.ogUrl(p) : pages.ogUrl(p.slice(0, i), p.slice(i)); });
+  },
+};
+
+module.exports = site;
