@@ -98,6 +98,7 @@ function mount(app) {
       const session = store.createSession({ id: me.id, name: me.username, avatar: me.avatar });
       setCookie(res, COOKIE, session.id, session.maxAge);
       await require('./mkc').ensure(me.id); // MKCentral profile (badge, pre-filled name and country), 3 s max
+      await require('./avatars').refreshDiscord(me.id, me.avatar).catch(() => {}); // profile picture = Discord avatar: follows it
       res.redirect(safeNext(next));
     } catch (e) {
       console.error('[auth] Discord login failed:', e.message);
@@ -119,7 +120,9 @@ function mount(app) {
     const info = store.accountInfo(req.user.discord_id);
     res.json({
       user: { id: req.user.discord_id, name: req.user.discord_name, avatar: avatarUrl(req.user) },
-      player: info.player && { id: info.player.id, name: info.player.name, country: info.player.country },
+      player: info.player && { id: info.player.id, name: info.player.name, country: info.player.country,
+        avatar: require('./avatars').url(info.player), avatarSource: String(info.player.avatar_source || '').split(':')[0] || null },
+      discordAvatar: Boolean(req.user.discord_avatar),
       submissions: info.submissions,
       renameAt: info.renameAt,
       renameDays: store.RENAME_COOLDOWN_DAYS,
@@ -192,6 +195,44 @@ function mount(app) {
     reply(res, store.setSubmissionCombo(req.user.discord_id, Number(b.id), combo));
   });
 
+  // Profile picture: the Discord avatar, an uploaded image (raw body, max 8 MB) or none
+  const avatars = require('./avatars');
+  const needPlayer = (req, res) => {
+    const player = store.accountPlayer(req.user.discord_id);
+    if (!player) res.status(400).json({ error: 'Create your player profile first.' });
+    return player;
+  };
+  const replyAvatar = (res, r) => (r.error ? res.status(400).json({ error: r.error }) : res.json(r));
+  app.post('/api/account/avatar/discord', guard, async (req, res) => {
+    const player = needPlayer(req, res); if (!player) return;
+    replyAvatar(res, await avatars.fromDiscord(player.id, req.user.discord_id, req.user.discord_avatar));
+  });
+  const rawImage = require('express').raw({ type: 'image/*', limit: '8mb' });
+  const readImage = (req, res, next) => rawImage(req, res, (err) => (err ? res.status(400).json({ error: err.type === 'entity.too.large' ? 'Image too large (max 8 MB).' : 'Please choose an image.' }) : next()));
+  app.post('/api/account/avatar/mkc', guard, async (req, res) => {
+    const player = needPlayer(req, res); if (!player) return;
+    replyAvatar(res, await avatars.fromMkc(player.id, req.user.discord_id));
+  });
+  app.post('/api/account/avatar/upload', guard, readImage, async (req, res) => {
+    const player = needPlayer(req, res); if (!player) return;
+    if (!Buffer.isBuffer(req.body)) return res.status(400).json({ error: 'Please choose an image.' });
+    const r = await avatars.save(player.id, req.body, 'upload');
+    if (!r.error) console.log(`[avatars] ${player.name} uploaded a profile picture.`);
+    replyAvatar(res, r);
+  });
+  app.post('/api/account/avatar/remove', guard, (req, res) => {
+    const player = needPlayer(req, res); if (!player) return;
+    replyAvatar(res, avatars.remove(player.id));
+  });
+  // Moderation: an admin removes the picture of any player (from the player page)
+  app.post('/api/admin/player/:id/avatar/remove', (req, res) => {
+    if (!isAdmin(req.user)) return res.status(404).json({ error: 'Not found' });
+    if (!sameOrigin(req)) return res.status(403).json({ error: 'Forbidden' });
+    avatars.remove(Number(req.params.id));
+    console.log(`[avatars] Picture of player #${Number(req.params.id)} removed by ${req.user.discord_name}`);
+    res.json({ ok: true });
+  });
+
   app.post('/api/account/delete', guard, (req, res) => {
     const player = store.accountPlayer(req.user.discord_id);
     const expected = player ? player.name : req.user.discord_name;
@@ -200,6 +241,7 @@ function mount(app) {
     }
     require('./privateBoards').removeAllOf(req.user.discord_id);
     require('./mkc').forget(req.user.discord_id);
+    if (player) fs.unlink(require('./avatars').file(player.id), () => {}); // profile picture
     const { deleted, files } = store.deleteAccount(req.user.discord_id);
     discord.syncMember(req.user.discord_id); // removes the roles
     files.forEach((f) => fs.unlink(path.join(UPLOAD_DIR, path.basename(f)), () => {}));

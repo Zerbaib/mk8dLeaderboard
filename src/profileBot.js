@@ -4,6 +4,7 @@ const {
   SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags,
 } = require('discord.js');
 const store = require('./db');
+const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
 const E = require('./embeds');
 const { COUNTRY_BY_CODE, REGION_BY_ID } = require('./countries');
 
@@ -81,7 +82,8 @@ function buildMessage(playerId, cc, { avatar = null, withButton = true, authorId
     url,
     description: lines.join('\n'),
     color: E.COLORS.brand,
-    thumbnail: avatar,
+    // profile picture chosen on the site (src/avatars.js), else the Discord avatar
+    thumbnail: p.avatar ? `${PUBLIC_URL}${p.avatar}` : avatar,
     image: list.length ? E.pageImage(playerPath(p.name, cc)) : null,
     fields: [
       { name: 'Points', value: `${E.cc(cc)} **${num(points)}**`, inline: true },
