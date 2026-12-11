@@ -617,38 +617,56 @@ function scheduleRoleSync() {
   setInterval(check, 60 * 60 * 1000).unref();
 }
 
-// Badge emojis (src/badges.js): created from the badge icons when the server doesn't have them yet
+// Badge emojis (src/badges.js): created from the badge files, one or several per badge (BADGE_EMOJIS=split|single).
+// kv badge_emoji_<name> = "<emoji id>:<file version>" of each emoji the bot made: replaced when the file changes,
+// removed when the badge doesn't use it any more (e.g. TOTW after switching to TOTW_1 + TOTW_2).
 async function ensureBadgeEmojis() {
   try {
     const guild = await getGuild();
-    const list = await guild.emojis.fetch();
+    const list = [...(await guild.emojis.fetch()).values()];
     const badges = require('./badges');
+    const made = (name) => { const [id, version] = String(store.kvGet(`badge_emoji_${name}`) || '').split(':'); return { id, version }; };
+    const isOurs = async (e, name) => e.id === made(name).id || (await e.fetchAuthor().catch(() => null))?.id === client.user.id;
+    const find = (name) => list.find((e) => e.name.toLowerCase() === name.toLowerCase());
+
+    // Emojis the bot made that no badge uses now: removed first (frees their slots)
+    const wanted = new Set(badges.BADGES.flatMap((b) => badges.emojis(b).map((e) => e.name.toLowerCase())));
     for (const b of badges.BADGES) {
-      if (!b.emoji) continue;
-      // "<emoji id>:<icon version>" of the emoji the bot made: replaced when the icon changes
-      const [madeId, madeVersion] = String(store.kvGet(`badge_emoji_${b.id}`) || '').split(':');
-      const existing = [...list.values()].find((e) => e.name.toLowerCase() === b.emoji.toLowerCase());
-      if (existing) {
-        // ours: the one we recorded, or one the bot uploaded before versions were recorded
-        const ours = existing.id === madeId || (await existing.fetchAuthor().catch(() => null))?.id === client.user.id;
-        if (!ours) continue;
-        if (existing.id === madeId && madeVersion === badges.iconVersion(b)) {
-          // up to date: only the name is fixed (exact badge name, e.g. an old "mkc" becomes "MKC")
-          if (existing.name !== b.emoji) {
-            const old = existing.name;
-            await existing.setName(b.emoji, `MK8DX Times: ${b.name} badge`);
-            console.log(`[discord] Emoji :${old}: renamed :${b.emoji}:`);
-          }
-          continue;
+      for (const name of badges.emojiNames(b)) {
+        if (wanted.has(name.toLowerCase())) continue;
+        const e = find(name);
+        if (e && (await isOurs(e, name))) {
+          await e.delete(`MK8DX Times: ${b.name} badge emoji not used any more`);
+          list.splice(list.indexOf(e), 1);
+          console.log(`[discord] Emoji :${e.name}: removed (not used by the ${b.name} badge any more)`);
         }
+        if (made(name).id) store.kvSet(`badge_emoji_${name}`, '');
       }
-      if (existing) await existing.delete(`MK8DX Times: new ${b.name} badge icon`);
-      const emoji = await guild.emojis.create({ attachment: badges.iconFile(b), name: b.emoji, reason: `MK8DX Times: ${b.name} badge` });
-      store.kvSet(`badge_emoji_${b.id}`, `${emoji.id}:${badges.iconVersion(b)}`);
-      console.log(`[discord] Emoji :${b.emoji}: ${existing ? 'updated' : 'created'} for the ${b.name} badge`);
+    }
+
+    for (const b of badges.BADGES) {
+      for (const { name, file, version } of badges.emojis(b)) {
+        const existing = find(name);
+        if (existing) {
+          if (!(await isOurs(existing, name))) continue; // someone else's emoji of that name: left alone
+          if (existing.id === made(name).id && made(name).version === version) {
+            // up to date: only the name is fixed (exact badge name, e.g. an old "mkc" becomes "MKC")
+            if (existing.name !== name) {
+              const old = existing.name;
+              await existing.setName(name, `MK8DX Times: ${b.name} badge`);
+              console.log(`[discord] Emoji :${old}: renamed :${name}:`);
+            }
+            continue;
+          }
+          await existing.delete(`MK8DX Times: new ${b.name} badge emoji`);
+        }
+        const emoji = await guild.emojis.create({ attachment: file, name, reason: `MK8DX Times: ${b.name} badge` });
+        store.kvSet(`badge_emoji_${name}`, `${emoji.id}:${version}`);
+        console.log(`[discord] Emoji :${name}: ${existing ? 'updated' : 'created'} for the ${b.name} badge`);
+      }
     }
   } catch (e) {
-    console.warn(`[discord] Badge emojis not created (the bot needs "Manage Expressions"): ${e.message}`);
+    console.warn(`[discord] Badge emojis not created (the bot needs "Manage Expressions" and free emoji slots): ${e.message}`);
   }
 }
 

@@ -139,6 +139,7 @@ All settings are in `.env` (template: `.env.example`). Only `PUBLIC_URL` and the
 | `RATE_LIMIT` | `10` | Submissions per IP every 10 min |
 | `LOW_DISK_WARNING_MB` | `500` | Hourly log warning under this free space |
 | `UPDATE_LOG` | `/var/log/mk8dxtimes-update.log` | Log of the update script, read by `/admin` |
+| `BADGE_EMOJIS` | `split` | Discord emojis of the badges: `split` (long tags cut into several emojis, as big as the text) or `single` (one emoji per badge, long tags on two lines). See [Badges](#badges) |
 | `MKCENTRAL` | `on` | `off` disables the MKCentral badges and lookups |
 | `MKCENTRAL_MAX_PER_HOUR` | `60` | Max requests to MKCentral per hour |
 | `THEME` | *(auto)* | Force a theme: `default`, `christmas`. Empty = seasonal themes by date |
@@ -282,17 +283,17 @@ with an outline in the badge's colour), an optional text, a count (×2, ×3...) 
 team), with no pill around them. A player shows every badge they have. Hovering a badge (or tapping it on a phone)
 opens a bubble listing what it was won with: the contests (`#2`, track, date) or the tracks (12 newest, then "+ N more").
 
-| Badge | Emoji | Shown when | Count |
+| Badge | Emojis (`split`) | Shown when | Count |
 |---|---|---|---|
-| **MKC** (green) | `:MKC:` | The player's Discord account has a visible MKCentral profile | — |
-| **WR** (gold) | `:WR:` | The player holds a world record (150cc and 200cc together) | Records held |
-| **TOP 10** (blue) | `:TOP10:` | The player is in the world top 10 of a track | Tracks in the top 10 |
+| **MKC** (green) | `:MKC_1:` `:MKC_2:` | The player's Discord account has a visible MKCentral profile | — |
+| **WR** (gold) | `:WR_1:` `:WR_2:` | The player holds a world record (150cc and 200cc together) | Records held |
+| **TOP 10** (blue) | `:TOP10_1:` `:TOP10_2:` | The player is in the world top 10 of a track | Tracks in the top 10 |
 | **RR** (purple) | `:RR:` | Best time of the player's region on a track (not for the "Other" region) | Regional records |
 | **NR** (red) | `:NR:` | Best time of the player's country on a track | National records |
-| **EX-WR** (grey) | `:EX_WR:` | One of the player's times was the world record when it was approved, and they lost it since | Records lost |
-| **TOTW** (orange) | `:TOTW:` | Won a Track of the Week (every winning place when there are several) | Wins |
-| **BOC** (teal) | `:BOC:` | Scored points for the winning country of a Battle of Countries | Wins |
-| **PROGRESS** (pink) | `:PROGRESS:` | Won a Biggest Progress | Wins |
+| **EX-WR** (grey) | `:EX_WR_1:` `:EX_WR_2:` | One of the player's times was the world record when it was approved, and they lost it since | Records lost |
+| **TOTW** (orange) | `:TOTW_1:` `:TOTW_2:` | Won a Track of the Week (every winning place when there are several) | Wins |
+| **BOC** (teal) | `:BOC_1:` `:BOC_2:` | Scored points for the winning country of a Battle of Countries | Wins |
+| **PROGRESS** (pink) | `:PROGRESS_1:` to `_3:` | Won a Biggest Progress | Wins |
 
 - **Records badges** (WR, TOP 10, RR, NR, EX-WR) are live: they follow the leaderboards.
 - **Contest badges** (TOTW, BOC, PROGRESS) are given when the results are drawn and **kept for good** (table
@@ -300,15 +301,23 @@ opens a bubble listing what it was won with: the contests (`#2`, track, date) or
   badges existed gave theirs at the first start (winners only: for a past Battle of Countries, only its top
   contributor was stored). Invites contests give no badge. Deleting a player deletes their badges.
 
-**Adding a badge:** an entry in `BADGES` in `src/badges.js` (its `get()` returns the text/link for a player, or `null`)
-and its tooltip in `BADGE_TITLES` in `public/render.js`. Its look is either a text tag (`tag` + `color`, drawn in CSS)
-or an image `icon`. `public/badges/<id>.png` is its Discord emoji; for a text tag, draw it with
-`node scripts/badge-icon.js <TAG> "<#colour>" public/badges/<id>.png`.
+**Adding a badge:** an entry in `BADGES` in `src/badges.js` (its `get()` returns the data for a player, or `null`),
+its emojis with `node scripts/badge-icon.js <id>` (or no argument to redraw them all), and its tooltip in
+`BADGE_TITLES` in `public/render.js`.
 
-On Discord, the bot creates the server emojis (named exactly like the badge, needs **Manage Expressions**; 9 emoji
-slots) and replaces one when its icon file changes, or renames it when its name changes; an emoji of the same name that
-the bot didn't upload is left alone. Without it, `/profil` shows the badge's `fallback` emoji. In `/profil`, the MKC
-badge has its own line and the others share one line (`:WR: ×3 · :RR: Europe ×5 · :TOTW: ×2`).
+**Discord emojis.** Discord shows emojis in a small square (22px in a message), where a long tag would be tiny. Each
+badge is drawn two ways in `public/badges/`, and `BADGE_EMOJIS` chooses:
+
+| `BADGE_EMOJIS` | Files | Emojis | In `/profil` |
+|---|---|---|---|
+| `split` (default) | `<id>-1.png`, `<id>-2.png`... | The tag at the size of the text, cut into squares put side by side (cuts between letters): `TOTW_1` + `TOTW_2`, `PROGRESS_1` to `_3`; `RR` and `NR` fit in one (`:RR:`). 17 emoji slots | Exactly like a word |
+| `single` | `<id>.png` | The whole tag in one square, long tags on two lines (`TOP/10`, `PRO/GRESS`); named exactly like the badge. 9 slots | Smaller |
+
+The bot (needs **Manage Expressions**) uploads the emojis, replaces one when its file changes, renames one when its
+name changes, and removes the ones it made that the badges don't use any more (switching `BADGE_EMOJIS` cleans up by
+itself after a restart); an emoji of the same name that the bot didn't upload is left alone. In `/profil` each badge
+has its own line (its emojis, then its text and count, e.g. `:TOTW_1::TOTW_2: ×2`), so Discord never wraps a tag;
+without the emojis, it shows the badge's `fallback` emoji. `<id>.png` is also the MKC role icon.
 
 ### MKCentral badge
 

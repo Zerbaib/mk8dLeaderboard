@@ -1,12 +1,15 @@
 // Player badges: shown under the name on the player page and in the /profil command.
 //
 // Look: a text tag (`tag` + `color`): slanted racing letters, white with an outline in the colour, drawn in CSS.
-// public/badges/<id>.png is the same tag as a Discord emoji (named `emoji`, the exact name of the badge), made with
-//   node scripts/badge-icon.js "<TAG>" "<#colour>" public/badges/<id>.png
-// The bot uploads it to the server (and replaces it when the file changes).
+// On Discord the tag is a server emoji, drawn by `node scripts/badge-icon.js` into public/badges/ two ways:
+//   split (default)       <id>-1.png, <id>-2.png...: the tag at the size of the text, cut into squares put side by
+//                         side; emojis named <EMOJI>_1, <EMOJI>_2... (or <EMOJI> when the tag fits in one square)
+//   single                <id>.png: the whole tag in one square, long tags on two lines (`lines`); emoji <EMOJI>
+// BADGE_EMOJIS=single|split chooses; the bot uploads the emojis (and replaces them when the files change).
 //
 // To add a badge: its entry below (order = display order) with `get` returning its data for a player, or null when
-// the player doesn't have it, its emoji file, and its tooltip in BADGE_TITLES in public/render.js (English + French).
+// the player doesn't have it, then `node scripts/badge-icon.js <id>`, and its tooltip in BADGE_TITLES in
+// public/render.js (English + French).
 //
 // Data a badge can return: { count, country, region, text, url, extra: { tag, text, url }, details }
 //   count              shown as x2, x3... when above 1
@@ -38,7 +41,7 @@ const BADGES = [
     get: ({ records }) => some(records.filter((r) => r.world_rank === 1).map(rec)),
   },
   {
-    id: 'top10', name: 'Top 10 holder', tag: 'TOP 10', color: '#1f6fd1', emoji: 'TOP10', fallback: '🔟',
+    id: 'top10', name: 'Top 10 holder', tag: 'TOP 10', lines: 'TOP|10', color: '#1f6fd1', emoji: 'TOP10', fallback: '🔟',
     get: ({ records }) => some(records.filter((r) => r.world_rank <= 10).map(rec)),
   },
   {
@@ -56,7 +59,7 @@ const BADGES = [
   },
   {
     // Held the world record on a track (record history) and lost it since
-    id: 'exwr', name: 'Former world record holder', tag: 'EX-WR', color: '#6b7280', emoji: 'EX_WR', fallback: '🕰️',
+    id: 'exwr', name: 'Former world record holder', tag: 'EX-WR', lines: 'EX|WR', color: '#6b7280', emoji: 'EX_WR', fallback: '🕰️',
     get: ({ records, heldWrs = [] }) => {
       const now = new Set(records.filter((r) => r.world_rank === 1).map((r) => `${r.track_id}:${r.cc}`));
       return some(heldWrs.filter((h) => !now.has(`${h.track_id}:${h.cc}`)).map(rec));
@@ -64,7 +67,7 @@ const BADGES = [
   },
   // ----- Contests (given when the results are drawn, kept for good: src/events.js) -----
   {
-    id: 'totw', name: 'Track of the Week winner', tag: 'TOTW', color: '#e8590c', emoji: 'TOTW', fallback: '🏁',
+    id: 'totw', name: 'Track of the Week winner', tag: 'TOTW', lines: 'TO|TW', color: '#e8590c', emoji: 'TOTW', fallback: '🏁',
     get: ({ awards = {} }) => some(awards.totw || []),
   },
   {
@@ -72,17 +75,36 @@ const BADGES = [
     get: ({ awards = {} }) => some(awards.boc || []),
   },
   {
-    id: 'progress', name: 'Biggest Progress winner', tag: 'PROGRESS', color: '#c2255c', emoji: 'PROGRESS', fallback: '📈',
+    id: 'progress', name: 'Biggest Progress winner', tag: 'PROGRESS', lines: 'PRO|GRESS', color: '#c2255c', emoji: 'PROGRESS', fallback: '📈',
     get: ({ awards = {} }) => some(awards.progress || []),
   },
 ];
 
 const iconPath = (b) => `/badges/${b.id}.png`;
+const hash = (file) => {
+  try { return crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex').slice(0, 8); } catch { return '1'; }
+};
 // Version of the emoji files: the bot replaces an emoji when its file changes
 const versions = {};
-for (const b of BADGES) {
-  try { versions[b.id] = crypto.createHash('sha1').update(fs.readFileSync(path.join(PUBLIC, iconPath(b)))).digest('hex').slice(0, 8); } catch { versions[b.id] = '1'; }
+for (const b of BADGES) versions[b.id] = hash(path.join(PUBLIC, iconPath(b)));
+
+// Discord emojis of a badge: [{ name, file, version }], in the order they are written
+const SPLIT = (process.env.BADGE_EMOJIS || 'split').toLowerCase() !== 'single';
+const emojiCache = {};
+function emojis(b) {
+  if (!b.emoji) return [];
+  if (emojiCache[b.id]) return emojiCache[b.id];
+  let list = [];
+  if (SPLIT) {
+    const files = [];
+    for (let i = 1; fs.existsSync(path.join(PUBLIC, 'badges', `${b.id}-${i}.png`)); i++) files.push(path.join(PUBLIC, 'badges', `${b.id}-${i}.png`));
+    list = files.map((file, i) => ({ name: files.length > 1 ? `${b.emoji}_${i + 1}` : b.emoji, file, version: hash(file) }));
+  }
+  if (!list.length) list = [{ name: b.emoji, file: path.join(PUBLIC, iconPath(b)), version: versions[b.id] }];
+  return (emojiCache[b.id] = list);
 }
+// Every emoji name a badge may have used (both ways), to remove the ones the bot made that are not used any more
+const emojiNames = (b) => (b.emoji ? [b.emoji, ...Array.from({ length: 9 }, (_, i) => `${b.emoji}_${i + 1}`)] : []);
 
 // Badges of a player. ctx: { player, records, mkc, heldWrs, awards }
 function forPlayer(ctx) {
@@ -91,13 +113,14 @@ function forPlayer(ctx) {
     let data = null;
     try { data = b.get(ctx); } catch { data = null; }
     if (!data) continue;
-    out.push({ id: b.id, name: b.name, tag: b.tag, color: b.color, icon: `${iconPath(b)}?v=${versions[b.id]}`, emoji: b.emoji, fallback: b.fallback, ...data });
+    out.push({ id: b.id, name: b.name, tag: b.tag, color: b.color, icon: `${iconPath(b)}?v=${versions[b.id]}`,
+      emoji: b.emoji, emojis: emojis(b).map((e) => e.name), fallback: b.fallback, ...data });
   }
   return out;
 }
 
-// Emoji file on disk (Discord emoji, MKC role icon) and its version
+// Whole-tag file on disk (MKC role icon) and its version
 const iconFile = (b) => path.join(PUBLIC, iconPath(b));
 const iconVersion = (b) => versions[b.id];
 
-module.exports = { BADGES, forPlayer, iconFile, iconVersion };
+module.exports = { BADGES, forPlayer, iconFile, iconVersion, emojis, emojiNames };
