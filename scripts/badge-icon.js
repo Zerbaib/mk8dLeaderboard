@@ -7,7 +7,7 @@
 //   public/badges/<id>.png        the whole tag in one square, long tags on two lines (`lines`, e.g. "TOP|10");
 //                                 also the MKC role icon. Used with BADGE_EMOJIS=single
 //   public/badges/<id>-<n>.png    the tag at the size of the text, cut into squares put side by side in the
-//                                 message (TOTW -> 2 emojis). Used with BADGE_EMOJIS=split (default)
+//                                 message (TOTW -> 2 emojis), starting at the left. Used with BADGE_EMOJIS=split (default)
 const fs = require('fs');
 const path = require('path');
 const og = require('../src/og');
@@ -54,29 +54,15 @@ async function single(b) {
     .png({ compressionLevel: 9 }).toBuffer();
 }
 
-// Tag at the size of the text, cut into squares. The word is shifted so that the cuts fall between letters
-// (where there is no white fill), since Discord leaves a thin space between two emojis.
+// Tag at the size of the text, cut into squares put side by side (Discord shows them with no space between).
+// Every tag starts at the same place (left of the first square), so that the badges line up in /profil.
+const LEFT = 2;
 async function parts(b) {
   const w = await word(b.tag, b.color);
   const scaled = await sharp(w.data).resize({ height: LETTER_H }).toBuffer({ resolveWithObject: true });
-  const ww = scaled.info.width;
-  const n = Math.max(1, Math.ceil((ww + 4) / S));
+  const n = Math.max(1, Math.ceil((scaled.info.width + LEFT + 2) / S));
   const W = n * S;
-  const raw = await sharp(scaled.data).ensureAlpha().raw().toBuffer();
-  const white = new Array(ww).fill(0);
-  for (let x = 0; x < ww; x++) {
-    for (let y = 0; y < LETTER_H; y++) {
-      const i = (y * ww + x) * 4;
-      if (raw[i + 3] > 40 && Math.min(raw[i], raw[i + 1], raw[i + 2]) > 170) white[x] += 1;
-    }
-  }
-  const cost = (left) => {
-    let c = 0;
-    for (let k = 1; k < n; k++) for (let d = -2; d <= 1; d++) c += white[k * S - left + d] || 0;
-    return c * 100 + Math.abs(left - (W - ww) / 2); // fewest white pixels cut, then as centred as possible
-  };
-  let left = Math.round((W - ww) / 2);
-  for (let l = 2; l <= W - ww - 2; l++) if (cost(l) < cost(left)) left = l;
+  const left = LEFT;
   const full = await empty(W, S).composite([{ input: scaled.data, left, top: Math.round((S - LETTER_H) / 2) }]).png().toBuffer();
   const out = [];
   for (let i = 0; i < n; i++) out.push(await sharp(full).extract({ left: i * S, top: 0, width: S, height: S }).png({ compressionLevel: 9 }).toBuffer());
