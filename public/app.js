@@ -1355,17 +1355,28 @@ async function loadUpdateLog() {
   else if (!route.redirect) bind(route);
 }());
 
-// Badge bubbles (render.js): kept inside the screen when the badge is near its right edge
-document.addEventListener('mouseover', placeBadgeTip);
-document.addEventListener('focusin', placeBadgeTip);
-function placeBadgeTip(ev) {
-  const host = ev.target.closest && ev.target.closest('.badge-main, .badge-extra');
+// Badge bubbles (render.js): fixed on the screen, under the badge (above it when there is no room), never outside
+// the screen. Hidden until placed; follow the badge when the page scrolls.
+let badgeHost = null;
+document.addEventListener('mouseover', (ev) => placeBadgeTip(ev.target));
+document.addEventListener('focusin', (ev) => placeBadgeTip(ev.target));
+window.addEventListener('scroll', () => badgeHost && placeBadgeTip(badgeHost), { passive: true });
+window.addEventListener('resize', () => badgeHost && placeBadgeTip(badgeHost));
+function placeBadgeTip(target) {
+  const host = target && target.closest && target.closest('.badge-main, .badge-extra');
   const tip = host && host.querySelector('.badge-tip');
   if (!tip) return;
-  tip.style.left = '0px';
-  requestAnimationFrame(() => {
-    const r = tip.getBoundingClientRect();
-    const over = r.right - (document.documentElement.clientWidth - 16);
-    if (over > 0) tip.style.left = `${-Math.min(over, r.left - 16)}px`;
-  });
+  badgeHost = host;
+  if (getComputedStyle(tip).display === 'none') { tip.classList.remove('placed'); return; }
+  const M = 12;
+  const vw = document.documentElement.clientWidth;
+  const vh = window.innerHeight;
+  const b = host.getBoundingClientRect();
+  const { width, height } = tip.getBoundingClientRect();
+  const left = Math.max(M, Math.min(b.left, vw - M - width));
+  const below = b.bottom + 8;
+  const top = below + height > vh - M && b.top - 8 - height >= M ? b.top - 8 - height : below;
+  tip.style.left = `${Math.round(left)}px`;
+  tip.style.top = `${Math.round(top)}px`;
+  tip.classList.add('placed');
 }
