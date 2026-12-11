@@ -230,7 +230,8 @@ Members listed in `ADMIN_DISCORD_IDS` can also use the admin commands.
 - Verified role: given at once. Other roles: at every sync (`ROLE_SYNC_HOURS`) and when a member joins.
 - Members without an account lose the roles at the next sync. Bots are never touched.
 - **MKC** role: created by the bot at startup (ID kept in `kv`), MKCentral green `#246F4A`, no permission, not
-  mentionable, placed just above the verified role. Its settings are enforced at every start. Given as soon as an
+  mentionable, not shown as its own group in the member list (settings put back at every
+  start), placed just above the verified role. Its settings are enforced at every start. Given as soon as an
   MKCentral profile is found, removed when it disappears. Not available in `/manual-role`. On servers that can show
   role icons (boost level 2), the MKC badge is set as the role icon (updated when it changes).
 
