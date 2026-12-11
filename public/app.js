@@ -45,6 +45,8 @@ function loadMe() {
     .then((m) => { me = m; updateAccountLink(); return m; });
   return mePromise;
 }
+// Person icon: shown instead of the name on small phones when there is no avatar
+const ACCOUNT_ICO = '<svg class="account-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 function updateAccountLink() {
   const a = document.getElementById('accountLink');
   if (!a) return;
@@ -52,19 +54,20 @@ function updateAccountLink() {
   if (me.isAdmin && !adminLink) {
     adminLink = document.createElement('a');
     adminLink.id = 'adminLink'; adminLink.href = '/admin'; adminLink.dataset.nav = 'admin'; adminLink.textContent = 'Admin';
-    document.getElementById('nav').appendChild(adminLink);
+    const nav = document.getElementById('nav');
+    nav.insertBefore(adminLink, document.getElementById('navLang')); // before the language link (menu on phones)
   } else if (!me.isAdmin && adminLink) {
     adminLink.remove();
   }
   if (me.user) {
     const label = me.player ? me.player.name : me.user.name;
-    a.innerHTML = `${me.user.avatar ? `<img src="${esc(me.user.avatar)}" alt="" width="28" height="28">` : ''}<span>${esc(label)}</span>`;
+    a.innerHTML = `${me.user.avatar ? `<img src="${esc(me.user.avatar)}" alt="" width="28" height="28">` : ''}${ACCOUNT_ICO}<span>${esc(label)}</span>`;
     a.classList.add('logged');
     a.setAttribute('aria-label', tr('My account', 'Mon compte'));
   } else {
-    a.textContent = tr('Log in', 'Connexion');
+    a.innerHTML = `${ACCOUNT_ICO}<span>${tr('Log in', 'Connexion')}</span>`;
     a.classList.remove('logged');
-    a.removeAttribute('aria-label');
+    a.setAttribute('aria-label', tr('Log in', 'Connexion'));
   }
 }
 async function postJson(href, body) {
@@ -98,10 +101,12 @@ function updateLangLinks() {
   const sw = document.getElementById('langSwitch');
   const href = path(other) + location.search.replace(/[?&]new=1/, '');
   if (sw) sw.setAttribute('href', href);
+  document.getElementById('navLang')?.setAttribute('href', href);
   document.querySelector('.lang-footer')?.setAttribute('href', href);
   ['en', 'fr', 'x-default'].forEach((l) => setMeta(`link[rel="alternate"][hreflang="${l}"]`, 'href', `${meta.legal.siteUrl}${path(l === 'x-default' ? 'en' : l)}`));
 }
 function updateNav(route) {
+  closeMenu();
   const section = { track: 'tracks', player: 'players', event: 'events', eventRules: 'events' }[route.view] || route.view;
   document.querySelectorAll('[data-nav]').forEach((a) => {
     const on = a.dataset.nav === section;
@@ -109,6 +114,37 @@ function updateNav(route) {
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 }
+
+// ---------- Menu (phones): three-bar button that drops the links down ----------
+function closeMenu() {
+  const bar = document.querySelector('.topbar');
+  if (!bar || !bar.classList.contains('menu-open')) return;
+  bar.classList.remove('menu-open');
+  document.getElementById('navToggle')?.setAttribute('aria-expanded', 'false');
+}
+(function initMenu() {
+  const btn = document.getElementById('navToggle');
+  const bar = document.querySelector('.topbar');
+  if (!btn || !bar) return;
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = !bar.classList.contains('menu-open');
+    bar.classList.toggle('menu-open', open);
+    btn.setAttribute('aria-expanded', String(open));
+  });
+  // Language switch inside the menu, for small phones (the one in the bar is hidden there)
+  const sw = document.getElementById('langSwitch');
+  if (sw && !document.getElementById('navLang')) {
+    const l = document.createElement('a');
+    l.id = 'navLang'; l.className = 'nav-lang'; l.href = sw.getAttribute('href'); l.hreflang = sw.hreflang; l.lang = sw.lang;
+    l.textContent = LANG === 'fr' ? '🌐 English version' : '🌐 Version française';
+    document.getElementById('nav')?.appendChild(l);
+  }
+  document.getElementById('nav')?.addEventListener('click', (e) => { if (e.target.closest('a')) closeMenu(); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.topbar')) closeMenu(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && bar.classList.contains('menu-open')) { closeMenu(); btn.focus(); } });
+  window.matchMedia('(min-width: 1141px)').addEventListener('change', (m) => { if (m.matches) closeMenu(); });
+})();
 
 // ---------- Navigation ----------
 function navigate(href, { replace = false } = {}) {
