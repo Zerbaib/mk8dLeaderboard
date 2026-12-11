@@ -8,6 +8,7 @@
     "dev": "node --watch src/server.js",
     "seed": "node scripts/dev/seed.js",
     "delete-player": "node scripts/admin/delete-player.js",
+    "set-combo": "node scripts/admin/set-combo.js",
     "import-wrs": "node scripts/admin/import-mkwrs.js",
     "test-webhook": "node scripts/dev/test-webhook.js",
     "download-track-images": "node scripts/assets/download-track-images.js",
