@@ -1,6 +1,7 @@
 // Social preview images (Open Graph, 1200x630) generated for each page: track record, player stats, contest...
 // Shown by Discord, Reddit, X, WhatsApp... when a link is shared. Needs the optional "sharp" package;
 // without it, the site keeps using the static public/og-image.png.
+const THEME = require('./theme');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -135,9 +136,10 @@ function cut(t, max) {
   return s.length <= max ? s : `${s.slice(0, max).replace(/\s+\S*$/, '')}…`;
 }
 
-// Bump when the drawing changes, so social networks fetch the new images (their cache follows the URL)
+// Bump when the drawing changes, so social networks fetch the new images (their cache follows the URL).
+// The theme colours are part of the hash: a new palette gives new URLs on its own.
 const LAYOUT_VERSION = 7;
-const hash = (spec) => crypto.createHash('sha1').update(JSON.stringify([LAYOUT_VERSION, spec])).digest('hex').slice(0, 10);
+const hash = (spec) => crypto.createHash('sha1').update(JSON.stringify([LAYOUT_VERSION, THEME, spec])).digest('hex').slice(0, 10);
 
 // Text layer (Pango markup) rendered with the site's fonts
 // Emojis with their modifiers (skin tone, variation, zero-width joiner sequences); the spaces stay in the text font
@@ -203,24 +205,24 @@ async function render(spec) {
   const img = spec.image && path.join(ROOT, 'public', decodeURIComponent(spec.image.split('?')[0]));
   if (img && fs.existsSync(img)) {
     base = sharp(await sharp(img).resize(W, H, { fit: 'cover' }).blur(2).toBuffer());
-    layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#06181d" stop-opacity=".96"/><stop offset=".65" stop-color="#06181d" stop-opacity=".82"/><stop offset="1" stop-color="#06181d" stop-opacity=".45"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#g)"/></svg>`) });
+    layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="${THEME.bg}" stop-opacity=".96"/><stop offset=".65" stop-color="${THEME.bg}" stop-opacity=".82"/><stop offset="1" stop-color="${THEME.bg}" stop-opacity=".45"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#g)"/></svg>`) });
   } else {
     base = sharp(Buffer.from(`<svg width="${W}" height="${H}"><defs>
-      <radialGradient id="a" cx=".1" cy="-.1" r=".9"><stop offset="0" stop-color="#e5352b" stop-opacity=".35"/><stop offset="1" stop-color="#e5352b" stop-opacity="0"/></radialGradient>
-      <radialGradient id="b" cx="1" cy="0" r=".8"><stop offset="0" stop-color="#ffc928" stop-opacity=".18"/><stop offset="1" stop-color="#ffc928" stop-opacity="0"/></radialGradient></defs>
-      <rect width="${W}" height="${H}" fill="#06181d"/><rect width="${W}" height="${H}" fill="url(#a)"/><rect width="${W}" height="${H}" fill="url(#b)"/></svg>`));
+      <radialGradient id="a" cx=".1" cy="-.1" r=".9"><stop offset="0" stop-color="${THEME['glow-1']}" stop-opacity=".35"/><stop offset="1" stop-color="${THEME['glow-1']}" stop-opacity="0"/></radialGradient>
+      <radialGradient id="b" cx="1" cy="0" r=".8"><stop offset="0" stop-color="${THEME['glow-2']}" stop-opacity=".18"/><stop offset="1" stop-color="${THEME['glow-2']}" stop-opacity="0"/></radialGradient></defs>
+      <rect width="${W}" height="${H}" fill="${THEME.bg}"/><rect width="${W}" height="${H}" fill="url(#a)"/><rect width="${W}" height="${H}" fill="url(#b)"/></svg>`));
   }
   // Chequered strip at the bottom, like the site's header
   const cells = Array.from({ length: 2 * (W / 15) }, (_, i) => { const x = (i % (W / 15)) * 15; const y = Math.floor(i / (W / 15)) * 15;
-    return (x / 15 + y / 15) % 2 ? '' : `<rect x="${x}" y="${H - 30 + y}" width="15" height="15" fill="#eefbfa" fill-opacity=".85"/>`; }).join('');
-  layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><rect y="${H - 30}" width="${W}" height="30" fill="#06181d"/>${cells}</svg>`) });
+    return (x / 15 + y / 15) % 2 ? '' : `<rect x="${x}" y="${H - 30 + y}" width="15" height="15" fill="${THEME.text}" fill-opacity=".85"/>`; }).join('');
+  layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><rect y="${H - 30}" width="${W}" height="30" fill="${THEME.bg}"/>${cells}</svg>`) });
 
   // Logo + site name
   const logo = path.join(ROOT, 'public', 'logo.png');
   if (fs.existsSync(logo)) layers.push({ input: await sharp(logo).resize(72, 72, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(), left: 64, top: 52 });
-  const brand = await text('<span foreground="#eefbfa">MK8DX</span><span foreground="#ffc928">Times</span>', { font: 'Russo One', fontfile: FONT_TITLE, size: 38 });
+  const brand = await text('<span foreground="' + THEME.text + '">MK8DX</span><span foreground="' + THEME.yellow + '">Times</span>', { font: 'Russo One', fontfile: FONT_TITLE, size: 38 });
   layers.push({ input: brand.data, left: 150, top: 88 - Math.round(brand.info.height / 2) });
-  const domain = await text('<span foreground="#8db3b7">mk8dxtimes.com</span>', { font: 'Inter', fontfile: FONT_TEXT, size: 26 });
+  const domain = await text('<span foreground="' + THEME.muted + '">mk8dxtimes.com</span>', { font: 'Inter', fontfile: FONT_TEXT, size: 26 });
   layers.push({ input: domain.data, left: W - 64 - domain.info.width, top: 88 - Math.round(domain.info.height / 2) });
 
   let y = 190;
@@ -228,7 +230,7 @@ async function render(spec) {
   // Player initial in a circle
   let textLeft = left;
   if (spec.initial) {
-    layers.push({ input: Buffer.from(`<svg width="150" height="150"><defs><linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e5352b"/><stop offset="1" stop-color="#ff8a00"/></linearGradient></defs><circle cx="75" cy="75" r="72" fill="url(#c)"/></svg>`), left, top: y });
+    layers.push({ input: Buffer.from(`<svg width="150" height="150"><defs><linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${THEME.red}"/><stop offset="1" stop-color="#ff8a00"/></linearGradient></defs><circle cx="75" cy="75" r="72" fill="url(#c)"/></svg>`), left, top: y });
     const ini = await text(`<span foreground="#ffffff">${xml(spec.initial)}</span>`, { font: 'Russo One', fontfile: FONT_TITLE, size: 80 });
     layers.push({ input: ini.data, left: left + 75 - Math.round(ini.info.width / 2), top: y + 75 - Math.round(ini.info.height / 2) });
     textLeft = left + 180;
@@ -238,10 +240,10 @@ async function render(spec) {
     // Icon before the kicker: the real emoji, or drawn when the server has no emoji font
     const icon = spec.kickerIcon === 'lock' && !EMOJI_FONT ? 34 : 0;
     const kicker = `${spec.kickerIcon === 'lock' && EMOJI_FONT ? '🔒 ' : ''}${spec.kicker.toUpperCase()}`;
-    const k = await text(`<span foreground="#ffc928">${xml(kicker)}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 26, width: maxW - icon });
+    const k = await text(`<span foreground="${THEME.yellow}">${xml(kicker)}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 26, width: maxW - icon });
     if (icon) {
-      const lock = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="28" viewBox="0 0 24 28"><path d="M6 12V8a6 6 0 0 1 12 0v4" fill="none" stroke="#ffc928" stroke-width="3.2"/>'
-        + '<rect x="1.5" y="11.5" width="21" height="15" rx="3.5" fill="#ffc928"/><circle cx="12" cy="18.2" r="2.4" fill="#0f1220"/><rect x="10.9" y="19" width="2.2" height="4.5" rx="1" fill="#0f1220"/></svg>';
+      const lock = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="28" viewBox="0 0 24 28"><path d="M6 12V8a6 6 0 0 1 12 0v4" fill="none" stroke="' + THEME.yellow + '" stroke-width="3.2"/>'
+        + '<rect x="1.5" y="11.5" width="21" height="15" rx="3.5" fill="' + THEME.yellow + '"/><circle cx="12" cy="18.2" r="2.4" fill="' + THEME.bg + '"/><rect x="10.9" y="19" width="2.2" height="4.5" rx="1" fill="' + THEME.bg + '"/></svg>';
       // Centred on the capital letters of the first line
       const { flagTop, textTop } = await alignFlag(y, 28, 'Inter', FONT_TEXT, 26);
       layers.push({ input: Buffer.from(lock), left: textLeft, top: flagTop });
@@ -253,7 +255,7 @@ async function render(spec) {
   const title = await text(`<span foreground="#ffffff">${xml(spec.title)}</span>`, { font: 'Russo One', fontfile: FONT_TITLE, size, width: maxW });
   layers.push({ input: title.data, left: textLeft, top: y }); y += title.info.height + 22;
   if (spec.big) {
-    const big = await text(`<span foreground="#ffc928">${xml(spec.big)}</span>`, { font: 'Russo One', fontfile: FONT_TITLE, size: 64, width: maxW });
+    const big = await text(`<span foreground="${THEME.yellow}">${xml(spec.big)}</span>`, { font: 'Russo One', fontfile: FONT_TITLE, size: 64, width: maxW });
     layers.push({ input: big.data, left: textLeft, top: y }); y += big.info.height + 18;
   }
   let lineLeft = textLeft;
@@ -265,7 +267,7 @@ async function render(spec) {
   }
   for (const [i, line] of (spec.lines || []).filter(Boolean).entries()) {
     if (y > H - 110) break;
-    const l = await text(`<span foreground="${i === 0 ? '#eefbfa' : '#8db3b7'}">${xml(line)}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 32, width: W - (i === 0 ? lineLeft : textLeft) - 64 });
+    const l = await text(`<span foreground="${i === 0 ? THEME.text : THEME.muted}">${xml(line)}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 32, width: W - (i === 0 ? lineLeft : textLeft) - 64 });
     layers.push({ input: l.data, left: i === 0 ? lineLeft : textLeft, top: y }); y += l.info.height + 10;
     // The next lines start well below the flag, which is taller than the text next to it
     if (i === 0 && flagBottom) y = Math.max(y, flagBottom + 16);
