@@ -39,6 +39,19 @@ a.badge-main:hover .badge-label, a.badge-extra:hover .badge-label { text-decorat
   /* outline all around the letters (works in every browser, unlike text-stroke) */
   text-shadow: 2.0px 0px 0 var(--badge-c), 1.73px 1.0px 0 var(--badge-c), 1.0px 1.73px 0 var(--badge-c), 0px 2.0px 0 var(--badge-c), -1.0px 1.73px 0 var(--badge-c), -1.73px 1.0px 0 var(--badge-c), -2.0px 0px 0 var(--badge-c), -1.73px -1.0px 0 var(--badge-c), -1.0px -1.73px 0 var(--badge-c), 0px -2.0px 0 var(--badge-c), 1.0px -1.73px 0 var(--badge-c), 1.73px -1.0px 0 var(--badge-c); }
 .badge-tag span { display: block; transform: skewX(-12deg); }
+/* Count (×2, ×3...): combo counter of a racing game, stuck on the corner of the tag. Gold metal letters (gloss on the top
+   half, fine diagonal grain), dark outline drawn by a copy of the text behind (::before, from data-n) */
+.badge-combo { position: relative; isolation: isolate; flex: none; align-self: flex-end; margin: 0 2px -7px -15px; z-index: 1;
+  font: 400 15px/1 var(--font-title); letter-spacing: .02em; transform: rotate(-8deg) skewX(-12deg); pointer-events: none; }
+.badge-combo > span, .badge-combo::before { display: block; padding: 1px 2px; }
+.badge-combo > span { color: transparent; -webkit-background-clip: text; background-clip: text;
+  background: repeating-linear-gradient(115deg, rgba(255,255,255,0) 0 3px, rgba(255,255,255,.22) 3px 4px),
+    linear-gradient(180deg, #fffbe0 0%, #ffe45c 38%, #ffb800 52%, #ff8a00 78%, #ffb13b 100%);
+  -webkit-background-clip: text; background-clip: text; }
+.badge-combo::before { content: attr(data-n); position: absolute; inset: 0; z-index: -1; color: #2a1600;
+  text-shadow: 2px 0 0 #2a1600, -2px 0 0 #2a1600, 0 2px 0 #2a1600, 0 -2px 0 #2a1600, 1.5px 1.5px 0 #2a1600, -1.5px 1.5px 0 #2a1600,
+    1.5px -1.5px 0 #2a1600, -1.5px -1.5px 0 #2a1600, 2px 3px 0 rgba(0,0,0,.45); }
+.badge-combo + .badge-label { margin-left: -2px; }
 /* Bubble on hover / tap: title of the badge, then what it was won with (contests, tracks, dates) */
 /* Fixed (placed by js/app/badges.js under the badge, inside the screen): it can never widen the page on a phone */
 .badge-tip { position: fixed; z-index: 60; top: 0; left: 0; visibility: hidden; pointer-events: none; display: none; flex-direction: column; gap: 4px;

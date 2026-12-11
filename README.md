@@ -293,8 +293,10 @@ After each run of the [update script](#update-script), the bot posts an embed in
 ### Badges
 
 Badges show under the player's name on the player page and in `/profil`: a tag in slanted racing letters (white
-with an outline in the badge's colour), an optional text, a count (×2, ×3...) and an optional extra part (e.g. the MKC
-team), with no pill around them. A player shows every badge they have. Hovering a badge (or tapping it on a phone)
+with an outline in the badge's colour), an optional text, a count and an optional extra part (e.g. the MKC
+team), with no pill around them. The count (×2, ×3...) is drawn like a racing game combo counter, stuck on the corner
+of the tag: gold metal letters with a gloss and a fine grain, dark outline, tilted (`.badge-combo`, CSS only; plain
+`×2` text in `/profil`). A player shows every badge they have. Hovering a badge (or tapping it on a phone)
 opens a bubble listing what it was won with: the contests (`#2`, track, date) or the tracks (12 newest, then "+ N more").
 
 | Badge | Emojis (`split`) | Shown when | Count |

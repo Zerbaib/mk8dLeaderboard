@@ -54,9 +54,10 @@ export default function playerPages(ctx) {
         : `<span class="${cls}" tabindex="0" aria-label="${esc(aria)}">${inner}${bubble}</span>`;
     };
     const tag = `<span class="badge-tag" style="--badge-c:${/^#[0-9a-f]{3,8}$/i.test(b.color || '') ? b.color : 'var(--text)'}" aria-label="${esc(b.name)}"><span>${esc(b.tag)}</span></span>`;
-    const label = [b.text || (b.country ? countryName(b.country) : '') || (b.region ? regionName(b.region) : ''), b.count > 1 ? `×${b.count}` : '']
-      .filter(Boolean).join(' ');
-    return `<span class="badge" data-badge="${esc(b.id)}">${link(b.url, 'badge-main', [title, ...badgeDetails(b)], `${tag}${label ? `<span class="badge-label">${esc(label)}</span>` : ''}`)}${
+    const label = b.text || (b.country ? countryName(b.country) : '') || (b.region ? regionName(b.region) : '');
+    // Count (×2, ×3...): a game-like combo counter stuck to the tag (gloss + outline layer drawn from data-n in CSS)
+    const combo = b.count > 1 ? `<span class="badge-combo" data-n="×${b.count}" aria-label="×${b.count}"><span aria-hidden="true">×${b.count}</span></span>` : '';
+    return `<span class="badge" data-badge="${esc(b.id)}">${link(b.url, 'badge-main', [title, ...badgeDetails(b)], `${tag}${combo}${label ? `<span class="badge-label">${esc(label)}</span>` : ''}`)}${
       b.extra ? link(b.extra.url, 'badge-extra', [extraTitle], `${b.extra.tag ? `<b>${esc(b.extra.tag)}</b>` : ''}<span class="badge-label">${esc(b.extra.text)}</span>`) : ''}</span>`;
   }
   const badgesRow = (list) => (list && list.length ? `<div class="badges">${list.map(badge).join('')}</div>` : '');
