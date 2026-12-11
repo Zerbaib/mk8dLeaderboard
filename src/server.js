@@ -155,6 +155,13 @@ app.get('/api/share/:id', (req, res) => {
   res.json({ id: s.id, name: s.name, country: s.country, track_id: s.track_id, cc: s.cc, time: store.formatTime(s.time_ms),
     rank: s.rank, total: s.total, tied: s.tied, gap: s.time_ms - s.wr_ms, image: shareImage.enabled });
 });
+// ---------- Contests: what the submit form needs (/submit?event=<id>) ----------
+app.get('/api/events/:id', (req, res) => {
+  const e = require('./events').getEvent(Number(req.params.id));
+  if (!e || e.status === 'cancelled') return res.status(404).json({ error: 'This contest does not exist.' });
+  res.set('Cache-Control', 'no-store').json({ id: e.id, type: e.type, title: e.title, track_id: e.track_id, cc: e.cc, status: e.status, ends_at: e.ends_at,
+    emoji: require('./events').TYPES[e.type].emoji, label: require('./events').TYPES[e.type].label });
+});
 // ---------- Private leaderboards ----------
 app.get('/api/private/:code', (req, res) => {
   const b = privateBoards.byCode(req.params.code);

@@ -36,7 +36,7 @@
     player: (name, cc) => withQuery(`${P}/player/${encodeURIComponent(String(name).toLowerCase())}`, { cc: ccParam(cc) }),
     countries: (cc) => withQuery(`${P}/countries`, { cc: ccParam(cc) }),
     regions: (cc) => withQuery(`${P}/regions`, { cc: ccParam(cc) }),
-    submit: (track, privateCode) => withQuery(`${P}/submit`, { track, private: privateCode }),
+    submit: (track, privateCode, event) => withQuery(`${P}/submit`, { track, private: privateCode, event }),
     private: (code) => (code ? `${P}/private/${encodeURIComponent(code)}` : `${P}/private`),
   });
   const LANGS = ['en', 'fr'];
@@ -183,7 +183,8 @@
       if (n === 2 && p0 === 'player' && p1) return { view: 'player', name: p1, cc };
       if (n === 1 && p0 === 'countries') return { view: 'countries', cc };
       if (n === 1 && p0 === 'regions') return { view: 'regions', cc };
-      if (n === 1 && p0 === 'submit') return { view: 'submit', track: trackById[q.get('track')] ? q.get('track') : '', fresh: q.has('new'), private: privateCode(q.get('private')) };
+      if (n === 1 && p0 === 'submit') return { view: 'submit', track: trackById[q.get('track')] ? q.get('track') : '', fresh: q.has('new'), private: privateCode(q.get('private')),
+        event: /^\d{1,9}$/.test(q.get('event') || '') ? Number(q.get('event')) : null };
       if (n === 1 && p0 === 'private') return { view: 'privateHome' };
       if (n === 2 && p0 === 'private' && privateCode(p1)) {
         // One address per leaderboard: the code in capitals
@@ -630,14 +631,21 @@
     function submit(route, data, extra = {}) {
       const saved = extra.saved || {};
       const account = extra.account || null;
-      // Time sent through the link of a running private leaderboard: its track and engine class are fixed
+      // Time sent through the link of a running private leaderboard, or of a running Track of the Week:
+      // its track and engine class are fixed
       const board = extra.board && extra.board.status === 'running' ? extra.board : null;
-      const cc = board ? board.cc : saved.cc === 200 ? 200 : 150;
-      const lockedTrack = board && trackById[board.track_id];
+      const ev = extra.event && extra.event.status === 'running' ? extra.event : null;
+      const fixed = board || (ev && ev.type === 'track' && trackById[ev.track_id] ? ev : null);
+      const cc = fixed ? fixed.cc : saved.cc === 200 ? 200 : 150;
+      const lockedTrack = fixed && trackById[fixed.track_id];
+      const backTo = board ? url.submit(board.track_id, board.code) : ev ? url.submit('', '', ev.id) : h('/submit');
+      const context = board ? `<p>🔒 ${tr('Private leaderboard', 'Classement privé')} <a class="player-link" href="${url.private(board.code)}">${esc(board.title)}</a></p>`
+        : ev ? `<p>${esc(ev.emoji || '🏆')} ${tr('Contest', 'Concours')} <a class="player-link" href="${h(`/events/${ev.id}`)}">${esc(eventTitle(ev))}</a>${ev.type === 'track' ? ''
+          : ` · ${tr('every track counts', 'tous les circuits comptent')}`} · ${tr('until', 'jusqu’au')} ${esc(utc(ev.ends_at))}</p>` : '';
       const identity = account
         ? `<div class="notice account-notice">${tr('Submitting as', 'Envoi en tant que')} ${flag(account.country)}<b>${esc(account.name)}</b> (${esc(countryName(account.country))}).
             ${tr('Your time goes straight to the moderators, no <code>/verif</code> needed.', 'Ton temps part directement aux modérateurs, pas besoin de <code>/verif</code>.')} <a href="${h('/account')}">${tr('Change on your account page', 'Modifier sur ta page compte')}</a></div>`
-        : `<div class="notice login-hint">${DISCORD_ICON}<span><a href="/auth/discord?next=${encodeURIComponent(board ? url.submit(board.track_id, board.code) : h('/submit'))}">${tr('Log in with Discord', 'Connecte-toi avec Discord')}</a> ${tr('to skip the <code>/verif</code> step on every submission.', 'pour éviter l’étape <code>/verif</code> à chaque envoi.')}</span></div>
+        : `<div class="notice login-hint">${DISCORD_ICON}<span><a href="/auth/discord?next=${encodeURIComponent(backTo)}">${tr('Log in with Discord', 'Connecte-toi avec Discord')}</a> ${tr('to skip the <code>/verif</code> step on every submission.', 'pour éviter l’étape <code>/verif</code> à chaque envoi.')}</span></div>
       <div class="row">
         <div class="field"><label for="player_name">${tr('Player name', 'Pseudo')}</label><input id="player_name" name="player_name" required maxlength="32" value="${esc(saved.player_name || '')}" placeholder="${tr('Your nickname', 'Ton pseudo')}" autocomplete="nickname"></div>
         <div class="field"><label for="countrySel">${tr('Country', 'Pays')}</label><select id="countrySel" name="country" required>${countryOptions(saved.country || '', tr('Select your country', 'Choisis ton pays'))}</select>
@@ -649,7 +657,7 @@
           'Envoie ton temps contre-la-montre Mario Kart 8 Deluxe (150cc ou 200cc) avec une preuve vidéo ou capture d’écran. Vérifié par nos modérateurs.'),
         crumbs: [crumb(tr('Submit a time', 'Envoyer un temps'), h('/submit'))],
         html: `
-    <div class="page-head"><div><h1>${tr('Submit a time', 'Envoyer un temps')}</h1>${board ? `<p>🔒 ${tr('Private leaderboard', 'Classement privé')} <a class="player-link" href="${url.private(board.code)}">${esc(board.title)}</a></p>` : ''}<p>${account ? tr('A moderator checks your time before it appears on the leaderboard.', 'Un modérateur vérifie ton temps avant qu’il apparaisse au classement.')
+    <div class="page-head"><div><h1>${tr('Submit a time', 'Envoyer un temps')}</h1>${context}<p>${account ? tr('A moderator checks your time before it appears on the leaderboard.', 'Un modérateur vérifie ton temps avant qu’il apparaisse au classement.')
       : tr("After sending, you'll confirm it's you on our Discord server with <code>/verif</code>. A moderator then checks your time before it appears on the leaderboard.",
         'Après l’envoi, tu confirmes que c’est bien toi sur notre serveur Discord avec <code>/verif</code>. Un modérateur vérifie ensuite ton temps avant qu’il apparaisse au classement.')}</p></div></div>
     <form id="form" class="card card-pad form-card" novalidate>
@@ -659,10 +667,10 @@
       <div class="row">
         <div class="field"><label id="trackLabel">${tr('Track', 'Circuit')}</label>${lockedTrack
     ? `<div class="tp-button tp-locked"><span class="tp-current">${trackImage(lockedTrack, 'tp-thumb')}<span>${esc(lockedTrack.name)}</span></span><span aria-hidden="true">🔒</span></div>
-          <input type="hidden" name="track_id" value="${lockedTrack.id}"><input type="hidden" name="private_code" value="${esc(board.code)}">`
+          <input type="hidden" name="track_id" value="${lockedTrack.id}">${board ? `<input type="hidden" name="private_code" value="${esc(board.code)}">` : ''}`
     : trackPicker(route.track)}</div>
         <div class="field"><label>${tr('Engine class', 'Cylindrée')}</label>
-          <div class="seg" id="ccSeg">${(board ? [cc] : [150, 200]).map((c) => `<button type="button" data-v="${c}" class="${cc === c ? 'on' : ''}">${c}cc</button>`).join('')}</div>
+          <div class="seg" id="ccSeg">${(fixed ? [cc] : [150, 200]).map((c) => `<button type="button" data-v="${c}" class="${cc === c ? 'on' : ''}">${c}cc</button>`).join('')}</div>
           <input type="hidden" name="cc" value="${cc}"></div>
       </div>
       <div class="field"><label for="time">${tr('Time', 'Temps')}</label><input id="time" name="time" required placeholder="1:45.123" inputmode="decimal">
@@ -894,12 +902,12 @@
     // ---------- Events (contests) ----------
     const utc = (sql) => `${new Date(`${sql.replace(' ', 'T')}Z`).toLocaleString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
     const EVENT_HOW = fr ? {
-      track: (e) => `Fais ton meilleur temps sur <a href="${url.track(e.track_id, e.cc)}">${esc(trackById[e.track_id]?.name)} ${e.cc}cc</a> et <a href="${url.submit(e.track_id)}">envoie-le</a> pendant le concours. Le meilleur temps validé gagne ; en cas d’égalité, le premier envoyé gagne.`,
+      track: (e) => `Fais ton meilleur temps sur <a href="${url.track(e.track_id, e.cc)}">${esc(trackById[e.track_id]?.name)} ${e.cc}cc</a> et <a href="${url.submit('', '', e.id)}">envoie-le</a> pendant le concours. Le meilleur temps validé gagne ; en cas d’égalité, le premier envoyé gagne.`,
       progress: () => 'Envoie de nouveaux temps et améliore tes records : le joueur qui <b>gagne le plus de points</b> (150cc et 200cc confondus) pendant le concours l’emporte. Il faut au moins un temps validé envoyé pendant le concours.',
       invites: () => 'Invite tes amis sur notre serveur Discord avec <b>ton propre lien d’invitation</b>. Chaque joueur invité qui arrive pendant le concours, lie un compte sur le site et obtient <b>un temps validé</b> compte pour toi.',
       countries: () => 'Chaque point gagné pendant le concours par les joueurs d’un pays compte pour ce pays. Le pays qui <b>gagne le plus de points</b> l’emporte : son <b>meilleur contributeur</b> reçoit le lot et tous ses contributeurs obtiennent le rôle de champion sur Discord.',
     } : {
-      track: (e) => `Set your best time on <a href="${url.track(e.track_id, e.cc)}">${esc(trackById[e.track_id]?.name)} ${e.cc}cc</a> and <a href="${url.submit(e.track_id)}">submit it</a> during the contest. The fastest approved time wins; in case of a tie, the time submitted first wins.`,
+      track: (e) => `Set your best time on <a href="${url.track(e.track_id, e.cc)}">${esc(trackById[e.track_id]?.name)} ${e.cc}cc</a> and <a href="${url.submit('', '', e.id)}">submit it</a> during the contest. The fastest approved time wins; in case of a tie, the time submitted first wins.`,
       progress: () => 'Submit new times and improve your records: the player who <b>gains the most points</b> (150cc and 200cc together) during the contest wins. At least one approved time submitted during the contest is required.',
       invites: () => 'Invite your friends to our Discord server with <b>your own invite link</b>. Each invited player who joins during the contest, links an account on the site and gets <b>an approved time</b> counts for you.',
       countries: () => 'Every point gained during the contest by the players of a country counts for that country. The country that <b>gains the most points</b> wins: its <b>top contributor</b> receives the prize and all its contributors get the champion role on Discord.',
@@ -949,7 +957,8 @@
         crumbs: [crumb(tr('Events', 'Concours'), h('/events')), crumb(eventTitle(e), h(`/events/${e.id}`))],
         html: `
     <div class="page-head"><div><p class="crumbs"><a class="player-link" href="${h('/events')}">← ${tr('Contests', 'Concours')}</a> · ${tr('Contest', 'Concours')} #${e.id}</p>
-      <h1>${e.emoji} ${esc(eventTitle(e))}</h1><p>${STATUS_LABEL[e.status]}</p></div></div>
+      <h1>${e.emoji} ${esc(eventTitle(e))}</h1><p>${STATUS_LABEL[e.status]}</p></div>
+      ${e.status === 'running' && e.type !== 'invites' ? `<div class="page-actions"><a class="btn btn-primary" href="${url.submit('', '', e.id)}">${tr('Submit my time', 'Envoyer mon temps')}</a></div>` : ''}</div>
     <div class="account-grid event-info">
       <section class="card card-pad"><h2 class="card-title">${tr('How to take part', 'Comment participer')}</h2><p>${EVENT_HOW[e.type](e)}</p>
         <p class="muted small">${tr('Free, no purchase needed. You need an account on the site linked to Discord to win.', 'Gratuit, sans obligation d’achat. Il faut un compte sur le site lié à Discord pour gagner.')} <a href="${h('/events/rules')}">${tr('Official rules', 'Règlement officiel')}</a></p></section>
