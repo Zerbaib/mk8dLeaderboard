@@ -1,5 +1,5 @@
 // Downloads the 96 track preview images (in-game course icons, 288x162) from the Super Mario Wiki
-// into public/tracks/, where the site picks them up automatically.
+// into public/img/tracks/, where the site picks them up automatically.
 //
 //   npm run download-track-images            download the missing images
 //   npm run download-track-images -- --force replace the existing ones too
@@ -83,7 +83,7 @@ async function main() {
     }
     await sleep(1000);
   }
-  console.log(`\nDone: ${ok} image(s) downloaded into public/tracks/${sharp ? ' (WebP)' : ' (PNG: install "sharp" to get lighter WebP files)'}.`);
+  console.log(`\nDone: ${ok} image(s) downloaded into public/img/tracks/${sharp ? ' (WebP)' : ' (PNG: install "sharp" to get lighter WebP files)'}.`);
   if (failed.length) console.log(`Failed: ${failed.join(', ')}\nRun the command again to retry the missing ones.`);
   console.log('The site shows them within 2 minutes (no restart needed).');
 }

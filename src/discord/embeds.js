@@ -12,7 +12,7 @@ const COLORS = {
 
 const absolute = (u) => (u && IS_PUBLIC ? (/^https?:\/\//.test(u) ? u : `${PUBLIC_URL}${u}`) : null);
 
-// Public address of the track image (public/tracks/<id>.<ext>), or null
+// Public address of the track image (public/img/tracks/<id>.<ext>), or null
 function trackImage(trackId) {
   if (!trackId) return null;
   const t = { id: trackId };

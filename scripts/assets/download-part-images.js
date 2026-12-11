@@ -1,4 +1,4 @@
-// Downloads the combo part icons (characters, bodies, tires, gliders) from the Super Mario Wiki into public/parts/,
+// Downloads the combo part icons (characters, bodies, tires, gliders) from the Super Mario Wiki into public/img/parts/,
 // where the site picks them up automatically (shown in the combo picker and next to the times).
 //
 //   npm run download-part-images            download the missing images
@@ -63,7 +63,7 @@ async function main() {
     } catch (e) { failed.push(`${p.name} (${e.message})`); }
     await sleep(1000);
   }
-  console.log(`\nDone: ${ok} image(s) downloaded into public/parts/${sharp ? ' (WebP)' : ''}.`);
+  console.log(`\nDone: ${ok} image(s) downloaded into public/img/parts/${sharp ? ' (WebP)' : ''}.`);
   if (failed.length) console.log(`Failed: ${failed.join(', ')}\nRun the command again to retry the missing ones.`);
   console.log('The site shows them within 2 minutes (no restart needed).');
 }

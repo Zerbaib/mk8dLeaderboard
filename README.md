@@ -56,7 +56,7 @@ moderated through a Discord bot. Live at [mk8dxtimes.com](https://mk8dxtimes.com
 | Part | Used |
 |---|---|
 | Runtime | Node.js **≥ 22** |
-| Server | Express 5, server-side rendering (`public/render.js` is shared by the server and the browser) |
+| Server | Express 5, server-side rendering (`public/js/shared/render` is shared by the server and the browser, native ES modules, no build step) |
 | Database | SQLite through `better-sqlite3` (WAL mode), file `data/leaderboard.db` |
 | Uploads | `multer` (disk storage in `uploads/`) |
 | Discord | `discord.js` 14 (bot, slash commands, buttons, DMs), plain webhook for announcements |
@@ -303,10 +303,10 @@ opens a bubble listing what it was won with: the contests (`#2`, track, date) or
 
 **Adding a badge:** an entry in `BADGES` in `src/modules/badges.js` (its `get()` returns the data for a player, or `null`),
 its emojis with `node scripts/assets/badge-icon.js <id>` (or no argument to redraw them all), and its tooltip in
-`BADGE_TITLES` in `public/render.js`.
+`BADGE_TITLES` in `public/js/shared/render/pages/player.js`.
 
 **Discord emojis.** Discord shows emojis in a small square (22px in a message), where a long tag would be tiny. Each
-badge is drawn two ways in `public/badges/`, and `BADGE_EMOJIS` chooses:
+badge is drawn two ways in `public/img/badges/`, and `BADGE_EMOJIS` chooses:
 
 | `BADGE_EMOJIS` | Files | Emojis | In `/profil` |
 |---|---|---|---|
@@ -399,21 +399,23 @@ New records (and ties) are posted with a link to the track page. Each network is
 
 | Image | Source | Details |
 |---|---|---|
-| Track images | `npm run download-track-images` | 96 icons from the Super Mario Wiki → `public/tracks/` (WebP, ~1.4 MB) |
-| Combo parts | `npm run download-part-images` | 129 icons → `public/parts/` (WebP, ~620 KB) |
+| Track images | `npm run download-track-images` | 96 icons from the Super Mario Wiki → `public/img/tracks/` (WebP, ~1.4 MB) |
+| Combo parts | `npm run download-part-images` | 129 icons → `public/img/parts/` (WebP, ~620 KB) |
 | Page previews | `src/images/og.js` → `/og/<page>.png` | 1200×630, made on the fly, cached 1 day |
 | Share images | `src/images/share.js` → `/share/<id>.png?format=post\|story&lang=en\|fr` | 1080×1350 or 1080×1920 |
 
 - Track and part images are **ignored by git** (Nintendo property): copy them to the server. They are picked up within
-  2 min; a placeholder shows when one is missing. Your own images: `public/tracks/<track-id>.webp|jpg|png…`
-  (list in `public/tracks/README.md`).
+  2 min; a placeholder shows when one is missing. Your own images: `public/img/tracks/<track-id>.webp|jpg|png…`
+  (list in `public/img/tracks/README.md`).
+  Images still in the old folders `public/tracks/` and `public/parts/` are copied into `public/img/` at start
+  (the old folders can then be deleted); old image links (`/tracks/…`, `/parts/…`, `/badges/…`) redirect to `/img/`.
 - Emojis in generated images: the colour system font (`fonts-noto-color-emoji`) when it really draws in colour,
   else the bundled one-colour Noto Emoji. The log says which: `[og] Emojis in the images: …`.
 - Discord caches link previews per URL: add `?v=2` to a link to force a new preview.
 
 ## Theme and colours
 
-All the colours live in **one block** at the top of `public/style.css` (`/* ===== 0. Theme */`). The rest of the
+All the colours live in **one block** in `public/css/theme.css` (`/* ===== 0. Theme */`). The rest of the
 stylesheet only uses these variables, so changing a few values re-themes the whole site.
 
 | Variable | Used for |
@@ -432,7 +434,7 @@ stylesheet only uses these variables, so changing a few values re-themes the who
   Discord, X... fetch the new previews by themselves.
 - Other palettes that were tried are listed in a comment in the theme block (graphite, night blue, violet).
 
-**Seasonal themes.** A block `:root[data-theme="<name>"] { ... }` in `style.css` lists only the colours that change
+**Seasonal themes.** A block `:root[data-theme="<name>"] { ... }` in `public/css/themes/<name>.css` lists only the colours that change
 (plus optional decorations scoped to `[data-theme="<name>"]`). The server puts `data-theme` on `<html>` while the season
 lasts; the dates are in `SEASONS` in `src/config/theme.js` (server local time). Images and `theme-color` follow too.
 
@@ -441,7 +443,8 @@ lasts; the dates are in `SEASONS` in `src/config/theme.js` (server local time). 
 | `christmas` | Dec 1, 0:00 → Dec 26, 4:00 (the nightly update) | Fir green, Christmas red and gold, candy-cane stripe, light snow, 🎄 next to the logo |
 
 `THEME=christmas` in `.env` forces a theme (to test it), `THEME=default` turns seasonal themes off.
-- The stylesheet is in numbered sections (base, top bar, buttons and forms, tables, tracks...), listed at the top.
+- The styles are in `public/css/` (theme, seasonal themes, base, components, pages), in numbered sections listed at
+  the top of `theme.css`. The server puts them together in that order and inlines them in every page.
 
 ## Importing world records
 
@@ -502,40 +505,43 @@ points = 1000 × record time ÷ player time        (record holder = 1000)
 
 ## Project structure
 
+No build step: the server is CommonJS (Node 22), the browser code is native ES modules served as they are.
+
 ```
 src/
-  server.js           Express app, submissions, uploads, image routes, HTML pages
-  pages.js            Server-side rendering, sitemap, robots, preview URLs
-  template.html       HTML shell
-  auth.js             Discord login, sessions, account and admin API
-  db.js               SQLite schema, leaderboard and stats queries
-  discord.js          Bot: review buttons, DMs, slash commands, roles, server emojis
-  embeds.js           Shared embed helpers (colours, images, server emojis)
-  events.js           Contests: data and scoring
-  eventsBot.js        Contests: Discord commands, announcements, draws
-  profileBot.js       /profil command (player card, 150cc / 200cc button)
-  privateBoards.js    Private leaderboards
-  webhook.js          Top 10 announcements
-  social.js           Posts on X and Reddit
-  og.js               Page preview images
-  shareImage.js       Share images
-  storage.js          Disk usage, hourly WAL checkpoint
-  updateLog.js        Reads the update script log, starts it from /admin
-  updateNotify.js     Posts the update results in the staff channel
-  tracks.js           96 tracks (English + French names)
-  parts.js            Combo parts
-  countries.js        Countries and regions
-  mkwrs.js            mkwrs.com parser
-  mkc.js              MKCentral profiles (badge, pre-filled account)
-  badges.js           Player badges: list, icons, who gets them
-  theme.js            Site colours read from style.css (for the generated images)
-  trackImages.js      Track image lookup
+  server.js             Starts the site: routes, Discord bot, background jobs
+  config/
+    paths.js            Folders of the project (public, uploads, data…)
+    env.js              PORT and PUBLIC_URL from .env
+    legal.js            Legal information shown on the site (.env)
+    theme.js            Site colours read from public/css (for the generated images), seasonal themes
+  game/                 Mario Kart data: tracks (en + fr), combo parts, countries and regions, track image sources
+  db/                   SQLite: connection (schema, migrations), time, submissions, leaderboards, accounts, roles, admin
+  routes/               Express routes: static files, leaderboards, images, contests, private leaderboards,
+                        submissions, pages (+ auth.js: Discord login, account and admin API; helpers.js)
+  views/
+    template.html       HTML shell
+    pages.js            Server-side rendering, sitemap, robots, preview URLs, script versions (import map)
+    site.js             Data every page needs + the renderer
+    styles.js           Puts public/css together (inlined in the pages)
+  modules/              Features: badges, contests (events), private leaderboards, profile pictures (avatars), MKCentral
+  discord/              Bot: index (start), review (moderator messages, DMs), interactions, commands, roles, emojis,
+                        embeds, events (/event), profile (/profil), updateNotify
+  images/               Generated images: page previews (og), share images, track image lookup
+  integrations/         Record announcements (webhook), X and Reddit (social), mkwrs.com parser
+  ops/                  Disk usage + WAL checkpoint (storage), update log, purge of old submissions
 public/
-  render.js           Page rendering shared by server and browser (en/fr)
-  app.js              Browser: navigation, forms, account, admin
-  style.css           All the styles; theme colours at the top
-scripts/              npm scripts (below) and update.sh
-deploy/               systemd service
+  js/shared/render/     Page rendering shared by the server and the browser (en/fr): core, context, pages/*
+  js/app/               Browser: main (start), nav, router, submit, account, share, cookies, admin, badges
+  css/                  theme.css (colours), themes/ (seasonal), base, components, pages
+  img/                  badges, logos, tracks and parts (the last two: not in git, see Images)
+  favicon.png, logo.png, og-image.png
+scripts/
+  admin/                delete-player, import-mkwrs
+  assets/               badge-icon, download-track-images, download-part-images
+  dev/                  seed, test-webhook, test-social
+  update.sh             Server + site update (see Update script)
+deploy/                 systemd service
 ```
 
 ## Database

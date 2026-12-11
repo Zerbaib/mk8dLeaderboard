@@ -4,9 +4,9 @@
 //   node scripts/assets/badge-icon.js totw     redraws one badge
 //
 // Discord shows emojis in a small square (22px in a message), so each badge is drawn two ways:
-//   public/badges/<id>.png        the whole tag in one square, long tags on two lines (`lines`, e.g. "TOP|10");
+//   public/img/badges/<id>.png        the whole tag in one square, long tags on two lines (`lines`, e.g. "TOP|10");
 //                                 also the MKC role icon. Used with BADGE_EMOJIS=single
-//   public/badges/<id>-<n>.png    the tag at the size of the text, cut into squares put side by side in the
+//   public/img/badges/<id>-<n>.png    the tag at the size of the text, cut into squares put side by side in the
 //                                 message (TOTW -> 2 emojis), starting at the left. Used with BADGE_EMOJIS=split (default)
 const fs = require('fs');
 const path = require('path');
@@ -14,7 +14,7 @@ const paths = require('../../src/config/paths');
 const og = require('../../src/images/og');
 const { BADGES } = require('../../src/modules/badges');
 
-const DIR = path.join(paths.PUBLIC, 'badges');
+const DIR = path.join(paths.IMG, 'badges');
 const S = 128; // emoji square
 const R = 6; // outline width
 const LETTER_H = 64; // height of the letters in the cut emojis (about the size of the message text)
