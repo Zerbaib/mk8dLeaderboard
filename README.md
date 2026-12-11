@@ -410,7 +410,7 @@ The registry API is public but not documented: errors are ignored and the site w
 (English + French, 1080×1350) in the [staff channel](#update-reports): track picture, 150cc/200cc icon, end date, prize,
 how to enter. Ready to share on the social networks. Drawn by `src/images/totwPoster.js` (sharp, no browser).
 The 150cc / 200cc icons (Nintendo artwork, not in git) are downloaded once from the Super Mario Wiki, their yellow
-background removed, and kept in `data/cc-icons/150.png` and `200.png` (a file placed there by hand is used as it is;
+background removed, and kept in `data/cc-icons/150cc.png` and `200cc.png` (a file placed there by hand is used as it is;
 without them, the class is written in text only).
 
 Life cycle: end date → submissions closed → `EVENT_REVIEW_HOURS` later, draw → results posted, a **unique winning code**

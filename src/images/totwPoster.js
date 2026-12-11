@@ -3,7 +3,7 @@
 // (src/discord/events.js), ready to be shared on the social networks.
 //
 // The 150cc / 200cc icons (Nintendo artwork, not in git) are downloaded once from the Super Mario Wiki and their
-// yellow background is removed; they are kept in data/cc-icons/<150|200>.png. A file placed there by hand is used as it is.
+// yellow background is removed; they are kept in data/cc-icons/<150|200>cc.png. A file placed there by hand is used as it is.
 // Without them, the poster shows the class in text only.
 const fs = require('fs');
 const path = require('path');
@@ -28,41 +28,47 @@ const ICON_URL = {
 };
 const iconTries = {};
 
-// Removes the yellow background (and its glow) around the shield: flood fill from the edges through the yellow
-// pixels, stopped by the dark outline of the shield, then the picture is enlarged with smooth edges.
-async function cutout(input) {
+// Removes the yellow background, its glow and the yellow outline around the shield: flood fill from the edges through
+// every pixel of that yellow, stopped by the bright gold rim of the shield; only the shield is kept (no stray pixel),
+// its edge is smoothed and a clean dark gold outline is drawn around it.
+async function cutout(input, size = 320) {
   const { data, info } = await sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  const w = info.width; const h = info.height;
-  const bg = (p) => {
-    const r = data[p * 3]; const g = data[p * 3 + 1]; const b = data[p * 3 + 2];
-    return 0.3 * r + 0.59 * g + 0.11 * b > 145 && b < 110 && r >= g - 10 && r < 239 && Math.abs(r - g - 25) < 22;
-  };
-  const alpha = new Uint8Array(w * h).fill(255); const seen = new Uint8Array(w * h); const stack = [];
-  for (let x = 0; x < w; x++) stack.push(x, (h - 1) * w + x);
-  for (let y = 0; y < h; y++) stack.push(y * w, y * w + w - 1);
-  while (stack.length) {
-    const p = stack.pop();
-    if (seen[p]) continue;
-    seen[p] = 1;
-    if (!bg(p)) continue;
-    alpha[p] = 0;
-    const x = p % w;
-    if (x > 0) stack.push(p - 1);
-    if (x < w - 1) stack.push(p + 1);
-    if (p >= w) stack.push(p - w);
-    if (p < w * (h - 1)) stack.push(p + w);
+  const w = info.width, h = info.height, N = w * h;
+  // background + glow + dark outline: all of the same yellow hue; the bright gold rim of the shield stops the fill
+  const bg = (p) => { const r = data[p * 3], g = data[p * 3 + 1], b = data[p * 3 + 2];
+    return b < 70 && r < 242 && r - g >= 10 && r - g <= 38 && 0.3 * r + 0.59 * g + 0.11 * b > 100; };
+  const out = new Uint8Array(N), st = [];
+  for (let x = 0; x < w; x++) st.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) st.push(y * w, y * w + w - 1);
+  while (st.length) { const p = st.pop(); if (out[p] || !bg(p)) continue; out[p] = 1; const x = p % w;
+    if (x > 0) st.push(p - 1); if (x < w - 1) st.push(p + 1); if (p >= w) st.push(p - w); if (p < N - w) st.push(p + w); }
+  // shield = largest piece left (no specks), with its holes filled
+  const comp = new Int32Array(N).fill(-1); let best = -1, bestN = 0, id = 0;
+  for (let p = 0; p < N; p++) { if (out[p] || comp[p] !== -1) continue; let n = 0; const s2 = [p]; comp[p] = id;
+    while (s2.length) { const q = s2.pop(); n++; const x = q % w;
+      for (const m of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, q >= w ? q - w : -1, q < N - w ? q + w : -1]) if (m >= 0 && !out[m] && comp[m] === -1) { comp[m] = id; s2.push(m); } }
+    if (n > bestN) { bestN = n; best = id; } id++; }
+  const mask = Buffer.alloc(N); for (let p = 0; p < N; p++) mask[p] = comp[p] === best ? 255 : 0;
+  // smooth edges at 4x: enlarged mask, blurred, sharpened back to a clean antialiased edge
+  const K = 4, W = w * K, H = h * K;
+  const soft = await sharp(mask, { raw: { width: w, height: h, channels: 1 } }).resize(W, H, { kernel: 'cubic' }).blur(K * 1.1).extractChannel(0).raw().toBuffer();
+  const edge = (v, at) => Math.max(0, Math.min(255, (v - at) * 6 + 128));
+  const img = await sharp(data, { raw: { width: w, height: h, channels: 3 } }).resize(W, H, { kernel: 'lanczos3' }).raw().toBuffer();
+  const rgba = Buffer.alloc(W * H * 4);
+  const ring = [92, 66, 8]; // dark gold outline drawn around the shield
+  for (let p = 0; p < W * H; p++) {
+    // inside: the picture; the band between the two edges: the outline colour
+    const inner = edge(soft[p], 150) / 255; const outer = edge(soft[p], 40) / 255;
+    for (let c = 0; c < 3; c++) rgba[p * 4 + c] = Math.round(img[p * 3 + c] * inner + ring[c] * (1 - inner));
+    rgba[p * 4 + 3] = Math.round(Math.max(inner, outer) * 255);
   }
-  const rgba = Buffer.alloc(w * h * 4);
-  for (let p = 0; p < w * h; p++) {
-    rgba[p * 4] = data[p * 3]; rgba[p * 4 + 1] = data[p * 3 + 1]; rgba[p * 4 + 2] = data[p * 3 + 2]; rgba[p * 4 + 3] = alpha[p];
-  }
-  const big = await sharp(rgba, { raw: { width: w, height: h, channels: 4 } }).resize(w * 4, h * 4, { kernel: 'lanczos3' }).png().toBuffer();
-  return sharp(big).trim().resize(320, 320, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+  return sharp(await sharp(rgba, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer()).trim({ threshold: 0 })
+    .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
 }
 
 // Path of the icon of this class, downloaded the first time (one try per start of the site)
 async function ccIcon(cc) {
-  const file = path.join(ICON_DIR, `${cc}.png`);
+  const file = path.join(ICON_DIR, `${cc}cc.png`);
   if (fs.existsSync(file)) return file;
   if (iconTries[cc] || !ICON_URL[cc]) return null;
   iconTries[cc] = true;
@@ -72,10 +78,10 @@ async function ccIcon(cc) {
     const png = await cutout(Buffer.from(await res.arrayBuffer()));
     fs.mkdirSync(ICON_DIR, { recursive: true });
     fs.writeFileSync(file, png);
-    console.log(`[poster] ${cc}cc icon downloaded to data/cc-icons/${cc}.png`);
+    console.log(`[poster] ${cc}cc icon downloaded to data/cc-icons/${cc}cc.png`);
     return file;
   } catch (e) {
-    console.warn(`[poster] Could not download the ${cc}cc icon (${e.message}): place it by hand in data/cc-icons/${cc}.png`);
+    console.warn(`[poster] Could not download the ${cc}cc icon (${e.message}): place it by hand in data/cc-icons/${cc}cc.png`);
     return null;
   }
 }
