@@ -639,3 +639,11 @@ Backup: the update script makes one before each update. By hand:
 | `npm run test-social` | Check the X / Reddit keys |
 | `npm run delete-player -- "Name"` | Delete all of a player's data |
 | `npm run set-combo -- <id> tires=azure-roller` | Fix the combo of a time (`character=` `body=` `tires=` `glider=`, by id or name; the id alone shows it). The submission id is in the Discord review message and in `/api/leaderboard/track/<track>?cc=` |
+
+## License
+
+**Source-available, not open source** ([LICENSE](LICENSE)). You may read the code, modify it, run it on your own
+machine to develop and test, and propose your changes to this project (fork, pull request). Any other use, commercial
+or not (hosting it, running a copy of the site or the bot, distributing it, using the MK8DX Times name or logo), needs
+written permission from the author. Contributions can be used by the project under any terms. Dependencies, fonts and
+flags keep their own licenses; Mario Kart content belongs to Nintendo (fan project, not affiliated).
