@@ -32,22 +32,22 @@ async function render(info, meta, format = 'post', lang = 'en') {
   // Background: the site's colours, with the track image blurred behind
   const bg = Buffer.from(`<svg width="${W}" height="${H}"><defs>
     <radialGradient id="a" cx=".05" cy="0" r=".9"><stop offset="0" stop-color="#e5352b" stop-opacity=".40"/><stop offset="1" stop-color="#e5352b" stop-opacity="0"/></radialGradient>
-    <radialGradient id="b" cx="1" cy="1" r=".9"><stop offset="0" stop-color="#2d8cff" stop-opacity=".30"/><stop offset="1" stop-color="#2d8cff" stop-opacity="0"/></radialGradient></defs>
-    <rect width="${W}" height="${H}" fill="#0d1017"/><rect width="${W}" height="${H}" fill="url(#a)"/><rect width="${W}" height="${H}" fill="url(#b)"/></svg>`);
+    <radialGradient id="b" cx="1" cy="1" r=".9"><stop offset="0" stop-color="#ffc928" stop-opacity=".18"/><stop offset="1" stop-color="#ffc928" stop-opacity="0"/></radialGradient></defs>
+    <rect width="${W}" height="${H}" fill="#06181d"/><rect width="${W}" height="${H}" fill="url(#a)"/><rect width="${W}" height="${H}" fill="url(#b)"/></svg>`);
   const base = sharp(bg);
   const trackImg = pub(track.image);
   const hasImg = trackImg && fs.existsSync(trackImg);
   if (hasImg) {
     const blurred = await sharp(trackImg).resize(W, H, { fit: 'cover' }).blur(30).modulate({ brightness: 0.45 }).png().toBuffer();
     layers.push({ input: blurred, blend: 'over' });
-    layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#0d1017" fill-opacity=".55"/></svg>`) });
+    layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#06181d" fill-opacity=".55"/></svg>`) });
   }
 
   // Header: logo, brand, domain
   let y = story ? 120 : 56;
   const logo = path.join(ROOT, 'public', 'logo.png');
   if (fs.existsSync(logo)) layers.push({ input: await sharp(logo).resize(76, 76, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(), left: M, top: y });
-  const brand = await text('<span foreground="#eef1f7">MK8DX</span><span foreground="#ffc928">Times</span>', { font: 'Russo One', fontfile: FONT_TITLE, size: 42 });
+  const brand = await text('<span foreground="#eefbfa">MK8DX</span><span foreground="#ffc928">Times</span>', { font: 'Russo One', fontfile: FONT_TITLE, size: 42 });
   layers.push({ input: brand.data, left: M + 92, top: y + 38 - Math.round(brand.info.height / 2) });
   const domain = await text('<span foreground="#aab4c8">mk8dxtimes.com</span>', { font: 'Inter', fontfile: FONT_TEXT, size: 30 });
   layers.push({ input: domain.data, left: W - M - domain.info.width, top: y + 38 - Math.round(domain.info.height / 2) });
@@ -63,7 +63,7 @@ async function render(info, meta, format = 'post', lang = 'en') {
     : await sharp(Buffer.from(`<svg width="${inner}" height="${imgH}"><rect width="${inner}" height="${imgH}" rx="${radius}" fill="#1b2130"/></svg>`)).png().toBuffer();
   layers.push({ input: card, left: M, top: y });
   layers.push({ input: Buffer.from(`<svg width="${inner}" height="${imgH}"><rect x="1.5" y="1.5" width="${inner - 3}" height="${imgH - 3}" rx="${radius}" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="3"/></svg>`), left: M, top: y });
-  const ccText = await text(`<span foreground="#0d1017">${info.cc}cc</span>`, { font: 'Russo One', fontfile: FONT_TITLE, size: 36 });
+  const ccText = await text(`<span foreground="#06181d">${info.cc}cc</span>`, { font: 'Russo One', fontfile: FONT_TITLE, size: 36 });
   const pillW = ccText.info.width + 44; const pillH = ccText.info.height + 22;
   layers.push({ input: Buffer.from(`<svg width="${pillW}" height="${pillH}"><rect width="${pillW}" height="${pillH}" rx="${pillH / 2}" fill="#ffc928"/></svg>`), left: M + 24, top: y + 24 });
   layers.push({ input: ccText.data, left: M + 24 + 22, top: y + 24 + 11 });
@@ -88,14 +88,14 @@ async function render(info, meta, format = 'post', lang = 'en') {
     layers.push({ input: await sharp(flagFile, { density: 300 }).resize(72, 54).png().toBuffer(), left: M, top: flagTop });
     nameLeft = M + 92; nameTop = textTop; flagBottom = flagTop + 54;
   }
-  const name = await text(`<span foreground="#eef1f7">${xml(info.name)}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 52, width: W - nameLeft - M });
+  const name = await text(`<span foreground="#eefbfa">${xml(info.name)}</span>`, { font: 'Inter', fontfile: FONT_TEXT, size: 52, width: W - nameLeft - M });
   layers.push({ input: name.data, left: nameLeft, top: nameTop }); y = Math.max(nameTop + name.info.height, flagBottom) + (story ? 44 : 26);
 
   // Rank badge (+ gap to the record)
   const isWr = info.rank === 1;
   const tie = isWr && info.tied;
   const badgeLabel = isWr ? (tie ? T.tie : T.wr) : T.of(info.rank, info.total);
-  const badgeText = await text(`<span foreground="${isWr ? '#0d1017' : '#eef1f7'}">${xml(badgeLabel)}</span>`, { font: 'Russo One', fontfile: FONT_TITLE, size: 38 });
+  const badgeText = await text(`<span foreground="${isWr ? '#06181d' : '#eefbfa'}">${xml(badgeLabel)}</span>`, { font: 'Russo One', fontfile: FONT_TITLE, size: 38 });
   const bW = badgeText.info.width + 56; const bH = badgeText.info.height + 30;
   layers.push({ input: Buffer.from(`<svg width="${bW}" height="${bH}"><rect width="${bW}" height="${bH}" rx="18" fill="${isWr ? '#ffc928' : '#1f2738'}" ${isWr ? '' : 'stroke="#3a455c" stroke-width="2"'}/></svg>`), left: M, top: y });
   layers.push({ input: badgeText.data, left: M + 28, top: y + 15 });
@@ -128,8 +128,8 @@ async function render(info, meta, format = 'post', lang = 'en') {
   // Chequered strip at the bottom
   const c = 18; const cols = Math.ceil(W / c);
   const cells = Array.from({ length: 2 * cols }, (_, i) => { const cx = (i % cols) * c; const cy = Math.floor(i / cols) * c;
-    return (cx / c + cy / c) % 2 ? '' : `<rect x="${cx}" y="${H - 2 * c + cy}" width="${c}" height="${c}" fill="#eef1f7" fill-opacity=".85"/>`; }).join('');
-  layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><rect y="${H - 2 * c}" width="${W}" height="${2 * c}" fill="#0d1017"/>${cells}</svg>`) });
+    return (cx / c + cy / c) % 2 ? '' : `<rect x="${cx}" y="${H - 2 * c + cy}" width="${c}" height="${c}" fill="#eefbfa" fill-opacity=".85"/>`; }).join('');
+  layers.push({ input: Buffer.from(`<svg width="${W}" height="${H}"><rect y="${H - 2 * c}" width="${W}" height="${2 * c}" fill="#06181d"/>${cells}</svg>`) });
 
   return base.composite(layers).png({ compressionLevel: 9 }).toBuffer();
 }
