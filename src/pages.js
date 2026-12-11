@@ -8,6 +8,7 @@ const og = require('./og');
 const createRenderer = require('../public/render');
 
 const crypto = require('crypto');
+const theme = require('./theme');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const version = (file) => crypto.createHash('sha1').update(fs.readFileSync(path.join(PUBLIC, file))).digest('hex').slice(0, 10);
@@ -16,8 +17,6 @@ const CSS = fs.readFileSync(path.join(PUBLIC, 'style.css'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '').replace(/\s{2,}/g, ' ');
 const TEMPLATE_EN = fs.readFileSync(path.join(__dirname, 'template.html'), 'utf8')
   .replace('<!--STYLE-->', () => `<style>${CSS}</style>`)
-  // Mobile browser bar in the theme's background colour
-  .replace(/(<meta name="theme-color" content=")[^"]*/, (m, start) => start + require('./theme').bg)
   .replace('<!--V_RENDER-->', version('render.js'))
   .replace('<!--V_APP-->', version('app.js'))
   // Logos get a version too, so browsers can keep them for a year
@@ -143,7 +142,11 @@ module.exports = function createPages(meta) {
     const q = resolved.search || '';
     const switchHref = (route.view === 'notfound' ? (other === 'fr' ? '/fr' : '/') : paths[other].split('?')[0]) + q;
     const langLink = `<a class="lang-link" id="langSwitch" href="${esc(switchHref)}" hreflang="${other}" lang="${other}" title="${other === 'fr' ? 'Version française' : 'English version'}" aria-label="${other === 'fr' ? 'Version française' : 'English version'}">${other.toUpperCase()}</a>`;
+    // Theme of the moment (seasonal themes): attribute on <html> + mobile browser bar colour
+    const themeName = theme.name();
     return TEMPLATES[lang]
+      .replace('<html ', () => (themeName === 'default' ? '<html ' : `<html data-theme="${themeName}" `))
+      .replace(/(<meta name="theme-color" content=")[^"]*/, (m, start) => start + theme.colors().bg)
       .replace('<!--LANG-->', () => langLink)
       .replace('<!--LANG_FOOTER-->', () => `<a class="lang-footer" href="${esc(switchHref)}" hreflang="${other}" lang="${other}">${other === 'fr' ? 'Version française' : 'English version'}</a>`)
       .replace('<!--HEAD-->', () => head)

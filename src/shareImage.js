@@ -1,6 +1,6 @@
 // Image of a single time, made to be shared on Instagram, Snapchat, X, TikTok... (Share button of the site).
 // Two formats: "post" (1080x1350, 4:5) and "story" (1080x1920, 9:16). English or French texts.
-const THEME = require('./theme');
+const theme = require('./theme');
 const fs = require('fs');
 const path = require('path');
 const og = require('./og');
@@ -20,6 +20,7 @@ const TEXTS = {
 
 // info: from store.shareInfo; meta: the site's META (track and part images); lang: 'en' | 'fr'
 async function render(info, meta, format = 'post', lang = 'en') {
+  const THEME = theme.colors();
   const H = SIZES[format] || SIZES.post;
   const story = format === 'story';
   const T = TEXTS[lang] || TEXTS.en;
@@ -140,7 +141,7 @@ const cache = new Map();
 async function image(id, meta, format, lang) {
   const info = store.shareInfo(id);
   if (!info) return null;
-  const key = JSON.stringify([id, format, lang, info.rank, info.total, info.wr_ms, info.character, info.body, info.tires, info.glider, info.name, info.country]);
+  const key = JSON.stringify([theme.name(), id, format, lang, info.rank, info.total, info.wr_ms, info.character, info.body, info.tires, info.glider, info.name, info.country]);
   if (cache.has(key)) return cache.get(key);
   const png = await render(info, meta, format, lang);
   cache.set(key, png);
