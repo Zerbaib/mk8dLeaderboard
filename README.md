@@ -19,7 +19,7 @@ moderated through a Discord bot. Live at [mk8dxtimes.com](https://mk8dxtimes.com
 4. [Production](#production) — systemd, update script
 5. [Configuration](#configuration) — environment variables
 6. [Discord bot](#discord-bot) — setup, verification, commands, roles, emojis, update reports
-7. [Accounts (login with Discord)](#accounts-login-with-discord) — MKCentral badge
+7. [Accounts (login with Discord)](#accounts-login-with-discord) — badges, MKCentral
 8. [Contests (`/event`)](#contests-event)
 9. [Private leaderboards](#private-leaderboards)
 10. [Record announcements](#record-announcements) — webhook, X, Reddit
@@ -230,7 +230,8 @@ Members listed in `ADMIN_DISCORD_IDS` can also use the admin commands.
 - Members without an account lose the roles at the next sync. Bots are never touched.
 - **MKC** role: created by the bot at startup (ID kept in `kv`), MKCentral green `#246F4A`, no permission, not
   mentionable, placed just above the verified role. Its settings are enforced at every start. Given as soon as an
-  MKCentral profile is found, removed when it disappears. Not available in `/manual-role`.
+  MKCentral profile is found, removed when it disappears. Not available in `/manual-role`. On servers that can show
+  role icons (boost level 2), the MKC logo is set as the role icon.
 
 ### Server emojis
 
@@ -273,6 +274,20 @@ After each run of the [update script](#update-script), the bot posts an embed in
 - Session cookie: `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS; only a SHA-256 hash of the session id is stored;
   OAuth `state` checked; account changes refused from other origins.
 - Cookie banner: accept or refuse (asked again after 6 months). Refusing blocks login only.
+
+### Badges
+
+Badges show under the player's name on the player page and in `/profil`: an icon tile, an optional text and link,
+and an optional extra part (e.g. the MKC team). A badge without text is just its icon, with a tooltip.
+
+| Badge | Shown when | Icon |
+|---|---|---|
+| `mkc` | The player's Discord account has a visible MKCentral profile | MKCentral logo, `public/badges/mkc.png` |
+
+**Adding a badge:** icon in `public/badges/<id>.png` (128×128 square tile), an entry in `BADGES` in `src/badges.js`
+(its `get()` returns the text/link for a player, or `null`), and its tooltip in `BADGE_TITLES` in `public/render.js`.
+On Discord, the bot creates a server emoji from the icon (named after the badge's `emoji`) if the server doesn't have
+it yet (needs **Manage Expressions**); without it, `/profil` shows the badge's `fallback` emoji.
 
 ### MKCentral badge
 
@@ -368,7 +383,7 @@ stylesheet only uses these variables, so changing a few values re-themes the who
 | `--red` `--red-2` `--yellow` `--blue` `--green` | Buttons, highlights and 150/200cc, links and focus, success |
 | `--glow-1` `--glow-2` (+ `-strength`) | Coloured glow at the top of the page |
 | `--gold` `--silver` `--bronze` `--medal-*` | Podium and ranks 1-3 |
-| `--discord` `--instagram` `--mkc` | Other brands (official colours, leave as they are) |
+| `--discord` `--instagram` | Other brands (official colours, leave as they are) |
 | `--font` `--font-title` `--radius` | Fonts and rounded corners |
 
 - Tints (hover, alerts, pills, shadows) are mixed from these colours with `color-mix()`: no `rgba()` to update.
@@ -472,6 +487,7 @@ src/
   countries.js        Countries and regions
   mkwrs.js            mkwrs.com parser
   mkc.js              MKCentral profiles (badge, pre-filled account)
+  badges.js           Player badges: list, icons, who gets them
   theme.js            Site colours read from style.css (for the generated images)
   trackImages.js      Track image lookup
 public/

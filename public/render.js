@@ -421,13 +421,23 @@
       };
     }
 
-    // MKCentral badge: link to the MKC profile (found from the player's Discord account) and team
-    const mkcBadge = (m) => (m ? `<div class="mkc-line">
-        <a class="mkc-badge" href="${esc(m.url)}" target="_blank" rel="noopener" title="${tr('MKCentral profile', 'Profil MKCentral')}"><span class="mkc-logo">MKC</span>${esc(m.name)}</a>
-        ${m.team ? `<a class="mkc-team" href="${esc(m.team.url)}" target="_blank" rel="noopener" title="${tr('Team on MKCentral', 'Équipe sur MKCentral')}">${m.team.tag ? `<b>${esc(m.team.tag)}</b>` : ''}${esc(m.team.name)}</a>` : ''}
-      </div>` : '');
+    // Badges under the player's name (list and data in src/badges.js). Tooltip of each badge and of its extra part:
+    const BADGE_TITLES = {
+      mkc: [tr('MKCentral profile', 'Profil MKCentral'), tr('Team on MKCentral', 'Équipe sur MKCentral')],
+    };
+    // A badge: its icon (+ its text), as a link when it has one; an optional extra part (e.g. the MKC team)
+    function badge(b) {
+      const [title = b.name, extraTitle = ''] = BADGE_TITLES[b.id] || [];
+      const link = (href, cls, tip, inner) => (href
+        ? `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(tip)}">${inner}</a>`
+        : `<span class="${cls}" title="${esc(tip)}" tabindex="0">${inner}</span>`);
+      const icon = `<img class="badge-icon" src="${esc(b.icon)}" alt="${esc(b.name)}" width="22" height="22" loading="lazy" decoding="async">`;
+      return `<span class="badge${b.text ? '' : ' badge-only'}" data-badge="${esc(b.id)}">${link(b.url, 'badge-main', title, `${icon}${b.text ? `<span>${esc(b.text)}</span>` : ''}`)}${
+        b.extra ? link(b.extra.url, 'badge-extra', extraTitle, `${b.extra.tag ? `<b>${esc(b.extra.tag)}</b>` : ''}${esc(b.extra.text)}`) : ''}</span>`;
+    }
+    const badgesRow = (list) => (list && list.length ? `<div class="badges">${list.map(badge).join('')}</div>` : '');
 
-    function player(route, { player: p, records, history = [], mkc = null }) {
+    function player(route, { player: p, records, history = [], badges = [] }) {
       const { cc } = route;
       const list = records.filter((r) => r.cc === cc);
       const pts = list.reduce((a, r) => a + r.points, 0);
@@ -448,7 +458,7 @@
         html: `
     <div class="page-head"><div class="profile-head">
         <div class="avatar" aria-hidden="true">${esc(p.name[0].toUpperCase())}</div>
-        <div><h1>${esc(p.name)}</h1><p>${flag(p.country)}${esc(countryName(p.country))} · ${esc(regionName(p.region))}</p>${mkcBadge(mkc)}</div>
+        <div><h1>${esc(p.name)}</h1><p>${flag(p.country)}${esc(countryName(p.country))} · ${esc(regionName(p.region))}</p>${badgesRow(badges)}</div>
       </div>${ccToggle(cc, (c) => url.player(p.name, c))}</div>
     <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
       <div class="card stat"><b>${num(pts)}</b><span>${tr(`${cc}cc points`, `points en ${cc}cc`)}</span></div>

@@ -527,6 +527,11 @@ async function ensureMkcRole() {
     }
     store.kvSet('mkc_role_id', role.id);
     ROLE_IDS.mkc = role.id;
+    // Badge icon on the role, when the server can show role icons (boost level 2)
+    if (!role.icon && guild.features.includes('ROLE_ICONS')) {
+      await role.setIcon(require('./badges').iconFile(require('./badges').BADGES.find((b) => b.id === 'mkc')), reason)
+        .catch((e) => console.warn(`[roles] Could not set the MKC role icon: ${e.message}`));
+    }
     // just above the verified role (when the bot's own role is high enough)
     const verified = ROLE_IDS.verified && guild.roles.cache.get(ROLE_IDS.verified);
     const me = await guild.members.fetchMe();
@@ -609,6 +614,21 @@ function scheduleRoleSync() {
   setInterval(check, 60 * 60 * 1000).unref();
 }
 
+// Badge emojis (src/badges.js): created from the badge icons when the server doesn't have them yet
+async function ensureBadgeEmojis() {
+  try {
+    const guild = await getGuild();
+    const list = await guild.emojis.fetch();
+    for (const b of require('./badges').BADGES) {
+      if (!b.emoji || [...list.values()].some((e) => e.name.toLowerCase() === b.emoji.toLowerCase())) continue;
+      await guild.emojis.create({ attachment: require('./badges').iconFile(b), name: b.emoji, reason: `MK8DX Times: ${b.name} badge` });
+      console.log(`[discord] Emoji :${b.emoji}: created for the ${b.name} badge`);
+    }
+  } catch (e) {
+    console.warn(`[discord] Badge emojis not created (the bot needs "Manage Expressions"): ${e.message}`);
+  }
+}
+
 // Custom emojis of the server used in the messages (blueShell, redShell, first, second, third, coin, 150, 200)
 async function loadServerEmojis() {
   try {
@@ -657,7 +677,7 @@ async function start(withMembers = true) {
     require('./mkc').onChange((discordId) => syncMember(discordId)); // MKC profile found or gone: role at once
     eventsBot.init({ client, getGuild, dm });
     require('./updateNotify').init({ client, getGuild }); // update results in the staff channel
-    loadServerEmojis();
+    ensureBadgeEmojis().finally(loadServerEmojis);
     setInterval(loadServerEmojis, 10 * 60 * 1000).unref();
   });
   // Someone joins the server: if they already have an account on the site, they get their roles right away
