@@ -36,7 +36,7 @@
     player: (name, cc) => withQuery(`${P}/player/${encodeURIComponent(String(name).toLowerCase())}`, { cc: ccParam(cc) }),
     countries: (cc) => withQuery(`${P}/countries`, { cc: ccParam(cc) }),
     regions: (cc) => withQuery(`${P}/regions`, { cc: ccParam(cc) }),
-    submit: (track, privateCode, event) => withQuery(`${P}/submit`, { track, private: privateCode, event }),
+    submit: (track, privateCode, event, cc) => withQuery(`${P}/submit`, { track, cc: [150, 200].includes(Number(cc)) ? Number(cc) : undefined, private: privateCode, event }),
     private: (code) => (code ? `${P}/private/${encodeURIComponent(code)}` : `${P}/private`),
   });
   const LANGS = ['en', 'fr'];
@@ -184,7 +184,7 @@
       if (n === 1 && p0 === 'countries') return { view: 'countries', cc };
       if (n === 1 && p0 === 'regions') return { view: 'regions', cc };
       if (n === 1 && p0 === 'submit') return { view: 'submit', track: trackById[q.get('track')] ? q.get('track') : '', fresh: q.has('new'), private: privateCode(q.get('private')),
-        event: /^\d{1,9}$/.test(q.get('event') || '') ? Number(q.get('event')) : null };
+        event: /^\d{1,9}$/.test(q.get('event') || '') ? Number(q.get('event')) : null, pickCc: ['150', '200'].includes(q.get('cc')) ? Number(q.get('cc')) : null };
       if (n === 1 && p0 === 'private') return { view: 'privateHome' };
       if (n === 2 && p0 === 'private' && privateCode(p1)) {
         // One address per leaderboard: the code in capitals
@@ -374,8 +374,8 @@
         <td class="num gap hide-sm">${gap(r.time_ms, rows[0].time_ms)}</td>
         <td class="num">${num(r.points)}</td>
         <td class="proof-cell">${proofCell(r)}${shareBtn(r)}</td></tr>`).join('')}</tbody></table></div>`
-    : empty(tr('No approved times', 'Aucun temps validé'), tr(`No ${cc}cc time yet${filtered ? ' for this filter' : ''}. <a href="${url.submit(t.id)}">Submit yours!</a>`,
-      `Aucun temps en ${cc}cc pour l’instant${filtered ? ' avec ce filtre' : ''}. <a href="${url.submit(t.id)}">Envoie le tien !</a>`))}
+    : empty(tr('No approved times', 'Aucun temps validé'), tr(`No ${cc}cc time yet${filtered ? ' for this filter' : ''}. <a href="${url.submit(t.id, '', '', cc)}">Submit yours!</a>`,
+      `Aucun temps en ${cc}cc pour l’instant${filtered ? ' avec ce filtre' : ''}. <a href="${url.submit(t.id, '', '', cc)}">Envoie le tien !</a>`))}
     ${!filtered ? topCombos(t, cc, rows) : ''}
     ${!filtered && history && history.length ? `<h2 class="section-title">${tr(`${esc(t.name)} ${cc}cc record history`, `Historique du record ${esc(t.name)} ${cc}cc`)}</h2>
     <div class="card card-pad history">${progressChart(history.map((h) => ({ ...h, label: h.name })), tr(`World record progression on ${t.name} ${cc}cc`, `Évolution du record du monde sur ${t.name} ${cc}cc`))}
@@ -636,7 +636,8 @@
       const board = extra.board && extra.board.status === 'running' ? extra.board : null;
       const ev = extra.event && extra.event.status === 'running' ? extra.event : null;
       const fixed = board || (ev && ev.type === 'track' && trackById[ev.track_id] ? ev : null);
-      const cc = fixed ? fixed.cc : saved.cc === 200 ? 200 : 150;
+      // engine class: fixed by the contest / private leaderboard, else the one of the link (track page), else the last one used
+      const cc = fixed ? fixed.cc : route.pickCc || (saved.cc === 200 ? 200 : 150);
       const lockedTrack = fixed && trackById[fixed.track_id];
       const backTo = board ? url.submit(board.track_id, board.code) : ev ? url.submit('', '', ev.id) : h('/submit');
       const context = board ? `<p>🔒 ${tr('Private leaderboard', 'Classement privé')} <a class="player-link" href="${url.private(board.code)}">${esc(board.title)}</a></p>`
@@ -679,10 +680,11 @@
         <div class="proof-switch seg" id="proofSeg"><button type="button" data-p="url" class="on">${tr('Link', 'Lien')}</button><button type="button" data-p="file">${tr('File', 'Fichier')}</button></div>
         <div id="proofUrl"><input name="proof_url" type="url" placeholder="${tr('https://youtu.be/… or https://x.com/…', 'https://youtu.be/… ou https://x.com/…')}" aria-label="${tr('Proof link', 'Lien de la preuve')}"></div>
         <label id="proofFile" class="dropzone" style="display:none"><input type="file" name="proof_file" accept="image/*,video/*">
-          <span id="fileLabel">${tr('Drop a screenshot or video here, or click to choose one (max 50 MB)', 'Dépose une capture ou une vidéo ici, ou clique pour en choisir une (50 Mo max)')}</span></label>
+          <span id="fileLabel">${tr('Drop a screenshot or video here, paste it (Ctrl+V) or click to choose one (max 50 MB)', 'Dépose une capture ou une vidéo ici, colle-la (Ctrl+V) ou clique pour en choisir une (50 Mo max)')}</span></label>
         <div class="hint">${tr('Screenshot of the ghost / results screen, or a YouTube, Twitch or X video.', 'Capture de l’écran du fantôme / des résultats, ou vidéo YouTube, Twitch ou X.')}</div></div>
       <div class="field"><label>Combo <span class="muted">(${tr('optional', 'facultatif')})</span></label>
         <div class="combo-pickers">${PART_KINDS.map(([k, label]) => partPicker(k, label, saved.combo?.[k])).join('')}</div>
+        ${saved.combo && saved.combo.character ? `<div class="hint">♻️ ${tr('Pre-filled with your last combo.', 'Prérempli avec ton dernier combo.')}</div>` : ''}
         <div class="hint">${tr('All 4 parts, or none. Shown next to your time and used for the "best combos" of each track. It cannot be changed once the time is sent.', 'Les 4 pièces, ou aucune. Affiché à côté de ton temps et utilisé pour les « meilleurs combos » de chaque circuit. Il ne pourra plus être modifié une fois le temps envoyé.')}</div></div>
       <div class="field"><label for="comment">${tr('Comment', 'Commentaire')} <span class="muted">(${tr('optional', 'facultatif')})</span></label><textarea id="comment" name="comment" rows="2" maxlength="500" placeholder="${tr('Useful info for the moderators…', 'Infos utiles pour les modérateurs…')}"></textarea></div>
       <div class="notice">${tr('Once approved, your <b>player name, country, time and proof</b> are shown publicly on this site.', 'Une fois validés, ton <b>pseudo, ton pays, ton temps et ta preuve</b> sont affichés publiquement sur ce site.')} ${account
