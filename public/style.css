@@ -422,7 +422,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .podium .time { font-size: 20px; }
 @media (max-width: 860px) { .podium { gap: 8px; } .podium .time { font-size: 16px; } }
 .profile-head { display: flex; align-items: center; gap: 18px; }
-.avatar { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; font: 400 26px var(--font-title); background: linear-gradient(135deg, var(--red), var(--blue)); }
+.avatar { flex: none; align-self: flex-start; width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; font: 400 26px var(--font-title); background: linear-gradient(135deg, var(--red), var(--blue)); }
 .history .table-wrap, .progress .table-wrap { max-height: 320px; overflow: auto; }
 .progress-list { display: grid; gap: 10px; }
 .progress { padding: 12px 16px; }
@@ -435,18 +435,27 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* Player badges (under the name; list in src/badges.js): tag or icon + text, and an optional extra part */
 .badges { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }
 .badge { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; font-size: 14px; font-weight: 600; line-height: 1; }
-.badge-main, .badge-extra { display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; color: var(--text); text-decoration: none; }
-.badge-main > span:last-child:not(.badge-tag), .badge-extra { overflow: hidden; text-overflow: ellipsis; }
+.badge-main, .badge-extra { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; color: var(--text); text-decoration: none; }
+.badge-label { overflow: hidden; text-overflow: ellipsis; }
 .badge-extra { gap: 5px; color: var(--muted); }
 .badge-extra::before { content: '·'; color: var(--muted); margin-right: 3px; }
 .badge-extra b { color: var(--text); }
-a.badge-main:hover > span:last-child:not(.badge-tag), a.badge-extra:hover { text-decoration: underline; }
+a.badge-main:hover .badge-label, a.badge-extra:hover .badge-label { text-decoration: underline; }
 .badge-main:focus-visible, .badge-extra:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
 /* Text tag: slanted racing letters, white with an outline in the badge colour (same look as its Discord emoji) */
 .badge-tag { display: inline-block; flex: none; font: 400 17px/1 var(--font-title); letter-spacing: .05em; color: #fff; padding: 2px 4px;
   /* outline all around the letters (works in every browser, unlike text-stroke) */
   text-shadow: 2.0px 0px 0 var(--badge-c), 1.73px 1.0px 0 var(--badge-c), 1.0px 1.73px 0 var(--badge-c), 0px 2.0px 0 var(--badge-c), -1.0px 1.73px 0 var(--badge-c), -1.73px 1.0px 0 var(--badge-c), -2.0px 0px 0 var(--badge-c), -1.73px -1.0px 0 var(--badge-c), -1.0px -1.73px 0 var(--badge-c), 0px -2.0px 0 var(--badge-c), 1.0px -1.73px 0 var(--badge-c), 1.73px -1.0px 0 var(--badge-c); }
 .badge-tag span { display: block; transform: skewX(-12deg); }
+/* Bubble on hover / tap: title of the badge, then what it was won with (contests, tracks, dates) */
+.badge-tip { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; display: none; flex-direction: column; gap: 4px;
+  width: max-content; min-width: 220px; max-width: min(420px, calc(100vw - 32px)); padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card-2); box-shadow: 0 8px 24px var(--shadow); color: var(--text-2); font-size: 13px; font-weight: 500; line-height: 1.35; white-space: normal; }
+.badge-tip b { color: var(--text); font-weight: 700; margin-bottom: 2px; }
+.badge-tip-row { display: flex; justify-content: space-between; gap: 14px; }
+.badge-tip-row time { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.badge-main:hover .badge-tip, .badge-main:focus-visible .badge-tip, .badge-main:focus .badge-tip,
+.badge-extra:hover .badge-tip, .badge-extra:focus-visible .badge-tip, .badge-extra:focus .badge-tip { display: flex; }
 .badge-icon { width: 22px; height: 22px; border-radius: 6px; flex: none; display: block; }
 .mkc-hint { display: flex; align-items: center; gap: 8px; margin: -4px 0 14px; }
 

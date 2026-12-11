@@ -631,7 +631,16 @@ async function ensureBadgeEmojis() {
       if (existing) {
         // ours: the one we recorded, or one the bot uploaded before versions were recorded
         const ours = existing.id === madeId || (await existing.fetchAuthor().catch(() => null))?.id === client.user.id;
-        if (!ours || (existing.id === madeId && madeVersion === badges.iconVersion(b))) continue; // not ours, or up to date
+        if (!ours) continue;
+        if (existing.id === madeId && madeVersion === badges.iconVersion(b)) {
+          // up to date: only the name is fixed (exact badge name, e.g. an old "mkc" becomes "MKC")
+          if (existing.name !== b.emoji) {
+            const old = existing.name;
+            await existing.setName(b.emoji, `MK8DX Times: ${b.name} badge`);
+            console.log(`[discord] Emoji :${old}: renamed :${b.emoji}:`);
+          }
+          continue;
+        }
       }
       if (existing) await existing.delete(`MK8DX Times: new ${b.name} badge icon`);
       const emoji = await guild.emojis.create({ attachment: badges.iconFile(b), name: b.emoji, reason: `MK8DX Times: ${b.name} badge` });

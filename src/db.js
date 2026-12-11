@@ -432,10 +432,18 @@ function playerProfile(playerId) {
   const player = db.prepare(`SELECT p.id, p.name, p.country, p.created_at, COALESCE(cr.region, 'other') AS region
     FROM players p LEFT JOIN country_regions cr ON cr.code = p.country WHERE p.id = ?`).get(playerId);
   if (!player) return null;
-  const records = db.prepare(`${BEST_CTE}
-    SELECT id, track_id, cc, time_ms, proof_url, proof_file, reviewed_at, world_rank, wr_ms, character, body, tires, glider, ${POINTS_EXPR} AS points,
-           (SELECT COUNT(*) FROM scored s2 WHERE s2.track_id = scored.track_id AND s2.cc = scored.cc) AS total
-    FROM scored WHERE player_id = ?`).all(playerId);
+  // Rank in the world, the player's country and region (national / regional records: badges)
+  const records = db.prepare(`${BEST_CTE},
+    ranked AS (
+      SELECT scored.*,
+        RANK() OVER (PARTITION BY track_id, cc, country ORDER BY time_ms) AS country_rank,
+        RANK() OVER (PARTITION BY track_id, cc, region ORDER BY time_ms) AS region_rank
+      FROM scored
+    )
+    SELECT id, track_id, cc, time_ms, proof_url, proof_file, reviewed_at, world_rank, country_rank, region_rank, wr_ms,
+           character, body, tires, glider, ${POINTS_EXPR} AS points,
+           (SELECT COUNT(*) FROM scored s2 WHERE s2.track_id = ranked.track_id AND s2.cc = ranked.cc) AS total
+    FROM ranked WHERE player_id = ?`).all(playerId);
   const order = Object.fromEntries(TRACKS.map((t, i) => [t.id, i]));
   records.sort((a, b) => (order[a.track_id] - order[b.track_id]) || a.cc - b.cc);
   // Every approved time, oldest first: personal progression on each track
@@ -444,8 +452,17 @@ function playerProfile(playerId) {
   // MKCentral profile of the linked Discord account (badge), see src/mkc.js
   const { discord_id: discordId } = db.prepare('SELECT discord_id FROM players WHERE id = ?').get(playerId);
   const mkc = discordId ? require('./mkc').get(discordId) : null;
-  // Badges under the name (MKCentral...), see src/badges.js
-  const badges = require('./badges').forPlayer({ player, records, mkc });
+  // Tracks where one of the player's times was the world record when it was approved (record history)
+  const heldWrs = db.prepare(`SELECT s.track_id, s.cc, MIN(s.created_at) AS at FROM submissions s
+    WHERE s.player_id = ? AND s.status = 'approved' AND NOT EXISTS (
+      SELECT 1 FROM submissions o WHERE o.track_id = s.track_id AND o.cc = s.cc AND o.status = 'approved'
+        AND o.time_ms <= s.time_ms AND (o.created_at < s.created_at OR (o.created_at = s.created_at AND o.id < s.id)))
+    GROUP BY s.track_id, s.cc`).all(playerId);
+  // Contest badges won (table of src/events.js)
+  let awards = {};
+  try { awards = require('./events').badgeAwards(playerId); } catch { awards = {}; }
+  // Badges under the name (MKCentral, records, contests), see src/badges.js
+  const badges = require('./badges').forPlayer({ player, records, mkc, heldWrs, awards });
   return { player, records, history, mkc, badges };
 }
 
@@ -613,6 +630,8 @@ const deleteTx = db.transaction((discordId) => {
   const del = db.prepare('DELETE FROM submissions WHERE id = ?');
   subs.forEach((r) => del.run(r.id));
   if (player) db.prepare('DELETE FROM players WHERE id = ?').run(player.id);
+  // contest badges (table made by src/events.js)
+  if (player) db.prepare('DELETE FROM player_badges WHERE player_id = ?').run(player.id);
   db.prepare('DELETE FROM sessions WHERE discord_id = ?').run(discordId);
   db.prepare('DELETE FROM verification_codes WHERE discord_id = ?').run(discordId);
   return { deleted: subs.length, files: subs.map((r) => r.proof_file).filter(Boolean) };
