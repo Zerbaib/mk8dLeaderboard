@@ -42,7 +42,25 @@ function roleHolders() {
   }
   closeReign();
   const formerWr = new Set([...everWr].filter((id) => !wr.has(id)));
-  const result = { verified, wr, formerWr, top10 };
+  // Regional / national record (rank 1 among the players of the region / country), like the RR / NR badges
+  const localRecord = (by, extra = '') => ids(`${BEST_CTE}, local AS (
+      SELECT scored.*, RANK() OVER (PARTITION BY track_id, cc, ${by} ORDER BY time_ms) AS local_rank FROM scored)
+    SELECT DISTINCT p.discord_id FROM local JOIN players p ON p.id = local.player_id
+    WHERE local_rank = 1 AND p.discord_id IS NOT NULL ${extra}`);
+  const rr = localRecord('region', "AND local.region != 'other'");
+  const nr = localRecord('country');
+  // Contest badges (kept for good): the players who have the badge, and the Discord accounts drawn as winners
+  const contest = (badge, type) => {
+    try {
+      require('../modules/events'); // creates the contest tables and gives the badges of the old contests
+      return ids(`SELECT p.discord_id FROM player_badges pb JOIN players p ON p.id = pb.player_id
+          WHERE pb.badge = '${badge}' AND p.discord_id IS NOT NULL
+        UNION SELECT w.discord_id FROM event_winners w JOIN events e ON e.id = w.event_id
+          WHERE e.type = '${type}' AND e.status = 'ended' AND w.discord_id IS NOT NULL`);
+    } catch { return new Set(); } // contest tables not created yet
+  };
+  const result = { verified, wr, formerWr, top10, rr, nr,
+    totw: contest('totw', 'track'), progress: contest('progress', 'progress'), boc: contest('boc', 'countries') };
   // Roles added by hand are always kept
   db.prepare('SELECT discord_id, role_key FROM manual_roles').all()
     .forEach((m) => result[m.role_key]?.add(m.discord_id));

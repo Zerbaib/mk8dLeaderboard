@@ -1,6 +1,6 @@
-// Automatic roles (verified, WR, former WR, top 10, MKC) given from the leaderboard
+// Automatic roles (verified, WR, former WR, top 10, and one per badge) given from the leaderboard and the badges
 const store = require('../db');
-const { bot, CHANNEL_ID, ROLE_IDS, ROLE_LABELS, MKC_COLOR, ROLE_SYNC_HOURS, rolesEnabled } = require('./bot');
+const { bot, CHANNEL_ID, ROLE_IDS, ROLE_LABELS, ROLE_SYNC_HOURS, rolesEnabled } = require('./bot');
 
 // ---------- Automatic roles ----------
 // Leaderboard roles + MKC: Discord accounts with a visible MKCentral profile (src/modules/mkc.js)
@@ -10,46 +10,74 @@ function roleHolders() {
   return holders;
 }
 
-// MKC role: created by the bot, MKCentral green, no permission, not mentionable, not shown as its own group in the
-// member list (no hoist), just above the verified role.
-// Its settings are enforced at every start; its ID is kept in the database (kv "mkc_role_id").
-async function ensureMkcRole() {
-  if (!require('../modules/mkc').ENABLED) return;
+// Badge roles: created by the bot, one per badge that has no role of its own in .env, with the badge's colour and
+// icon (when the server can show role icons, boost level 2). No permission, not mentionable, not shown as its own
+// group in the member list (no hoist). An existing role with the same name (emoji and case ignored) is used.
+// Their settings are enforced at every start; their IDs are kept in the database (kv "<key>_role_id").
+// The record roles follow the leaderboards; the contest ones are kept for good, like the badges.
+const BADGE_ROLES = [
+  { key: 'mkc', name: 'MKC', enabled: () => require('../modules/mkc').ENABLED },
+  { key: 'rr', name: '🗺️ Regional record holder' },
+  { key: 'nr', name: '🏠 National record holder' },
+  { key: 'totw', type: 'track' },
+  { key: 'progress', type: 'progress' },
+  { key: 'boc', type: 'countries' },
+];
+const roleName = (def) => def.name || require('../modules/events').TYPES[def.type].role;
+const plain = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+async function ensureBadgeRole(guild, def, below) {
+  const badges = require('../modules/badges');
+  const badge = badges.BADGES.find((b) => b.id === def.key);
+  const name = roleName(def);
+  const color = parseInt(badge.color.slice(1), 16);
+  const reason = `MK8DX Times: role of the players with the ${badge.name} badge`;
+  let role = guild.roles.cache.get(store.kvGet(`${def.key}_role_id`) || '')
+    || guild.roles.cache.find((r) => !r.managed && plain(r.name) === plain(name));
+  let created = false;
+  if (!role) {
+    role = await guild.roles.create({ name, colors: { primaryColor: color }, permissions: [], hoist: false, mentionable: false, reason });
+    created = true;
+    console.log(`[roles] Role "${name}" created`);
+  } else {
+    const edits = {};
+    if (role.colors?.primaryColor !== color) edits.colors = { primaryColor: color };
+    if (role.permissions.bitfield !== 0n) edits.permissions = [];
+    if (role.mentionable) edits.mentionable = false;
+    if (role.hoist) edits.hoist = false; // not shown as its own group in the member list
+    if (Object.keys(edits).length) await role.edit({ ...edits, reason });
+  }
+  store.kvSet(`${def.key}_role_id`, role.id);
+  ROLE_IDS[def.key] = role.id;
+  if (guild.features.includes('ROLE_ICONS') && (!role.icon || store.kvGet(`${def.key}_role_icon`) !== badges.iconVersion(badge))) {
+    await role.setIcon(badges.iconFile(badge), reason)
+      .then(() => store.kvSet(`${def.key}_role_icon`, badges.iconVersion(badge)))
+      .catch((e) => console.warn(`[roles] Could not set the icon of "${role.name}": ${e.message}`));
+  }
+  // MKC: always just above the verified role; a new badge role: placed there once, then left where the staff puts it
+  if ((created || def.key === 'mkc') && below && role.position !== below.position + 1) {
+    const me = await guild.members.fetchMe();
+    if (below.position + 1 < me.roles.highest.position) {
+      await role.setPosition(below.position + 1, { reason }).catch((e) => console.warn(`[roles] Could not move "${role.name}": ${e.message}`));
+    }
+  }
+  return role;
+}
+
+// Creates / checks every badge role (at start, and before a contest gives its role)
+async function ensureBadgeRoles() {
   try {
     const guild = await getGuild();
     await guild.roles.fetch();
-    let role = guild.roles.cache.get(store.kvGet('mkc_role_id') || '')
-      || guild.roles.cache.find((r) => r.name === 'MKC' && !r.managed);
-    const reason = 'MK8DX Times: role of the players with an MKCentral profile';
-    if (!role) {
-      role = await guild.roles.create({ name: 'MKC', colors: { primaryColor: MKC_COLOR }, permissions: [], hoist: false, mentionable: false, reason });
-      console.log('[roles] MKC role created');
-    } else {
-      const edits = {};
-      if (role.colors?.primaryColor !== MKC_COLOR) edits.colors = { primaryColor: MKC_COLOR };
-      if (role.permissions.bitfield !== 0n) edits.permissions = [];
-      if (role.mentionable) edits.mentionable = false;
-      if (role.hoist) edits.hoist = false; // not shown as its own group in the member list
-      if (Object.keys(edits).length) await role.edit({ ...edits, reason });
-    }
-    store.kvSet('mkc_role_id', role.id);
-    ROLE_IDS.mkc = role.id;
-    // Badge icon on the role, when the server can show role icons (boost level 2)
-    const badges = require('../modules/badges');
-    const mkcBadge = badges.BADGES.find((b) => b.id === 'mkc');
-    if (guild.features.includes('ROLE_ICONS') && (!role.icon || store.kvGet('mkc_role_icon') !== badges.iconVersion(mkcBadge))) {
-      await role.setIcon(badges.iconFile(mkcBadge), reason)
-        .then(() => store.kvSet('mkc_role_icon', badges.iconVersion(mkcBadge)))
-        .catch((e) => console.warn(`[roles] Could not set the MKC role icon: ${e.message}`));
-    }
-    // just above the verified role (when the bot's own role is high enough)
-    const verified = ROLE_IDS.verified && guild.roles.cache.get(ROLE_IDS.verified);
-    const me = await guild.members.fetchMe();
-    if (verified && role.position !== verified.position + 1 && verified.position + 1 < me.roles.highest.position) {
-      await role.setPosition(verified.position + 1, { reason }).catch((e) => console.warn(`[roles] Could not move the MKC role: ${e.message}`));
+    const below = ROLE_IDS.verified && guild.roles.cache.get(ROLE_IDS.verified);
+    // last ones first: each new role goes just above the verified role, so they end up in this list's order
+    for (const def of [...BADGE_ROLES].reverse()) {
+      if (def.enabled && !def.enabled()) continue;
+      await ensureBadgeRole(guild, def, below)
+        .catch((e) => console.error(`[roles] Role "${roleName(def)}" not available (the bot needs "Manage Roles"): ${e.message}`));
     }
   } catch (e) {
-    console.error(`[roles] MKC role not available (the bot needs "Manage Roles"): ${e.message}`);
+    console.error(`[roles] Badge roles not available: ${e.message}`);
   }
 }
 async function getGuild() {
@@ -124,4 +152,4 @@ function scheduleRoleSync() {
   setInterval(check, 60 * 60 * 1000).unref();
 }
 
-module.exports = { syncMember, roleHolders, getGuild, syncRoles, ensureMkcRole, scheduleRoleSync };
+module.exports = { syncMember, roleHolders, getGuild, syncRoles, ensureBadgeRoles, scheduleRoleSync };

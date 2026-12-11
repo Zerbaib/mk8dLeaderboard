@@ -148,7 +148,7 @@ async function handleCommand(interaction) {
     }
     const target = interaction.options.getUser('user', true);
     const key = interaction.options.getString('role', true);
-    if (!ROLE_IDS[key]) { await ephemeral(`⚠️ The ${ROLE_LABELS[key]} role is not configured in .env.`); return; }
+    if (!ROLE_IDS[key]) { await ephemeral(`⚠️ The ${ROLE_LABELS[key]} role is not configured (.env, or the bot could not create it).`); return; }
     if (sub === 'add') {
       const added = store.addManualRole(target.id, key, interaction.user.username);
       await syncMember(target.id);
