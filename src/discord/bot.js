@@ -17,6 +17,8 @@ const ROLE_IDS = {
   // Created by the bot itself, one per badge that has no role above (see BADGE_ROLES in roles.js)
   mkc: null, rr: null, nr: null, totw: null, progress: null, boc: null,
 };
+// Roles read instead of given: the badge goes to whoever has the role (src/discord/perks.js), created by the bot
+const PERK_ROLE_IDS = { supporter: null };
 const ROLE_LABELS = { verified: 'Verified', wr: 'WR holder', formerWr: 'Former WR', top10: 'Top 10', mkc: 'MKC',
   rr: 'Regional record', nr: 'National record', totw: 'Track of the Week', progress: 'Biggest Progress', boc: 'Battle of Countries' };
 const ROLE_SYNC_HOURS = Number(process.env.ROLE_SYNC_HOURS || 48);
@@ -32,4 +34,4 @@ const flag = (code) => (code && code.length === 2
 // Shared state: set by start() in index.js
 const bot = { client: null, ready: false, membersIntent: false };
 
-module.exports = { bot, CHANNEL_ID, MOD_ROLE_ID, UPLOAD_DIR, MAX_ATTACH, COLORS, LABELS, flag, PUBLIC_URL, ROLE_IDS, ROLE_LABELS, rolesEnabled, ROLE_SYNC_HOURS, TOKEN, BOT_STATUS };
+module.exports = { bot, CHANNEL_ID, MOD_ROLE_ID, UPLOAD_DIR, MAX_ATTACH, COLORS, LABELS, flag, PUBLIC_URL, ROLE_IDS, PERK_ROLE_IDS, ROLE_LABELS, rolesEnabled, ROLE_SYNC_HOURS, TOKEN, BOT_STATUS };

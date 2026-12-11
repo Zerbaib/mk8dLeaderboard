@@ -177,7 +177,7 @@ A bot is needed for the buttons (a webhook cannot receive clicks).
 ### Setup
 
 22. [Developer Portal](https://discord.com/developers/applications) → **New Application** → **Bot** → **Reset Token** → `DISCORD_TOKEN`.
-2. **Bot** → **Privileged Gateway Intents** → enable **Server Members Intent** (needed for the roles and contests).
+2. **Bot** → **Privileged Gateway Intents** → enable **Server Members Intent** (needed for the roles, contests and the BOOST / SUPPORTER badges).
 3. **OAuth2 → URL Generator**: scopes `bot` + `applications.commands`. Permissions:
    *View Channels, Send Messages, Embed Links, Attach Files, Manage Roles, Manage Server, Manage Expressions*.
 4. **Developer Mode** (Settings → Advanced), then right-click → **Copy ID** for the channel, roles and your user.
@@ -231,6 +231,7 @@ Members listed in `ADMIN_DISCORD_IDS` can also use the admin commands.
 | *(created by the bot)* **🏁 Track of the Week Winner** | TOTW badge (kept for good) |
 | *(created by the bot)* **📈 Biggest Progress Winner** | PROGRESS badge (kept for good) |
 | *(created by the bot)* **🌍 Battle of Countries Champion** | BOC badge (kept for good) |
+| *(created by the bot)* **💖 Supporter** | Given **by hand** by the staff (donors); gives the SUPPORTER badge |
 
 - Verified role: given at once. Other roles: at every sync (`ROLE_SYNC_HOURS`) and when a member joins.
 - Members without an account lose the roles at the next sync. Bots are never touched.
@@ -242,6 +243,8 @@ Members listed in `ADMIN_DISCORD_IDS` can also use the admin commands.
   that can show role icons (boost level 2), the badge is set as the role icon (updated when it changes).
 - The record roles follow the leaderboards like the badges; the contest roles are kept for good like the badges
   (given at the draw, and to everyone who has the badge at each sync).
+- **💖 Supporter** works the other way round: the bot creates it but never gives or removes it; the staff gives it
+  on Discord and the SUPPORTER badge follows it. The BOOST badge uses Discord's own booster status (no role created).
 - **MKC**: given as soon as an MKCentral profile is found, removed when it disappears. Not available in
   `/manual-role` (the other badge roles are).
 
@@ -305,8 +308,14 @@ opens a bubble listing what it was won with: the contests (`#2`, track, date) or
 | **TOTW** (orange) | `:TOTW_1:` `:TOTW_2:` | Won a Track of the Week (every winning place when there are several) | Wins |
 | **BOC** (teal) | `:BOC_1:` `:BOC_2:` | Scored points for the winning country of a Battle of Countries | Wins |
 | **PROGRESS** (pink) | `:PROGRESS_1:` to `_3:` | Won a Biggest Progress | Wins |
+| **BOOST** (Nitro pink) | `:BOOST_1:` `:BOOST_2:` | The player's Discord account boosts the server (hover: since when) | — |
+| **SUPPORTER** (red) | `:SUPPORTER_1:` to `_4:` | The player's Discord account has the `💖 Supporter` role (hover: since when) | — |
 
 - **Records badges** (WR, TOP 10, RR, NR, EX-WR) are live: they follow the leaderboards.
+- **Discord badges** (BOOST, SUPPORTER) are read from the server by the bot (`src/discord/perks.js`, table
+  `discord_perks`): from every member at start and at each role sync, and live when a member's boost or roles change
+  or when they leave. Needs the **Server Members Intent** (Discord setup above). To thank a donor, give them the `💖 Supporter` role on Discord:
+  the badge appears at once (and goes away when the role is removed).
 - **Contest badges** (TOTW, BOC, PROGRESS) are given when the results are drawn and **kept for good** (table
   `player_badges`, filled in `src/modules/events.js`); each new win adds one to the count. Contests that ended before the
   badges existed gave theirs at the first start (winners only: for a past Battle of Countries, only its top
@@ -538,7 +547,7 @@ src/
     styles.js           Puts public/css together (inlined in the pages)
   modules/              Features: badges, contests (events), private leaderboards, profile pictures (avatars), MKCentral
   discord/              Bot: index (start), review (moderator messages, DMs), interactions, commands, roles, emojis,
-                        embeds, events (/event), profile (/profil), updateNotify
+                        embeds, events (/event), profile (/profil), perks (booster / supporter badges), updateNotify
   images/               Generated images: page previews (og), share images, track image lookup
   integrations/         Record announcements (webhook), X and Reddit (social), mkwrs.com parser
   ops/                  Disk usage + WAL checkpoint (storage), update log, purge of old submissions
