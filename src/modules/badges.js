@@ -1,7 +1,7 @@
 // Player badges: shown under the name on the player page and in the /profil command.
 //
 // Look: a text tag (`tag` + `color`): slanted racing letters, white with an outline in the colour, drawn in CSS.
-// On Discord the tag is a server emoji, drawn by `node scripts/assets/badge-icon.js` into public/badges/ two ways:
+// On Discord the tag is a server emoji, drawn by `node scripts/assets/badge-icon.js` into public/img/badges/ two ways:
 //   split (default)       <id>-1.png, <id>-2.png...: the tag at the size of the text, cut into squares put side by
 //                         side; emojis named <EMOJI>_1, <EMOJI>_2... (or <EMOJI> when the tag fits in one square)
 //   single                <id>.png: the whole tag in one square, long tags on two lines (`lines`); emoji <EMOJI>
@@ -81,7 +81,7 @@ const BADGES = [
   },
 ];
 
-const iconPath = (b) => `/badges/${b.id}.png`;
+const iconPath = (b) => `/img/badges/${b.id}.png`;
 const hash = (file) => {
   try { return crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex').slice(0, 8); } catch { return '1'; }
 };
@@ -98,7 +98,7 @@ function emojis(b) {
   let list = [];
   if (SPLIT) {
     const files = [];
-    for (let i = 1; fs.existsSync(path.join(PUBLIC, 'badges', `${b.id}-${i}.png`)); i++) files.push(path.join(PUBLIC, 'badges', `${b.id}-${i}.png`));
+    for (let i = 1; fs.existsSync(path.join(paths.IMG, 'badges', `${b.id}-${i}.png`)); i++) files.push(path.join(paths.IMG, 'badges', `${b.id}-${i}.png`));
     list = files.map((file, i) => ({ name: files.length > 1 ? `${b.emoji}_${i + 1}` : b.emoji, file, version: hash(file) }));
   }
   if (!list.length) list = [{ name: b.emoji, file: path.join(PUBLIC, iconPath(b)), version: versions[b.id] }];

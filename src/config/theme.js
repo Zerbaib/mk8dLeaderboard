@@ -1,12 +1,9 @@
-// Site colours, read from the theme blocks of public/style.css (the single place to change them).
+// Site colours, read from the theme blocks of public/css (theme.css, themes/*.css) (the single place to change them).
 // Used where CSS can't reach: preview/share images, the mobile browser colour, and the seasonal theme.
 //
-// Seasonal themes: a block `:root[data-theme="<name>"] { ... }` in style.css overrides the default colours,
+// Seasonal themes: a block `:root[data-theme="<name>"] { ... }` in public/css/themes/<name>.css overrides the default colours,
 // and the server puts data-theme="<name>" on the pages while the season lasts (see SEASONS).
 // THEME=<name> in .env forces a theme (THEME=default: never a seasonal one).
-const fs = require('fs');
-const path = require('path');
-const paths = require('./paths');
 
 const FALLBACK = { bg: '#06181d', text: '#eefbfa', muted: '#8db3b7', red: '#e5352b', yellow: '#ffc928', 'glow-1': '#e5352b', 'glow-2': '#ffc928' };
 
@@ -23,7 +20,7 @@ const vars = (block) => {
 
 const PALETTES = { default: { ...FALLBACK } };
 try {
-  const css = fs.readFileSync(path.join(paths.PUBLIC, 'style.css'), 'utf8');
+  const css = require('../views/styles').read();
   const root = css.match(/:root\s*{([\s\S]*?)}/);
   Object.assign(PALETTES.default, vars(root ? root[1] : ''));
   for (const [, name, block] of css.matchAll(/:root\[data-theme="([\w-]+)"\]\s*{([\s\S]*?)}/g)) {

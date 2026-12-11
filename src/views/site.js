@@ -10,14 +10,14 @@ const { COUNTRIES, REGIONS } = require('../game/countries');
 // ---------- Metadata ----------
 const META = { tracks: TRACKS.map((t) => ({ ...t })), cups: CUPS, cupsFr: CUPS_FR, countries: COUNTRIES, regions: REGIONS, legal: LEGAL,
   parts: Object.fromEntries(Object.entries(PARTS.PARTS).map(([k, list]) => [k, list.map(({ id, name, nameFr }) => ({ id, name, nameFr }))])) };
-// Track images (public/tracks): scanned at start and every 2 minutes, so new images appear without a restart
+// Track images (public/img/tracks): scanned at start and every 2 minutes, so new images appear without a restart
 const scanTrackImages = () => {
   const n = trackImages.scan(META.tracks);
-  if (n !== LEGAL.trackImages) console.log(`[tracks] ${n}/${META.tracks.length} track image(s) found in public/tracks`);
+  if (n !== LEGAL.trackImages) console.log(`[tracks] ${n}/${META.tracks.length} track image(s) found in public/img/tracks`);
   LEGAL.trackImages = n;
-  // Combo part icons (public/parts)
-  const parts = Object.values(META.parts).reduce((sum, list) => sum + trackImages.scan(list, trackImages.PARTS_DIR, '/parts'), 0);
-  if (parts !== LEGAL.partImages) console.log(`[parts] ${parts} combo part image(s) found in public/parts`);
+  // Combo part icons (public/img/parts)
+  const parts = Object.values(META.parts).reduce((sum, list) => sum + trackImages.scan(list, trackImages.PARTS_DIR, '/img/parts'), 0);
+  if (parts !== LEGAL.partImages) console.log(`[parts] ${parts} combo part image(s) found in public/img/parts`);
   LEGAL.partImages = parts;
 };
 scanTrackImages();

@@ -36,13 +36,13 @@ function scripts() {
   ].join('\n  ');
 }
 // The CSS is put directly in the page (no render-blocking request); scripts get a version for long caching
-const CSS = fs.readFileSync(path.join(PUBLIC, 'style.css'), 'utf8')
+const CSS = require('./styles').read()
   .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '').replace(/\s{2,}/g, ' ');
 const TEMPLATE_EN = fs.readFileSync(path.join(paths.VIEWS, 'template.html'), 'utf8')
   .replace('<!--STYLE-->', () => `<style>${CSS}</style>`)
   .replace('<!--SCRIPTS-->', () => scripts())
   // Logos get a version too, so browsers can keep them for a year
-  .replace(/\/(logo-\d+\.webp)/g, (m, f) => `/${f}?v=${version(f)}`);
+  .replace(/\/(img\/logos\/logo-\d+\.webp)/g, (m, f) => `/${f}?v=${version(f)}`);
 
 // French template: same page with the menus translated and the links under /fr
 const FR_TEXT = [

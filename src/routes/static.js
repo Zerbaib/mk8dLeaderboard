@@ -25,6 +25,9 @@ router.use((req, res, next) => {
   }
   next();
 });
+// Images moved to /img/ (links already posted on Discord, pages kept in a cache): sent to their new address
+router.get(/^\/(badges|tracks|parts)\/([\w.-]+\.(?:png|webp|jpe?g|avif))$/, (req, res) => res.redirect(301, `/img/${req.params[0]}/${req.params[1]}`));
+router.get(/^\/(logo-\d+\.webp)$/, (req, res) => res.redirect(301, `/img/logos/${req.params[0]}`));
 router.use(express.static(paths.PUBLIC, { index: false, redirect: false, cacheControl: false }));
 router.use('/uploads', express.static(paths.UPLOADS, { maxAge: '7d' }));
 // Self-hosted flags and fonts: no request is made to third-party servers

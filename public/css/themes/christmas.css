@@ -1,0 +1,38 @@
+/* ----- Seasonal themes ------------------------------------------------
+   Turned on by the server with <html data-theme="..."> while the season
+   lasts (dates in src/config/theme.js; THEME=<name> in .env forces one).
+   Only the colours that change are listed. */
+
+/* Christmas: from December 1 to December 26, 4:00 (nightly update) */
+:root[data-theme="christmas"] {
+  --bg: #0a1d15;
+  --bg-2: #0f2a1f;
+  --card: #123226;
+  --card-2: #183f30;
+  --line: #25584a;
+  --text: #f6fbf7;
+  --text-2: #d5e9dd;
+  --muted: #9dc2ae;
+  --red: #d7263d;
+  --red-2: #f0435a;
+  --yellow: #f4c542;
+  --on-yellow: #1f1600;
+  --blue: #5cc8ff;
+  --glow-1: #d7263d;
+  --glow-2: #f4c542;
+  --glow-1-strength: 24%;
+  --check-dark: #d7263d;   /* candy-cane stripe under the top bar */
+}
+/* Light snow, and a small tree next to the logo */
+[data-theme="christmas"] body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .55;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 90px 120px, #fff 50%, transparent 51%),
+    radial-gradient(2.5px 2.5px at 160px 60px, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 230px 190px, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 300px 90px, #fff 50%, transparent 51%);
+  background-size: 320px 240px; animation: snow 18s linear infinite; }
+@keyframes snow { to { background-position: 40px 240px; } }
+@media (prefers-reduced-motion: reduce) { [data-theme="christmas"] body::before { animation: none; } }
+[data-theme="christmas"] main, [data-theme="christmas"] .footer { position: relative; z-index: 1; }
+[data-theme="christmas"] .brand b::after { content: ' 🎄'; font-size: .8em; }

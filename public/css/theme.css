@@ -1,0 +1,89 @@
+@font-face { font-family: Inter; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/inter/inter-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: Inter; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/inter/inter-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: Inter; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/inter/inter-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: Inter; font-style: normal; font-weight: 700; font-display: swap; src: url(/fonts/inter/inter-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Russo One'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/russo-one/russo-one-latin-400-normal.woff2) format('woff2'); }
+
+/* =====================================================================
+   MK8DX Times - stylesheets (put together in this order by the server,
+   see src/views/styles.js, and inlined in every page)
+   ---------------------------------------------------------------------
+   theme.css        0. Theme (the only place with colours: change these
+                       to re-theme)
+   themes/*.css        seasonal themes (Christmas)
+   base.css         1. Base, 2. Top bar & footer
+   components.css   3. Buttons & forms, 4. Layout & cards,
+                    5. Tables, ranks & pills, 6. Tracks (grid + picker)
+   pages.css        7. Track & player pages, 8. Account & Discord
+                    verification, 9. Legal pages & cookie banner,
+                    10. Charts & admin, 11. Contests & private
+                    leaderboards, 12. Combos, 13. Share window
+   ===================================================================== */
+
+/* ===== 0. Theme =====================================================
+   Surfaces go from darkest (--bg) to lightest (--card-2).
+   Tints (hover, alerts, pills...) are mixed from these colours with
+   color-mix(), so they follow the theme on their own.
+   Other palettes tried, to swap in --bg / --bg-2 / --card / --card-2 / --line / --muted:
+     Graphite  : #0d1017 #141924 #181e2b #1f2737 #2a3346 #8f9bb3
+     Night blue: #0a0e27 #10163a #151c47 #1c2558 #2b3670 #9aa4d4
+     Violet    : #120c24 #1a1233 #21173f #2a1e4f #3a2b66 #a99cc9
+   The server reads --bg, --text, --muted, --red, --yellow and --glow-*
+   from this block for the preview images and the mobile browser colour
+   (src/config/theme.js), so keep them as plain #hex values. */
+:root {
+  /* Surfaces */
+  --bg: #06181d;
+  --bg-2: #0b232a;         /* inputs, code, inset boxes */
+  --card: #0e2b33;
+  --card-2: #133741;       /* raised: buttons, hover, chips */
+  --line: #1e4955;         /* borders and separators */
+
+  /* Text */
+  --text: #eefbfa;
+  --text-2: #c6dfe0;       /* long paragraphs, labels */
+  --muted: #8db3b7;        /* hints, table headers */
+
+  /* Brand & status */
+  --red: #e5352b;          /* main buttons, errors */
+  --red-2: #ff4d3d;        /* lighter red: gradients, error text */
+  --yellow: #ffc928;       /* highlights, active tabs, 150/200cc */
+  --on-yellow: #1b1400;    /* text on yellow */
+  --blue: #2d8cff;         /* links, focus, bars */
+  --green: #2ecc71;        /* success */
+
+  /* Page glow (top left, top right) */
+  --glow-1: #e5352b;
+  --glow-2: #ffc928;
+  --glow-1-strength: 20%;
+  --glow-2-strength: 12%;
+
+  /* Medals */
+  --gold: #ffd34d;
+  --silver: #c9d3e3;
+  --bronze: #e19a5b;
+  --medal-1: linear-gradient(180deg, #ffe27a, #e9b100);  --medal-1-ink: #3a2a00;
+  --medal-2: linear-gradient(180deg, #eef3fb, #aab6c9);  --medal-2-ink: #222b38;
+  --medal-3: linear-gradient(180deg, #f2b77f, #c27236);  --medal-3-ink: #3a1d05;
+
+  /* Checkered flag */
+  --check-light: #fff;
+  --check-dark: #111;
+
+  /* Derived (usually no need to touch) */
+  --topbar-bg: color-mix(in srgb, var(--bg) 85%, transparent);
+  --overlay: color-mix(in srgb, var(--bg) 80%, transparent);
+  --hover: color-mix(in srgb, var(--text) 3%, transparent);
+  --hover-strong: color-mix(in srgb, var(--text) 6%, transparent);
+  --shadow: rgba(0, 0, 0, .5);
+
+  /* Other brands (keep their official colours) */
+  --discord: #5865f2;
+  --instagram: #ff0069;
+
+  /* Shape & type */
+  --radius: 14px;
+  --font: Inter, system-ui, sans-serif;
+  --font-title: 'Russo One', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

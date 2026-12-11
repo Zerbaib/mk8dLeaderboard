@@ -6,10 +6,14 @@ uploads/*
 !data/.gitkeep
 
 # Track images (Nintendo screenshots): kept on the server, not in git
-public/tracks/*
-!public/tracks/README.md
+public/img/tracks/*
+!public/img/tracks/README.md
 
 # Combo part icons (Nintendo artwork): kept on the server, not in git
-public/parts/*
-!public/parts/README.md
+public/img/parts/*
+!public/img/parts/README.md
+
+# Old places of these images (copied into public/img at start, can be deleted)
+public/tracks/
+public/parts/
 data/fonts/

@@ -1,15 +1,15 @@
-// Track preview images placed in public/tracks/<track id>.<webp|jpg|jpeg|png|avif>
+// Track preview images placed in public/img/tracks/<track id>.<webp|jpg|jpeg|png|avif>
 // They are optional: without an image, the site shows a placeholder in the cup's colours.
 const fs = require('fs');
 const path = require('path');
 const paths = require('../config/paths');
 
-const DIR = path.join(paths.PUBLIC, 'tracks');
+const DIR = path.join(paths.IMG, 'tracks');
 const EXTS = ['webp', 'avif', 'jpg', 'jpeg', 'png'];
 
-// Fills track.image ('/tracks/<file>?v=<mtime>' or null) on the given track objects; returns how many were found
-// (also used for the combo part images: scan(parts, PARTS_DIR, '/parts'))
-function scan(tracks, dir = DIR, base = '/tracks') {
+// Fills track.image ('/img/tracks/<file>?v=<mtime>' or null) on the given track objects; returns how many were found
+// (also used for the combo part images: scan(parts, PARTS_DIR, '/img/parts'))
+function scan(tracks, dir = DIR, base = '/img/tracks') {
   let files = [];
   try { files = fs.readdirSync(dir); } catch { /* no folder yet */ }
   const byId = {};
@@ -34,5 +34,17 @@ function scan(tracks, dir = DIR, base = '/tracks') {
   return count;
 }
 
-const PARTS_DIR = path.join(paths.PUBLIC, 'parts');
+const PARTS_DIR = path.join(paths.IMG, 'parts');
+
+// These images used to be in public/tracks and public/parts (not in git, copied on the server by hand):
+// the missing ones are copied into public/img/ at start. The old folders are left as they were (they can be deleted).
+for (const [old, dir] of [[path.join(paths.PUBLIC, 'tracks'), DIR], [path.join(paths.PUBLIC, 'parts'), PARTS_DIR]]) {
+  try {
+    const files = fs.readdirSync(old).filter((f) => EXTS.includes(path.extname(f).slice(1).toLowerCase()));
+    let copied = 0;
+    fs.mkdirSync(dir, { recursive: true });
+    for (const f of files) if (!fs.existsSync(path.join(dir, f))) { fs.copyFileSync(path.join(old, f), path.join(dir, f)); copied++; }
+    if (copied) console.log(`[images] ${copied} image(s) copied from public/${path.basename(old)} to public/img/${path.basename(dir)}`);
+  } catch { /* no old folder */ }
+}
 module.exports = { scan, DIR, PARTS_DIR, EXTS };
