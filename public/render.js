@@ -425,13 +425,15 @@
     const BADGE_TITLES = {
       mkc: [tr('MKCentral profile', 'Profil MKCentral'), tr('Team on MKCentral', 'Équipe sur MKCentral')],
     };
-    // A badge: its icon (+ its text), as a link when it has one; an optional extra part (e.g. the MKC team)
+    // A badge: its tag or icon (+ its text), as a link when it has one; an optional extra part (e.g. the MKC team)
     function badge(b) {
       const [title = b.name, extraTitle = ''] = BADGE_TITLES[b.id] || [];
       const link = (href, cls, tip, inner) => (href
         ? `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(tip)}">${inner}</a>`
         : `<span class="${cls}" title="${esc(tip)}" tabindex="0">${inner}</span>`);
-      const icon = `<img class="badge-icon" src="${esc(b.icon)}" alt="${esc(b.name)}" width="22" height="22" loading="lazy" decoding="async">`;
+      const icon = b.tag
+        ? `<span class="badge-tag" style="--badge-c:${/^#[0-9a-f]{3,8}$/i.test(b.color || '') ? b.color : 'var(--text)'}" aria-label="${esc(b.name)}"><span>${esc(b.tag)}</span></span>`
+        : `<img class="badge-icon" src="${esc(b.icon)}" alt="${esc(b.name)}" width="22" height="22" loading="lazy" decoding="async">`;
       return `<span class="badge${b.text ? '' : ' badge-only'}" data-badge="${esc(b.id)}">${link(b.url, 'badge-main', title, `${icon}${b.text ? `<span>${esc(b.text)}</span>` : ''}`)}${
         b.extra ? link(b.extra.url, 'badge-extra', extraTitle, `${b.extra.tag ? `<b>${esc(b.extra.tag)}</b>` : ''}${esc(b.extra.text)}`) : ''}</span>`;
     }

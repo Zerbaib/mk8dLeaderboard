@@ -231,7 +231,7 @@ Members listed in `ADMIN_DISCORD_IDS` can also use the admin commands.
 - **MKC** role: created by the bot at startup (ID kept in `kv`), MKCentral green `#246F4A`, no permission, not
   mentionable, placed just above the verified role. Its settings are enforced at every start. Given as soon as an
   MKCentral profile is found, removed when it disappears. Not available in `/manual-role`. On servers that can show
-  role icons (boost level 2), the MKC logo is set as the role icon.
+  role icons (boost level 2), the MKC badge is set as the role icon (updated when it changes).
 
 ### Server emojis
 
@@ -277,17 +277,21 @@ After each run of the [update script](#update-script), the bot posts an embed in
 
 ### Badges
 
-Badges show under the player's name on the player page and in `/profil`: an icon tile, an optional text and link,
-and an optional extra part (e.g. the MKC team). A badge without text is just its icon, with a tooltip.
+Badges show under the player's name on the player page and in `/profil`: a tag or an icon, an optional text and
+link, and an optional extra part (e.g. the MKC team), all as plain text with no pill around them.
 
-| Badge | Shown when | Icon |
+| Badge | Shown when | Look |
 |---|---|---|
-| `mkc` | The player's Discord account has a visible MKCentral profile | MKCentral logo, `public/badges/mkc.png` |
+| `mkc` | The player's Discord account has a visible MKCentral profile | **MKC** in slanted racing letters, white with a green outline (`#246f4a`) |
 
-**Adding a badge:** icon in `public/badges/<id>.png` (128×128 square tile), an entry in `BADGES` in `src/badges.js`
-(its `get()` returns the text/link for a player, or `null`), and its tooltip in `BADGE_TITLES` in `public/render.js`.
-On Discord, the bot creates a server emoji from the icon (named after the badge's `emoji`) if the server doesn't have
-it yet (needs **Manage Expressions**); without it, `/profil` shows the badge's `fallback` emoji.
+**Adding a badge:** an entry in `BADGES` in `src/badges.js` (its `get()` returns the text/link for a player, or `null`)
+and its tooltip in `BADGE_TITLES` in `public/render.js`. Its look is either a text tag (`tag` + `color`, drawn in CSS)
+or an image `icon`. `public/badges/<id>.png` is its Discord emoji; for a text tag, draw it with
+`node scripts/badge-icon.js <TAG> "<#colour>" public/badges/<id>.png`.
+
+On Discord, the bot creates the server emoji (named after the badge's `emoji`, needs **Manage Expressions**) and
+replaces it when the icon file changes; an emoji of the same name that the bot didn't upload is left alone. Without
+it, `/profil` shows the badge's `fallback` emoji.
 
 ### MKCentral badge
 

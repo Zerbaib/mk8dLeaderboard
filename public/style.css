@@ -432,20 +432,21 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .progress[open] summary { margin-bottom: 12px; }
 .progress[open] summary::after { content: '▴'; }
 .progress-name { font-weight: 600; flex: 1; }
-/* Player badges (under the name; list in src/badges.js): icon tile + text, and an optional extra part */
-.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.badge { display: inline-flex; align-items: stretch; height: 30px; border-radius: 999px; background: var(--card-2);
-  box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 600; line-height: 1; overflow: hidden; }
-.badge-main, .badge-extra { display: inline-flex; align-items: center; gap: 7px; color: var(--text); text-decoration: none; }
-.badge-main { padding: 0 12px 0 4px; }
-.badge-only .badge-main { padding: 0 4px; }
-.badge-extra { padding: 0 12px 0 10px; gap: 5px; color: var(--muted); border-left: 1px solid var(--line); }
+/* Player badges (under the name; list in src/badges.js): tag or icon + text, and an optional extra part */
+.badges { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }
+.badge { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; font-size: 14px; font-weight: 600; line-height: 1; }
+.badge-main, .badge-extra { display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; color: var(--text); text-decoration: none; }
+.badge-main > span:last-child:not(.badge-tag), .badge-extra { overflow: hidden; text-overflow: ellipsis; }
+.badge-extra { gap: 5px; color: var(--muted); }
+.badge-extra::before { content: '·'; color: var(--muted); margin-right: 3px; }
 .badge-extra b { color: var(--text); }
-a.badge-main:hover, a.badge-extra:hover { background: var(--hover-strong); }
-.badge-main:focus-visible, .badge-extra:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 999px; }
-.badge { max-width: 100%; }
-.badge-main, .badge-extra { min-width: 0; white-space: nowrap; }
-.badge-main span, .badge-extra { overflow: hidden; text-overflow: ellipsis; }
+a.badge-main:hover > span:last-child:not(.badge-tag), a.badge-extra:hover { text-decoration: underline; }
+.badge-main:focus-visible, .badge-extra:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+/* Text tag: slanted racing letters, white with an outline in the badge colour (same look as its Discord emoji) */
+.badge-tag { display: inline-block; flex: none; font: 400 17px/1 var(--font-title); letter-spacing: .05em; color: #fff; padding: 2px 4px;
+  /* outline all around the letters (works in every browser, unlike text-stroke) */
+  text-shadow: 2.0px 0px 0 var(--badge-c), 1.73px 1.0px 0 var(--badge-c), 1.0px 1.73px 0 var(--badge-c), 0px 2.0px 0 var(--badge-c), -1.0px 1.73px 0 var(--badge-c), -1.73px 1.0px 0 var(--badge-c), -2.0px 0px 0 var(--badge-c), -1.73px -1.0px 0 var(--badge-c), -1.0px -1.73px 0 var(--badge-c), 0px -2.0px 0 var(--badge-c), 1.0px -1.73px 0 var(--badge-c), 1.73px -1.0px 0 var(--badge-c); }
+.badge-tag span { display: block; transform: skewX(-12deg); }
 .badge-icon { width: 22px; height: 22px; border-radius: 6px; flex: none; display: block; }
 .mkc-hint { display: flex; align-items: center; gap: 8px; margin: -4px 0 14px; }
 

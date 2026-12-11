@@ -528,8 +528,11 @@ async function ensureMkcRole() {
     store.kvSet('mkc_role_id', role.id);
     ROLE_IDS.mkc = role.id;
     // Badge icon on the role, when the server can show role icons (boost level 2)
-    if (!role.icon && guild.features.includes('ROLE_ICONS')) {
-      await role.setIcon(require('./badges').iconFile(require('./badges').BADGES.find((b) => b.id === 'mkc')), reason)
+    const badges = require('./badges');
+    const mkcBadge = badges.BADGES.find((b) => b.id === 'mkc');
+    if (guild.features.includes('ROLE_ICONS') && (!role.icon || store.kvGet('mkc_role_icon') !== badges.iconVersion(mkcBadge))) {
+      await role.setIcon(badges.iconFile(mkcBadge), reason)
+        .then(() => store.kvSet('mkc_role_icon', badges.iconVersion(mkcBadge)))
         .catch((e) => console.warn(`[roles] Could not set the MKC role icon: ${e.message}`));
     }
     // just above the verified role (when the bot's own role is high enough)
@@ -619,10 +622,21 @@ async function ensureBadgeEmojis() {
   try {
     const guild = await getGuild();
     const list = await guild.emojis.fetch();
-    for (const b of require('./badges').BADGES) {
-      if (!b.emoji || [...list.values()].some((e) => e.name.toLowerCase() === b.emoji.toLowerCase())) continue;
-      await guild.emojis.create({ attachment: require('./badges').iconFile(b), name: b.emoji, reason: `MK8DX Times: ${b.name} badge` });
-      console.log(`[discord] Emoji :${b.emoji}: created for the ${b.name} badge`);
+    const badges = require('./badges');
+    for (const b of badges.BADGES) {
+      if (!b.emoji) continue;
+      // "<emoji id>:<icon version>" of the emoji the bot made: replaced when the icon changes
+      const [madeId, madeVersion] = String(store.kvGet(`badge_emoji_${b.id}`) || '').split(':');
+      const existing = [...list.values()].find((e) => e.name.toLowerCase() === b.emoji.toLowerCase());
+      if (existing) {
+        // ours: the one we recorded, or one the bot uploaded before versions were recorded
+        const ours = existing.id === madeId || (await existing.fetchAuthor().catch(() => null))?.id === client.user.id;
+        if (!ours || (existing.id === madeId && madeVersion === badges.iconVersion(b))) continue; // not ours, or up to date
+      }
+      if (existing) await existing.delete(`MK8DX Times: new ${b.name} badge icon`);
+      const emoji = await guild.emojis.create({ attachment: badges.iconFile(b), name: b.emoji, reason: `MK8DX Times: ${b.name} badge` });
+      store.kvSet(`badge_emoji_${b.id}`, `${emoji.id}:${badges.iconVersion(b)}`);
+      console.log(`[discord] Emoji :${b.emoji}: ${existing ? 'updated' : 'created'} for the ${b.name} badge`);
     }
   } catch (e) {
     console.warn(`[discord] Badge emojis not created (the bot needs "Manage Expressions"): ${e.message}`);

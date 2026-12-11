@@ -1,7 +1,9 @@
 // Player badges: small icons shown under the name on the player page and in the /profil command.
 //
 // To add a badge:
-//   1. put its icon in public/badges/<id>.png (square, 128x128, rounded tile; it is also used as the Discord emoji)
+//   1. its look: either a text tag (`tag` + `color`: white tag, coloured outline and letters, drawn in CSS) or an image
+//      icon; in both cases public/badges/<id>.png is the Discord emoji (128x128; for a text tag:
+//      node scripts/badge-icon.js <TAG> "<#colour>" public/badges/<id>.png)
 //   2. add it to BADGES below (order = display order)
 //   3. give it a test in `get` that returns its text/link for a player, or null when the player doesn't have it
 //   4. add its tooltip in BADGE_TITLES in public/render.js (English + French)
@@ -15,7 +17,9 @@ const BADGES = [
   {
     id: 'mkc',
     name: 'MKCentral',
-    icon: '/badges/mkc.png',
+    tag: 'MKC',              // text tag drawn on the site
+    color: '#246f4a',        // MKCentral green
+    icon: '/badges/mkc.png', // Discord emoji (same look)
     emoji: 'mkc',            // server emoji used in Discord messages
     fallback: '🟢',          // when the server has no such emoji
     // MKCentral profile of the linked Discord account (src/mkc.js)
@@ -41,7 +45,7 @@ function forPlayer(ctx) {
     let data = null;
     try { data = b.get(ctx); } catch { data = null; }
     if (!data) continue;
-    out.push({ id: b.id, name: b.name, icon: `${b.icon}?v=${versions[b.id]}`, emoji: b.emoji, fallback: b.fallback, ...data });
+    out.push({ id: b.id, name: b.name, tag: b.tag || null, color: b.color || null, icon: `${b.icon}?v=${versions[b.id]}`, emoji: b.emoji, fallback: b.fallback, ...data });
   }
   return out;
 }
@@ -49,4 +53,7 @@ function forPlayer(ctx) {
 // Icon file on disk (to create the Discord emoji)
 const iconFile = (b) => path.join(PUBLIC, b.icon);
 
-module.exports = { BADGES, forPlayer, iconFile };
+// Version (hash) of a badge's icon file: the bot replaces its emoji / role icon when it changes
+const iconVersion = (b) => versions[b.id];
+
+module.exports = { BADGES, forPlayer, iconFile, iconVersion };
