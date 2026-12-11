@@ -139,7 +139,7 @@ All settings are in `.env` (template: `.env.example`). Only `PUBLIC_URL` and the
 | `RATE_LIMIT` | `10` | Submissions per IP every 10 min |
 | `LOW_DISK_WARNING_MB` | `500` | Hourly log warning under this free space |
 | `UPDATE_LOG` | `/var/log/mk8dxtimes-update.log` | Log of the update script, read by `/admin` |
-| `BADGE_EMOJIS` | `split` | Discord emojis of the badges: `split` (long tags cut into several emojis, as big as the text) or `single` (one emoji per badge, long tags on two lines). See [Badges](#badges) |
+| `BADGE_EMOJIS` | `split` | Badge emojis the bot writes: `split` (long tags cut into several emojis, as big as the text; the single ones are uploaded too, for the members) or `single` (one emoji per badge, long tags on two lines; only these are uploaded). See [Badges](#badges) |
 | `MKCENTRAL` | `on` | `off` disables the MKCentral badges and lookups |
 | `MKCENTRAL_MAX_PER_HOUR` | `60` | Max requests to MKCentral per hour |
 | `THEME` | *(auto)* | Force a theme: `default`, `christmas`. Empty = seasonal themes by date |
@@ -302,8 +302,8 @@ opens a bubble listing what it was won with: the contests (`#2`, track, date) or
 | **MKC** (green) | `:MKC_1:` `:MKC_2:` | The player's Discord account has a visible MKCentral profile | — |
 | **WR** (gold) | `:WR_1:` `:WR_2:` | The player holds a world record (150cc and 200cc together) | Records held |
 | **TOP 10** (blue) | `:TOP10_1:` `:TOP10_2:` | The player is in the world top 10 of a track | Tracks in the top 10 |
-| **RR** (purple) | `:RR:` | Best time of the player's region on a track (not for the "Other" region) | Regional records |
-| **NR** (red) | `:NR:` | Best time of the player's country on a track | National records |
+| **RR** (purple) | `:RR_1:` | Best time of the player's region on a track (not for the "Other" region) | Regional records |
+| **NR** (red) | `:NR_1:` | Best time of the player's country on a track | National records |
 | **EX-WR** (grey) | `:EX_WR_1:` `:EX_WR_2:` | One of the player's times was the world record when it was approved, and they lost it since | Records lost |
 | **TOTW** (orange) | `:TOTW_1:` `:TOTW_2:` | Won a Track of the Week (every winning place when there are several) | Wins |
 | **BOC** (teal) | `:BOC_1:` `:BOC_2:` | Scored points for the winning country of a Battle of Countries | Wins |
@@ -326,16 +326,18 @@ its emojis with `node scripts/assets/badge-icon.js <id>` (or no argument to redr
 `BADGE_TITLES` in `public/js/shared/render/pages/player.js`.
 
 **Discord emojis.** Discord shows emojis in a small square (22px in a message), where a long tag would be tiny. Each
-badge is drawn two ways in `public/img/badges/`, and `BADGE_EMOJIS` chooses:
+badge is drawn two ways in `public/img/badges/`, and `BADGE_EMOJIS` chooses which ones the bot writes in its messages:
 
 | `BADGE_EMOJIS` | Files | Emojis | In `/profil` |
 |---|---|---|---|
-| `split` (default) | `<id>-1.png`, `<id>-2.png`... | The tag at the size of the text, cut into squares put side by side (cuts between letters): `TOTW_1` + `TOTW_2`, `PROGRESS_1` to `_3`; `RR` and `NR` fit in one (`:RR:`). 17 emoji slots | Exactly like a word |
-| `single` | `<id>.png` | The whole tag in one square, long tags on two lines (`TOP/10`, `PRO/GRESS`); named exactly like the badge. 9 slots | Smaller |
+| `split` (default) | `<id>-1.png`, `<id>-2.png`... | The tag at the size of the text, cut into squares put side by side (cuts between letters), always numbered: `TOTW_1` + `TOTW_2`, `PROGRESS_1` to `_3`, `RR_1`. The single ones below are uploaded too, so the members can write a badge in one emoji (`:WR:`, `:TOTW:`). 34 emoji slots in all | Exactly like a word |
+| `single` | `<id>.png` | The whole tag in one square, long tags on two lines (`TOP/10`, `PRO/GRESS`); named exactly like the badge. Only these are uploaded: 11 slots | Smaller |
 
 The bot (needs **Manage Expressions**) uploads the emojis, replaces one when its file changes, renames one when its
 name changes, and removes the ones it made that the badges don't use any more (switching `BADGE_EMOJIS` cleans up by
-itself after a restart); an emoji of the same name that the bot didn't upload is left alone. In `/profil` each badge
+itself after a restart); an emoji of the same name that the bot didn't upload is left alone. The emojis it writes are
+uploaded first, so they are the ones that get a slot when the server is nearly full; an emoji that can't be uploaded
+is skipped (logged) without stopping the others. In `/profil` each badge
 has its own line (its emojis, then its text and count, e.g. `:TOTW_1::TOTW_2: ×2`), so Discord never wraps a tag;
 without the emojis, it shows the badge's `fallback` emoji. `<id>.png` is also the icon of the badge's role.
 

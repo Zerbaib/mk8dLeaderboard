@@ -5,9 +5,10 @@
 //
 // Discord shows emojis in a small square (22px in a message), so each badge is drawn two ways:
 //   public/img/badges/<id>.png        the whole tag in one square, long tags on two lines (`lines`, e.g. "TOP|10");
-//                                 also the MKC role icon. Used with BADGE_EMOJIS=single
+//                                 also the badge's role icon. Written by the bot with BADGE_EMOJIS=single; uploaded
+//                                 in both modes (:WR:, :TOTW:...) for the members
 //   public/img/badges/<id>-<n>.png    the tag at the size of the text, cut into squares put side by side in the
-//                                 message (TOTW -> 2 emojis), starting at the left. Used with BADGE_EMOJIS=split (default)
+//                                 message (TOTW -> TOTW_1 + TOTW_2), starting at the left. Written by the bot with BADGE_EMOJIS=split (default)
 const fs = require('fs');
 const path = require('path');
 const paths = require('../../src/config/paths');

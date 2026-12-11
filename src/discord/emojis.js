@@ -4,7 +4,8 @@ const E = require('./embeds');
 const { bot } = require('./bot');
 const { getGuild } = require('./roles');
 
-// Badge emojis (src/modules/badges.js): created from the badge files, one or several per badge (BADGE_EMOJIS=split|single).
+// Badge emojis (src/modules/badges.js): created from the badge files. With BADGE_EMOJIS=split (default), the cut ones the
+// bot writes (TOTW_1 + TOTW_2) and the single one for the members (TOTW); with single, only the single ones.
 // kv badge_emoji_<name> = "<emoji id>:<file version>" of each emoji the bot made: replaced when the file changes,
 // removed when the badge doesn't use it any more (e.g. TOTW after switching to TOTW_1 + TOTW_2).
 async function ensureBadgeEmojis() {
@@ -17,7 +18,7 @@ async function ensureBadgeEmojis() {
     const find = (name) => list.find((e) => e.name.toLowerCase() === name.toLowerCase());
 
     // Emojis the bot made that no badge uses now: removed first (frees their slots)
-    const wanted = new Set(badges.BADGES.flatMap((b) => badges.emojis(b).map((e) => e.name.toLowerCase())));
+    const wanted = new Set(badges.BADGES.flatMap((b) => badges.uploadedEmojis(b).map((e) => e.name.toLowerCase())));
     for (const b of badges.BADGES) {
       for (const name of badges.emojiNames(b)) {
         if (wanted.has(name.toLowerCase())) continue;
@@ -31,8 +32,13 @@ async function ensureBadgeEmojis() {
       }
     }
 
-    for (const b of badges.BADGES) {
-      for (const { name, file, version } of badges.emojis(b)) {
+    // The emojis the bot writes first (they matter most when the server runs out of slots), then the single ones
+    const todo = [
+      ...badges.BADGES.flatMap((b) => badges.emojis(b).map((e) => ({ b, ...e }))),
+      ...badges.BADGES.flatMap((b) => badges.uploadedEmojis(b).filter((e) => !badges.emojis(b).includes(e)).map((e) => ({ b, ...e }))),
+    ];
+    for (const { b, name, file, version } of todo) {
+      try {
         const existing = find(name);
         if (existing) {
           if (!(await isOurs(existing, name))) continue; // someone else's emoji of that name: left alone
@@ -46,10 +52,14 @@ async function ensureBadgeEmojis() {
             continue;
           }
           await existing.delete(`MK8DX Times: new ${b.name} badge emoji`);
+          list.splice(list.indexOf(existing), 1);
         }
         const emoji = await guild.emojis.create({ attachment: file, name, reason: `MK8DX Times: ${b.name} badge` });
+        list.push(emoji);
         store.kvSet(`badge_emoji_${name}`, `${emoji.id}:${version}`);
         console.log(`[discord] Emoji :${name}: ${existing ? 'updated' : 'created'} for the ${b.name} badge`);
+      } catch (e) {
+        console.warn(`[discord] Emoji :${name}: not created (the bot needs "Manage Expressions" and a free emoji slot): ${e.message}`);
       }
     }
   } catch (e) {
