@@ -2,7 +2,7 @@
 const { EmbedBuilder } = require('discord.js');
 const trackImages = require('../images/trackImages');
 
-const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
+const { PUBLIC_URL } = require('../config/env');
 // Discord downloads the images itself: only a public https address works
 const IS_PUBLIC = /^https:\/\//.test(PUBLIC_URL);
 

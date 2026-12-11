@@ -4,7 +4,7 @@ const {
   SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags,
 } = require('discord.js');
 const store = require('../db');
-const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
+const { SITE_URL: PUBLIC_URL } = require('../config/env');
 const E = require('./embeds');
 const { COUNTRY_BY_CODE, REGION_BY_ID } = require('../game/countries');
 

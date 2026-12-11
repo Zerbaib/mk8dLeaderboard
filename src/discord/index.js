@@ -20,7 +20,7 @@ const CHANNEL_ID = process.env.DISCORD_CHANNEL_ID;
 const MOD_ROLE_ID = process.env.DISCORD_MOD_ROLE_ID; // optional
 // Bot status (custom status shown under the bot's name)
 const BOT_STATUS = process.env.DISCORD_BOT_STATUS || '🚀 go on mk8dxtimes.com';
-const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
+const { SITE_URL: PUBLIC_URL } = require('../config/env');
 const UPLOAD_DIR = paths.UPLOADS;
 // Roles given automatically (optional): verified account, current record holder, former record holder, top 10
 const ROLE_IDS = {
