@@ -39,18 +39,20 @@ a.badge-main:hover .badge-label, a.badge-extra:hover .badge-label { text-decorat
   /* outline all around the letters (works in every browser, unlike text-stroke) */
   text-shadow: 2.0px 0px 0 var(--badge-c), 1.73px 1.0px 0 var(--badge-c), 1.0px 1.73px 0 var(--badge-c), 0px 2.0px 0 var(--badge-c), -1.0px 1.73px 0 var(--badge-c), -1.73px 1.0px 0 var(--badge-c), -2.0px 0px 0 var(--badge-c), -1.73px -1.0px 0 var(--badge-c), -1.0px -1.73px 0 var(--badge-c), 0px -2.0px 0 var(--badge-c), 1.0px -1.73px 0 var(--badge-c), 1.73px -1.0px 0 var(--badge-c); }
 .badge-tag span { display: block; transform: skewX(-12deg); }
-/* Count (×2, ×3...): combo counter of a racing game, stuck on the corner of the tag. Gold metal letters (gloss on the top
-   half, fine diagonal grain), dark outline drawn by a copy of the text behind (::before, from data-n) */
-.badge-combo { position: relative; isolation: isolate; flex: none; align-self: flex-end; margin: 0 2px -7px -15px; z-index: 1;
-  font: 400 15px/1 var(--font-title); letter-spacing: .02em; transform: rotate(-8deg) skewX(-12deg); pointer-events: none; }
+/* Count (×2, ×3...): combo counter of a racing game, stuck on the corner of the tag. Metal letters (gloss on the top half,
+   fine diagonal grain) going from bronze (×2) to silver then gold (×10 and more): colours --c1..--c4 and outline --co
+   set by comboColors() in player.js. Dark outline drawn by a copy of the text behind (::before, from data-n) */
+.badge-combo { position: relative; isolation: isolate; flex: none; align-self: center; margin: 0 2px 0 -15px; z-index: 1;
+  font: 400 15px/1 var(--font-title); letter-spacing: .02em; transform: translateY(4px) rotate(-4deg) skewX(-10deg); pointer-events: none;
+  --c1: #fffbe0; --c2: #ffe45c; --c3: #ff9a00; --c4: #ffb13b; --co: #2a1600; }
 .badge-combo > span, .badge-combo::before { display: block; padding: 1px 2px; }
-.badge-combo > span { color: transparent; -webkit-background-clip: text; background-clip: text;
+.badge-combo > span { color: transparent;
   background: repeating-linear-gradient(115deg, rgba(255,255,255,0) 0 3px, rgba(255,255,255,.22) 3px 4px),
-    linear-gradient(180deg, #fffbe0 0%, #ffe45c 38%, #ffb800 52%, #ff8a00 78%, #ffb13b 100%);
+    linear-gradient(180deg, var(--c1) 0%, var(--c2) 40%, var(--c3) 54%, var(--c3) 70%, var(--c4) 100%);
   -webkit-background-clip: text; background-clip: text; }
-.badge-combo::before { content: attr(data-n); position: absolute; inset: 0; z-index: -1; color: #2a1600;
-  text-shadow: 2px 0 0 #2a1600, -2px 0 0 #2a1600, 0 2px 0 #2a1600, 0 -2px 0 #2a1600, 1.5px 1.5px 0 #2a1600, -1.5px 1.5px 0 #2a1600,
-    1.5px -1.5px 0 #2a1600, -1.5px -1.5px 0 #2a1600, 2px 3px 0 rgba(0,0,0,.45); }
+.badge-combo::before { content: attr(data-n); position: absolute; inset: 0; z-index: -1; color: var(--co);
+  text-shadow: 2px 0 0 var(--co), -2px 0 0 var(--co), 0 2px 0 var(--co), 0 -2px 0 var(--co), 1.5px 1.5px 0 var(--co), -1.5px 1.5px 0 var(--co),
+    1.5px -1.5px 0 var(--co), -1.5px -1.5px 0 var(--co), 2px 3px 0 rgba(0,0,0,.45); }
 .badge-combo + .badge-label { margin-left: -2px; }
 /* Bubble on hover / tap: title of the badge, then what it was won with (contests, tracks, dates) */
 /* Fixed (placed by js/app/badges.js under the badge, inside the screen): it can never widen the page on a phone */
