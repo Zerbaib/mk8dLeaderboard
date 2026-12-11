@@ -14,7 +14,7 @@
 //
 // Data a badge can return: { count, country, region, text, url, extra: { tag, text, url }, details }
 //   count              shown as x2, x3... when above 1
-//   country / region   code of the country / region shown before the count (translated on the site)
+//   country / region   code of the country / region (in the hover bubble on the site, before the count in /profil)
 //   details            what the badge was won with, shown when hovering it on the site:
 //                      [{ track_id, cc, at }] for the records, [{ n, track_id, cc, at }] for the contests (#n),
 //                      [{ at }] for the Discord ones (since when)
