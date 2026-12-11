@@ -129,12 +129,21 @@ function uploadedEmojis(b) {
 // Every emoji name a badge may have used (both ways), to remove the ones the bot made that are not used any more
 const emojiNames = (b) => (b.emoji ? [b.emoji, ...Array.from({ length: 9 }, (_, i) => `${b.emoji}_${i + 1}`)] : []);
 
-// Badges of a player. ctx: { player, records, mkc, heldWrs, awards, perks }
+// Roles given by hand (/manual-role) -> badge they give (the badge then shows even without the records / wins)
+const BADGE_OF_ROLE = { wr: 'wr', formerWr: 'exwr', top10: 'top10', rr: 'rr', nr: 'nr', totw: 'totw', progress: 'progress', boc: 'boc' };
+
+// Badges of a player. ctx: { player, records, mkc, heldWrs, awards, perks, manualRoles }
 function forPlayer(ctx) {
   const out = [];
+  const manual = new Set((ctx.manualRoles || []).map((k) => BADGE_OF_ROLE[k]).filter(Boolean));
   for (const b of BADGES) {
     let data = null;
     try { data = b.get(ctx); } catch { data = null; }
+    // given by hand: the badge alone (no count), with the player's region / country for RR / NR
+    if (!data && manual.has(b.id)) {
+      data = { manual: true, ...(b.id === 'rr' && ctx.player.region !== 'other' ? { region: ctx.player.region } : {}),
+        ...(b.id === 'nr' ? { country: ctx.player.country } : {}) };
+    }
     if (!data) continue;
     out.push({ id: b.id, name: b.name, tag: b.tag, color: b.color, icon: `${iconPath(b)}?v=${versions[b.id]}`,
       emoji: b.emoji, emojis: emojis(b).map((e) => e.name), fallback: b.fallback, ...data });
@@ -146,4 +155,4 @@ function forPlayer(ctx) {
 const iconFile = (b) => path.join(PUBLIC, iconPath(b));
 const iconVersion = (b) => versions[b.id];
 
-module.exports = { BADGES, forPlayer, iconFile, iconVersion, emojis, uploadedEmojis, emojiNames };
+module.exports = { BADGES, BADGE_OF_ROLE, forPlayer, iconFile, iconVersion, emojis, uploadedEmojis, emojiNames };

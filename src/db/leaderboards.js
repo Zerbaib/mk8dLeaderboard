@@ -135,7 +135,9 @@ function playerProfile(playerId) {
   // Discord server booster / supporter (table read from the server by src/discord/perks.js)
   const perks = discordId ? require('./roles').perksOf(discordId) : {};
   // Badges under the name (MKCentral, records, contests, Discord), see src/modules/badges.js
-  const badges = require('../modules/badges').forPlayer({ player, records, mkc, heldWrs, awards, perks });
+  // Roles given by hand (/manual-role): their badge shows too
+  const manualRoles = discordId ? db.prepare('SELECT role_key FROM manual_roles WHERE discord_id = ?').all(discordId).map((r) => r.role_key) : [];
+  const badges = require('../modules/badges').forPlayer({ player, records, mkc, heldWrs, awards, perks, manualRoles });
   // Profile picture (src/modules/avatars.js): its URL, or null for the initial
   player.avatar = player.avatar ? `/uploads/avatars/${player.id}.webp?v=${player.avatar}` : null;
   return { player, records, history, mkc, badges };

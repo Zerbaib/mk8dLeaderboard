@@ -211,7 +211,7 @@ Slash commands are registered on the server of `DISCORD_CHANNEL_ID` at startup. 
 | `/link player user` | Manage Messages | Link a player name to a member |
 | `/sync-roles` | Manage Roles | Recompute the roles now |
 | `/roles-check user` | Manage Roles | Expected vs actual roles, and what blocks them |
-| `/manual-role add\|remove\|list` | Manage Roles | Roles given by hand, never removed by the sync |
+| `/manual-role add\|remove\|list` | Manage Roles | Roles given by hand, never removed by the sync; their badge shows on the site |
 | `/emoji emoji name` | Manage Expressions | Add an emoji to the server (custom emoji, ID or image link, max 256 KB) |
 | `/event …` | Manage Server | Contests (see [Contests](#contests-event)) |
 
@@ -247,6 +247,11 @@ Members listed in `ADMIN_DISCORD_IDS` can also use the admin commands.
   on Discord and the SUPPORTER badge follows it. The BOOST badge uses Discord's own booster status (no role created).
 - **MKC**: given as soon as an MKCentral profile is found, removed when it disappears. Not available in
   `/manual-role` (the other badge roles are).
+- **Roles given by hand = badges**: a badge role (WR, former WR, top 10, RR, NR, TOTW, Progress, BOC) given with
+  `/manual-role add`, or **added by hand on Discord** to someone the leaderboard doesn't give it to, becomes a role
+  given by hand: kept for good, and its **badge shows on the player page** (no count; bubble "given by the staff").
+  Removing it on Discord or with `/manual-role remove` takes both away (unless the leaderboard gives them). Roles the
+  bot gives itself are never taken for roles given by hand (needs the Server Members Intent).
 
 ### Server emojis
 
@@ -592,7 +597,7 @@ SQLite, WAL mode. Tables are created and migrated at startup.
 | `sessions` | Login sessions (SHA-256 of the id) |
 | `verification_codes` | `/verif` codes |
 | `country_regions` | Country → region |
-| `manual_roles` | Roles given by hand |
+| `manual_roles` | Roles given by hand (with `/manual-role` or on Discord); their badges show on the site |
 | `kv` | Small settings (auto contest mode, last role sync, last update reported…) |
 | `events`, `event_snapshots`, `event_winners`, `invite_joins` | Contests |
 | `private_boards` | Private leaderboards |

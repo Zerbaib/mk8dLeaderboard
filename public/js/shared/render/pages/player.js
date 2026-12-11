@@ -6,7 +6,8 @@ export default function playerPages(ctx) {
     comboCell, proofCell, shareBtn, empty, trackImage, secs, progressChart } = ctx;
 
   const times = (n) => (n > 1 ? ` (×${n})` : '');
-  const nTracks = (n) => tr(`${n} track${n > 1 ? 's' : ''}`, `${n} circuit${n > 1 ? 's' : ''}`);
+  // b.count is missing for a badge given by hand (no tracks behind it)
+  const nTracks = (n) => (n ? tr(`${n} track${n > 1 ? 's' : ''}`, `${n} circuit${n > 1 ? 's' : ''}`) : tr('given by the staff', 'donné par le staff'));
   const BADGE_TITLES = {
     mkc: (b) => [tr(`MKCentral profile: ${b.text}`, `Profil MKCentral : ${b.text}`)],
     wr: (b) => [tr(`World record holder: ${nTracks(b.count)}`, `Détient le record du monde : ${nTracks(b.count)}`)],

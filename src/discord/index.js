@@ -44,6 +44,7 @@ async function start(withMembers = true) {
     sendBacklog().catch((e) => console.error('[discord] Could not send waiting submissions:', e.message));
     ensureBadgeRoles().finally(() => { scheduleRoleSync(); require('./perks').refresh(); });
     require('./perks').watch(bot.client); // booster / supporter badges kept up to date
+    require('./roles').watchManualRoles(bot.client); // badge roles given / taken by hand on Discord: the badge follows
     require('../modules/mkc').onChange((discordId) => syncMember(discordId)); // MKC profile found or gone: role at once
     eventsBot.init({ client: bot.client, getGuild, dm });
     require('./updateNotify').init({ client: bot.client, getGuild }); // update results in the staff channel
