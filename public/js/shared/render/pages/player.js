@@ -40,6 +40,21 @@ export default function playerPages(ctx) {
     if (list.length > MAX_DETAILS) lines.push({ what: tr(`+ ${list.length - MAX_DETAILS} more`, `+ ${list.length - MAX_DETAILS} autres`), when: '' });
     return lines;
   }
+  // Colours of the combo counter, like the podium: bronze at ×2, silver around ×6, gold from ×10.
+  // Each metal: 4 stops of the letters (top gloss → bottom) + its outline; blended between the two nearest metals.
+  const METALS = [
+    ['#ffe3c8', '#f0a066', '#b45a22', '#d98a4e', '#2b1104'], // bronze
+    ['#ffffff', '#e3e8ef', '#9ba6b5', '#c9d0da', '#1b222c'], // silver
+    ['#fffbe0', '#ffe45c', '#ff9a00', '#ffb13b', '#2a1600'], // gold
+  ];
+  const mix = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t)
+    .toString(16).padStart(2, '0')).join('')}`;
+  function comboColors(count) {
+    const t = Math.min(1, Math.max(0, (count - 2) / 8)) * (METALS.length - 1); // ×2 → 0 (bronze), ×10 and more → 2 (gold)
+    const i = Math.min(Math.floor(t), METALS.length - 2);
+    const c = METALS[i].map((x, k) => mix(x, METALS[i + 1][k], t - i));
+    return `--c1:${c[0]};--c2:${c[1]};--c3:${c[2]};--c4:${c[3]};--co:${c[4]}`;
+  }
   // A badge: its tag, then its text (MKC name, country / region) and its count (×2, ×3...), as a link when it has one;
   // an optional extra part (e.g. the MKC team). Hover (or tap): a bubble with its title and details.
   function badge(b) {
@@ -56,7 +71,7 @@ export default function playerPages(ctx) {
     const tag = `<span class="badge-tag" style="--badge-c:${/^#[0-9a-f]{3,8}$/i.test(b.color || '') ? b.color : 'var(--text)'}" aria-label="${esc(b.name)}"><span>${esc(b.tag)}</span></span>`;
     const label = b.text || (b.country ? countryName(b.country) : '') || (b.region ? regionName(b.region) : '');
     // Count (×2, ×3...): a game-like combo counter stuck to the tag (gloss + outline layer drawn from data-n in CSS)
-    const combo = b.count > 1 ? `<span class="badge-combo" data-n="×${b.count}" aria-label="×${b.count}"><span aria-hidden="true">×${b.count}</span></span>` : '';
+    const combo = b.count > 1 ? `<span class="badge-combo" style="${comboColors(b.count)}" data-n="×${b.count}" aria-label="×${b.count}"><span aria-hidden="true">×${b.count}</span></span>` : '';
     return `<span class="badge" data-badge="${esc(b.id)}">${link(b.url, 'badge-main', [title, ...badgeDetails(b)], `${tag}${combo}${label ? `<span class="badge-label">${esc(label)}</span>` : ''}`)}${
       b.extra ? link(b.extra.url, 'badge-extra', [extraTitle], `${b.extra.tag ? `<b>${esc(b.extra.tag)}</b>` : ''}<span class="badge-label">${esc(b.extra.text)}</span>`) : ''}</span>`;
   }
