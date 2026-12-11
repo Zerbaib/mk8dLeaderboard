@@ -3,9 +3,10 @@
 // Look: a text tag (`tag` + `color`): slanted racing letters, white with an outline in the colour, drawn in CSS.
 // On Discord the tag is a server emoji, drawn by `node scripts/assets/badge-icon.js` into public/img/badges/ two ways:
 //   split (default)       <id>-1.png, <id>-2.png...: the tag at the size of the text, cut into squares put side by
-//                         side; emojis named <EMOJI>_1, <EMOJI>_2... (or <EMOJI> when the tag fits in one square)
+//                         side; emojis named <EMOJI>_1, <EMOJI>_2...
 //   single                <id>.png: the whole tag in one square, long tags on two lines (`lines`); emoji <EMOJI>
-// BADGE_EMOJIS=single|split chooses; the bot uploads the emojis (and replaces them when the files change).
+// BADGE_EMOJIS=single|split chooses which ones the bot writes in its messages. It uploads both with split (the single
+// one for the members), only the single ones with single, and replaces them when the files change.
 //
 // To add a badge: its entry below (order = display order) with `get` returning its data for a player, or null when
 // the player doesn't have it, then `node scripts/assets/badge-icon.js <id>`, and its tooltip in BADGE_TITLES in
@@ -101,9 +102,11 @@ const hash = (file) => {
 const versions = {};
 for (const b of BADGES) versions[b.id] = hash(path.join(PUBLIC, iconPath(b)));
 
-// Discord emojis of a badge: [{ name, file, version }], in the order they are written
+// Discord emojis the bot writes for a badge: [{ name, file, version }], in the order they are written.
+// split: the cut squares, always numbered (<EMOJI>_1, <EMOJI>_2...) so that <EMOJI> stays free for the single one.
 const SPLIT = (process.env.BADGE_EMOJIS || 'split').toLowerCase() !== 'single';
 const emojiCache = {};
+const singleEmoji = (b) => ({ name: b.emoji, file: path.join(PUBLIC, iconPath(b)), version: versions[b.id] });
 function emojis(b) {
   if (!b.emoji) return [];
   if (emojiCache[b.id]) return emojiCache[b.id];
@@ -111,10 +114,16 @@ function emojis(b) {
   if (SPLIT) {
     const files = [];
     for (let i = 1; fs.existsSync(path.join(paths.IMG, 'badges', `${b.id}-${i}.png`)); i++) files.push(path.join(paths.IMG, 'badges', `${b.id}-${i}.png`));
-    list = files.map((file, i) => ({ name: files.length > 1 ? `${b.emoji}_${i + 1}` : b.emoji, file, version: hash(file) }));
+    list = files.map((file, i) => ({ name: `${b.emoji}_${i + 1}`, file, version: hash(file) }));
   }
-  if (!list.length) list = [{ name: b.emoji, file: path.join(PUBLIC, iconPath(b)), version: versions[b.id] }];
+  if (!list.length) list = [singleEmoji(b)];
   return (emojiCache[b.id] = list);
+}
+// Every emoji the bot uploads for a badge: the ones it writes, plus (split) the whole tag in one square named like the
+// badge (:WR:, :TOTW:...), easy for the members to use in their own messages
+function uploadedEmojis(b) {
+  const list = emojis(b);
+  return !b.emoji || list.some((e) => e.name === b.emoji) ? list : [...list, singleEmoji(b)];
 }
 // Every emoji name a badge may have used (both ways), to remove the ones the bot made that are not used any more
 const emojiNames = (b) => (b.emoji ? [b.emoji, ...Array.from({ length: 9 }, (_, i) => `${b.emoji}_${i + 1}`)] : []);
@@ -136,4 +145,4 @@ function forPlayer(ctx) {
 const iconFile = (b) => path.join(PUBLIC, iconPath(b));
 const iconVersion = (b) => versions[b.id];
 
-module.exports = { BADGES, forPlayer, iconFile, iconVersion, emojis, emojiNames };
+module.exports = { BADGES, forPlayer, iconFile, iconVersion, emojis, uploadedEmojis, emojiNames };
