@@ -10,7 +10,7 @@ const PARTS = require('../game/parts');
 
 const CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 const CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
-const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
+const { SITE_URL: PUBLIC_URL } = require('../config/env');
 const REDIRECT_URI = `${PUBLIC_URL}/auth/discord/callback`;
 const SECURE = PUBLIC_URL.startsWith('https://');
 const COOKIE = 'mk8_session';

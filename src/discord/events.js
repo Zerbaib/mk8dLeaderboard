@@ -7,7 +7,7 @@ const { TRACKS, TRACK_BY_ID } = require('../game/tracks');
 const E = require('./embeds');
 
 const ANNOUNCE_CHANNEL_ID = process.env.DISCORD_ANNOUNCE_CHANNEL_ID;
-const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
+const { PUBLIC_URL } = require('../config/env');
 const ADMINS = String(process.env.ADMIN_DISCORD_IDS || '').split(/[\s,]+/).filter(Boolean);
 const ROLE_COLORS = { track: 0xffc928, progress: 0x2ecc71, invites: 0x5865f2, countries: 0x2d8cff };
 

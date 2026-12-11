@@ -5,7 +5,7 @@ const E = require('../discord/embeds');
 
 const WEBHOOK_URL = process.env.DISCORD_RECORDS_WEBHOOK_URL;
 const SITE_NAME = process.env.SITE_NAME || 'MK8DX Times';
-const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
+const { PUBLIC_URL } = require('../config/env');
 const IS_PUBLIC = /^https:\/\//.test(PUBLIC_URL);
 
 const flag = (code) => (code && code.length === 2
