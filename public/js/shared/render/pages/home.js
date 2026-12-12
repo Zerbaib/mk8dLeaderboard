@@ -41,10 +41,10 @@ export default function homePages(ctx) {
   ${recent.length ? `<div class="card table-wrap"><table class="latest">
     <thead><tr><th>${tr('Player', 'Joueur')}</th><th class="hide-sm">${tr('Track', 'Circuit')}</th><th class="num">${tr('Time', 'Temps')}</th><th class="hide-sm">${tr('When', 'Quand')}</th></tr></thead>
     <tbody>${recent.map((r) => `<tr>
-      <td>${flag(r.country)}${playerLink(r.player_id, r.name, r.cc)}${r.recent_count > 1
+      <td class="latest-player">${flag(r.country)}${playerLink(r.player_id, r.name, r.cc)}${r.recent_count > 1
         ? ` <a class="pill pill-more" href="${url.player(r.name, r.cc)}" title="${tr(`${r.recent_count} times approved in the last 24 hours`, `${r.recent_count} temps validés en 24 heures`)}">+${r.recent_count - 1}</a>` : ''}
         <span class="latest-track-sm"><a class="player-link" href="${url.track(r.track_id, r.cc)}">${esc(trackById[r.track_id]?.name)}</a> <span class="pill pill-cc">${r.cc}cc</span></span></td>
-      <td class="hide-sm"><a class="player-link" href="${url.track(r.track_id, r.cc)}">${esc(trackById[r.track_id]?.name)}</a> <span class="pill pill-cc">${r.cc}cc</span></td>
+      <td class="hide-sm latest-track"><a class="player-link" href="${url.track(r.track_id, r.cc)}">${esc(trackById[r.track_id]?.name)}</a> <span class="pill pill-cc">${r.cc}cc</span></td>
       <td class="num time">${fmt(r.time_ms)}${r.kind === 'wr' ? ' <span class="pill pill-wr" title="' + tr('World record', 'Record du monde') + '">WR</span>' : r.kind === 'rr' ? ' <span class="pill pill-rr" title="' + tr('Regional record', 'Record régional') + '">RR</span>' : r.kind === 'nr' ? ' <span class="pill pill-nr" title="' + tr('National record', 'Record national') + '">NR</span>' : ''}<span class="ago-sm">${ago(r.reviewed_at)}</span></td>
       <td class="hide-sm date-cell">${ago(r.reviewed_at)}</td></tr>`).join('')}</tbody></table></div>
     <p class="latest-note muted">${tr('One line per player: their newest approved time.', 'Une ligne par joueur : son dernier temps validé.')}</p>`
