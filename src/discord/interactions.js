@@ -43,14 +43,16 @@ async function handleInteraction(interaction) {
       await interaction.reply({ ...E.toMessage(`⚠️ ${e.message}`), flags: MessageFlags.Ephemeral });
       return;
     }
-    const { sub, changed, ranking } = result;
+    const { sub, changed, ranking, activity } = result;
     if (!changed) {
       await interaction.reply({ ...E.toMessage(`This submission has already been reviewed (${LABELS[sub.status]}).`), flags: MessageFlags.Ephemeral });
       return;
     }
     await refreshMessage(interaction, sub);
     // A time entering the top 10 is announced, and the players it overtakes are notified
-    if (ranking) { webhook.announceRecord(sub, ranking); social.announceRecord(sub, ranking); }
+    // Top 10 times and world records, plus national and regional records (even outside the top 10)
+    if (ranking || ['nr', 'rr'].includes(activity?.kind)) webhook.announceRecord(sub, ranking, { activity });
+    if (ranking) social.announceRecord(sub, ranking);
     let extra = '';
     if (ranking?.rank === 1) {
       const tookIt = !ranking.tiedWith.length && ranking.previousRecord

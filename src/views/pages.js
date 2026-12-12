@@ -54,9 +54,13 @@ const FR_TEXT = [
   ['href="/players" data-nav="players">Players', 'href="/fr/players" data-nav="players">Joueurs'],
   ['href="/countries" data-nav="countries">Countries', 'href="/fr/countries" data-nav="countries">Pays'],
   ['href="/regions" data-nav="regions">Regions', 'href="/fr/regions" data-nav="regions">Régions'],
+  ['href="/combos" data-nav="combos">Combos', 'href="/fr/combos" data-nav="combos">Combos'],
+  ['href="/activity" data-nav="activity">Activity', 'href="/fr/activity" data-nav="activity">Activité'],
   ['href="/events" data-nav="events">Events', 'href="/fr/events" data-nav="events">Concours'],
   ['href="/account" id="accountLink" data-nav="account">Log in', 'href="/fr/account" id="accountLink" data-nav="account">Connexion'],
   ['href="/submit"><span class="long">Submit a time</span><span class="short">+ Time</span>', 'href="/fr/submit"><span class="long">Envoyer un temps</span><span class="short">+ Temps</span>'],
+  ['data-search><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg><span>Search a player or a track</span>', 'data-search><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg><span>Chercher un joueur ou un circuit</span>'],
+  ['data-search aria-label="Search a player or a track" title="Search (/)"', 'data-search aria-label="Chercher un joueur ou un circuit" title="Rechercher (/)"'],
   ['aria-label="Legal"', 'aria-label="Informations légales"'],
   ['href="/terms">Terms of Use', 'href="/fr/terms">Conditions d’utilisation'],
   ['href="/privacy">Privacy Policy', 'href="/fr/privacy">Confidentialité'],
@@ -86,7 +90,12 @@ module.exports = async function createPages(meta) {
   function loadData(route) {
     const RL = Rs[langOf(route)];
     switch (route.view) {
-      case 'home': return { recent: store.recentRecords(12), stats: store.stats() };
+      case 'home': return { recent: store.recentRecords(12), records: store.latestRecords(8), stats: store.stats() };
+      case 'activity': {
+        const KINDS = { all: null, records: ['wr', 'rr', 'nr'], wr: ['wr'], rr: ['rr'], nr: ['nr'], pb: ['pb'], new: ['new'] };
+        return { rows: store.activityFeed({ kinds: KINDS[route.type], cc: route.cc, before: route.before, limit: 50 }), counts: store.activityCounts(30), limit: 50 };
+      }
+      case 'combos': return { stats: store.comboStats({ cc: route.cc, scope: route.scope }) };
       case 'tracks': return { records: store.worldRecords({ cc: route.cc }) };
       case 'track': return { rows: store.trackLeaderboard({ trackId: route.id, cc: route.cc, country: route.country || undefined, region: route.region || undefined }), history: store.recordHistory(route.id, route.cc) };
       case 'players': return { rows: store.playerRanking({ cc: route.cc, country: route.country || undefined, region: route.region || undefined }) };
@@ -206,6 +215,9 @@ module.exports = async function createPages(meta) {
     store.db.prepare(`SELECT p.id, p.name, MAX(s.reviewed_at) AS d FROM players p
       JOIN submissions s ON s.player_id = p.id AND s.status = 'approved' GROUP BY p.id ORDER BY p.id`).all()
       .forEach((p) => add(R.url.player(p.name), day(p.d), '0.5'));
+    add('/activity', day(lastAll), '0.6');
+    add('/combos', day(lastAll), '0.6');
+    add('/combos?cc=200', day(lastAll), '0.5');
     ['/submit', '/points', '/events'].forEach((u) => add(u, undefined, '0.3'));
     // Legal texts and contest rules only exist in English (the French pages are not indexed)
     ['/terms', '/privacy', '/legal', '/events/rules'].forEach((u) => add(u, undefined, '0.3', false));

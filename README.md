@@ -22,32 +22,37 @@ moderated through a Discord bot. Live at [mk8dxtimes.com](https://mk8dxtimes.com
 7. [Accounts (login with Discord)](#accounts-login-with-discord) — badges, MKCentral
 8. [Contests (`/event`)](#contests-event)
 9. [Private leaderboards](#private-leaderboards)
-10. [Record announcements](#record-announcements) — webhook, X, Reddit
-11. [Images](#images) — tracks, combo parts, previews, share images
-12. [Theme and colours](#theme-and-colours)
-13. [Importing world records](#importing-world-records)
-14. [Admin panel](#admin-panel)
-15. [SEO](#seo)
-16. [Points](#points)
-17. [Legal and privacy](#legal-and-privacy)
-18. [Project structure](#project-structure)
-19. [Database](#database)
-20. [API and routes](#api-and-routes)
-21. [npm scripts](#npm-scripts)
+10. [Site pages](#site-pages) — time window, lap splits, search, tables, activity, combos
+11. [Record announcements](#record-announcements) — webhook, X, Reddit
+12. [Images](#images) — tracks, combo parts, previews, share images
+13. [Theme and colours](#theme-and-colours)
+14. [Importing world records](#importing-world-records)
+15. [Admin panel](#admin-panel)
+16. [SEO](#seo)
+17. [Points](#points)
+18. [Legal and privacy](#legal-and-privacy)
+19. [Project structure](#project-structure)
+20. [Database](#database)
+21. [API and routes](#api-and-routes)
+22. [npm scripts](#npm-scripts)
 
 ## Features
 
 | Feature | Details |
 |---|---|
-| Submissions | Track, class, time, proof (link or file up to 50 MB), optional combo |
+| Submissions | Track, class, time, proof (link or file up to 50 MB), optional combo, optional lap splits |
 | Moderation | Each time is posted on Discord with **✅ Approve** / **❌ Reject** buttons |
-| Leaderboards | Per track, players, countries, world regions (deduced from the country) |
+| Leaderboards | Per track, players, countries, world regions (deduced from the country), with dates, sortable columns and filters |
+| Proofs on the site | “View” opens the time window: proof video or screenshot played on the site, lap splits, combo |
+| Search | Players and tracks, from the header (or the `/` key) |
+| Activity | Feed of every record (world, regional, national), personal best and first time |
+| Combos | Most used combos and parts on the whole site |
 | Accounts | Login with Discord, submission follow-up, name and country changes, account deletion |
 | History | Record history of each track, personal progression of each player (charts) |
 | Contests | 4 contest types run by the bot, with winning codes sent by DM |
 | Private leaderboards | One track, a time window, a private link |
 | Sharing | Preview image for every page, share images (post / story) for every time |
-| Announcements | New top 10 times on a Discord webhook, new records on X and Reddit |
+| Announcements | New top 10 times, national and regional records on a Discord webhook, new records on X and Reddit |
 | MKCentral | Badge with the player's MKCentral profile and team, pre-filled name and country |
 | Languages | English, and French under `/fr` |
 
@@ -447,12 +452,70 @@ Public pages: `/events`, `/events/<id>` (live standings), `/events/rules`.
 - Ranking: best approved time per player sent during the window (tie: first sent). Chart of the first place over time.
 - At the end, the creator gets the podium by DM. They can end it early or delete it.
 
+## Site pages
+
+### Dates
+
+Every time shows when it was set ("3 min ago", the date after 30 days, the full date on hover). They refresh every
+minute while the page is open.
+
+### Home
+
+- **Latest approved times**: one line per player (a `+N` pill counts their other times of the last 24 hours), with
+  WR / RR / NR pills.
+- **New records**: the latest world, regional and national records (at most 2 per player).
+
+### Activity (`/activity`)
+
+Every approved time that changed the leaderboard: world record (WR), regional record (RR), national record (NR),
+personal best, first time on a track. Counters for the last 30 days, filters by type and class, grouped by day, long
+runs of the same player folded after 3. Stored in the `activity` table when a time is approved; the times approved
+before are replayed once at startup.
+
+- **Regional / national record**: beats or ties the best time of the player's region / country. Improving one's own
+  record counts only when other players of that region / country have a time. Region "other" has no RR.
+
+### Time window and proofs
+
+"View" in the leaderboards opens a window with the proof, the lap splits, the combo, the rank and the gap:
+
+| Proof | Shown as |
+|---|---|
+| YouTube (privacy-enhanced player), Twitch, Streamable, Google Drive, TikTok, Instagram, Medal | Player, loaded only on click |
+| Uploaded file, imgur, Gyazo, Discord attachment, X picture (`pbs.twimg.com`), Dropbox, link to an image / video file | Image or video |
+| X / Twitter post | No window: “View ↗” opens the post (X cannot be shown inside another site) |
+| Other links | Window with a button to open the link |
+
+Each track page also has a **Watch the record** block (record video, its splits and combo).
+
+### Lap splits
+
+Optional when sending a time: 3 laps (7 on Baby Park, `laps` in `src/game/tracks.js`). All laps or none; their sum
+must match the time (1 ms of rounding allowed per lap). Shown under the times of a track (best lap of the leaderboard
+in purple), in the time window and in the moderators' Discord message.
+
+### Search, sorting and filters
+
+- **Search**: magnifier of the header or the `/` key (top of the menu on phones). Players with approved times
+  (`/api/players/search`) and tracks.
+- **Sorting**: click a column header (again: reverse, third time: back to the ranking). Tables with `data-sort`.
+- **Filters**: text field above the tables (player, country, track), and on track pages "with a video / lap splits /
+  combo".
+
+### Combos (`/combos`)
+
+Most used full combos (times, share, players, records, average points) and parts (characters, bodies, tires,
+gliders), in 150cc or 200cc, for all times, the top 10 times or the records only. The best time of each player on
+each track counts once, when it was sent with its combo.
+
 ## Record announcements
 
 ### Discord webhook
 
 - Posted when an approved time **enters the top 10** and improves the player's best: rank, progress, gap, players
   passed, proof, share image.
+- Also posted for a **national record** (blue, with the flag) or a **regional record** (purple), even outside the
+  top 10: previous record and gap.
 - Setup: channel → **Integrations** → **Webhooks** → copy the URL into `DISCORD_RECORDS_WEBHOOK_URL`.
 - Queue: 2 s between messages, never pings.
 - Test: `npm run test-webhook` (connection) or `npm run test-webhook -- --record` (example marked `[TEST]`).
@@ -571,7 +634,8 @@ points = 1000 × record time ÷ player time        (record holder = 1000)
 - Acceptance checked server-side on every submission.
 - IP addresses: memory only (rate limiting), never stored.
 - Rejected submissions and files deleted after `REJECTED_RETENTION_DAYS`.
-- No third-party requests: fonts and flags are self-hosted, no analytics.
+- No third-party requests: fonts and flags are self-hosted, no analytics. Proof players (YouTube, Twitch…) load only
+  when the visitor clicks play (said in the Privacy Policy); a YouTube cover image loads when a time window opens.
 - Erasure request: `npm run delete-player -- "Player name"`.
 
 ## Project structure
@@ -587,7 +651,8 @@ src/
     legal.js            Legal information shown on the site (.env)
     theme.js            Site colours read from public/css (for the generated images), seasonal themes
   game/                 Mario Kart data: tracks (en + fr), combo parts, countries and regions, track image sources
-  db/                   SQLite: connection (schema, migrations), time, submissions, leaderboards, accounts, roles, admin
+  db/                   SQLite: connection (schema, migrations), time, submissions, leaderboards, activity, accounts,
+                        roles, admin
   routes/               Express routes: static files, leaderboards, images, contests, private leaderboards,
                         submissions, pages (+ auth.js: Discord login, account and admin API; helpers.js)
   views/
@@ -604,7 +669,8 @@ src/
   ops/                  Disk usage + WAL checkpoint (storage), update log, purge of old submissions
 public/
   js/shared/render/     Page rendering shared by the server and the browser (en/fr): core, context, pages/*
-  js/app/               Browser: main (start), nav, router, submit, account, share, cookies, admin, badges
+  js/app/               Browser: main (start), nav, router, submit, account, share, cookies, admin, badges,
+                        time (time window), search, tables (sorting, filters)
   css/                  theme.css (colours), themes/ (seasonal), base, components, pages
   img/                  badges, logos, tracks and parts (the last two: not in git, see Images)
   favicon.png, logo.png, og-image.png
@@ -623,7 +689,8 @@ SQLite, WAL mode. Tables are created and migrated at startup.
 | Table | Content |
 |---|---|
 | `players` | Player names, country, linked Discord ID |
-| `submissions` | Times, proof, combo, status (`pending` / `approved` / `rejected`), review |
+| `submissions` | Times, proof, combo, lap splits (JSON), status (`pending` / `approved` / `rejected`), review |
+| `activity` | What each approved time changed (WR, RR, NR, personal best, first time) and the previous record |
 | `sessions` | Login sessions (SHA-256 of the id) |
 | `verification_codes` | `/verif` codes |
 | `country_regions` | Country → region |
@@ -643,9 +710,10 @@ Backup: the update script makes one before each update. By hand:
 | `GET /api/page?path=…` | Data of a page (navigation without reload) |
 | `GET /api/leaderboard/track/:id?cc=&country=&region=` | Track leaderboard |
 | `GET /api/leaderboard/players\|countries\|regions?cc=` | Rankings |
-| `GET /api/players/:id`, `/api/players/search` | Player profile, search |
+| `GET /api/players/:id`, `/api/players/search?q=` | Player profile, player search |
 | `GET /api/records`, `/api/recent`, `/api/stats`, `/api/meta` | Records, latest times, stats, site data |
 | `GET /api/share/:id` | Data of the share window |
+| `GET /api/time/:id` | Data of the time window (proof, lap splits, combo, best laps of the track) |
 | `GET /api/private/:code` | Private leaderboard |
 | `POST /api/submissions` | Submit a time (multipart) |
 | `POST /api/submissions/:id/verify` | Enter the `/verif` code |

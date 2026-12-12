@@ -8,6 +8,8 @@ import { viewAccount } from './account.js';
 import { showCookieBanner } from './cookies.js';
 import { viewAdmin } from './admin.js';
 import './badges.js'; // badge bubbles
+import './search.js'; // search window
+import './time.js'; // time window
 
 // The server already sent the complete page: only the interactions are attached
 (function start() {
@@ -21,3 +23,11 @@ import './badges.js'; // badge bubbles
   else if (route.view === 'admin') viewAdmin();
   else if (!route.redirect) bind(route);
 }());
+
+// "3 min ago" dates stay right while the page is open (also after a page change: the router renders new ones)
+setInterval(() => {
+  document.querySelectorAll('time[data-ago]').forEach((t) => {
+    const d = t.getAttribute('datetime');
+    if (d) t.textContent = R.agoText(d.slice(0, 19).replace('T', ' '));
+  });
+}, 60 * 1000);

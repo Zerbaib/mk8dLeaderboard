@@ -37,6 +37,13 @@ router.get('/api/players/search', (req, res) => {
   res.json(store.searchPlayers(clean(req.query.q, 32)));
 });
 
+// Details of an approved time (time window: embedded proof, lap splits)
+router.get('/api/time/:id', (req, res) => {
+  const t = store.timeInfo(Number(req.params.id));
+  if (!t) return res.status(404).json({ error: 'Time not found.' });
+  res.json(t);
+});
+
 router.get('/api/players/:id', (req, res) => {
   const profile = store.playerProfile(Number(req.params.id));
   if (!profile) return res.status(404).json({ error: 'Player not found' });

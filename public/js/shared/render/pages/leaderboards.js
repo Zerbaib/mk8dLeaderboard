@@ -4,8 +4,9 @@ import { CUP_COLORS, esc, fmt, gap, REGION_ICONS } from '../core.js';
 export default function leaderboardPages(ctx) {
   const { CUPS, TRACKS, tr, suffix, crumb, url, ccToggle, searchName, trackImage, flag, trackById, countryName, L,
     countryOptions, regionSelect, rank, playerLink, shareBtn, ordinal, comboCell, num, proofCell, empty,
-    progressChart, shortDate, secs, hasCombo, PART_KINDS, partIcon, partById, h, regionName, recordsPill,
-    countryByCode } = ctx;
+    progressChart, shortDate, secs, ago, hasCombo, PART_KINDS, partIcon, partById, h, regionName, recordsPill,
+    countryByCode, splitsLine, bestLapsOf, proofPlayer, proofHref, embedOf, splitsOf, splitsTable } = ctx;
+  const HOST = (() => { try { return new URL(L.siteUrl).hostname; } catch { return ''; } })();
 
   function tracks(route, { records }) {
     const { cc } = route;
@@ -30,6 +31,7 @@ export default function leaderboardPages(ctx) {
           <span class="track-body">
             <span class="track-name">${esc(t.name)}</span>
             <span class="track-wr">${r ? `<span>${flag(r.country)}${esc(r.name)}</span><span class="time">${fmt(r.time_ms)}</span>` : `<span>${tr('No time yet', 'Aucun temps')}</span>`}</span>
+            ${r ? `<span class="track-date">${ago(r.created_at)}</span>` : ''}
           </span>
         </a>`;
       }).join('')}</div>
@@ -44,6 +46,9 @@ export default function leaderboardPages(ctx) {
     const top = rows.slice(0, 3);
     const wr = rows[0];
     const other = cc === 200 ? 150 : 200;
+    const bestLaps = bestLapsOf(rows);
+    // Video of the record, played on the page (click to play)
+    const wrVideo = wr && !filtered ? proofPlayer(proofHref(wr), HOST) : '';
     const intro = wr && !filtered
       ? tr(`Current ${cc}cc record: <b>${fmt(wr.time_ms)}</b> by ${flag(wr.country)}<b>${esc(wr.name)}</b>. ${rows.length} player${rows.length > 1 ? 's' : ''} ranked.`,
         `Record actuel en ${cc}cc : <b>${fmt(wr.time_ms)}</b> par ${flag(wr.country)}<b>${esc(wr.name)}</b>. ${rows.length} joueur${rows.length > 1 ? 's' : ''} classé${rows.length > 1 ? 's' : ''}.`)
@@ -67,19 +72,31 @@ export default function leaderboardPages(ctx) {
     <div class="toolbar"><select id="country" aria-label="${tr('Country', 'Pays')}">${countryOptions(country)}</select>${regionSelect(region)}${ccToggle(cc, (c) => url.track(t.id, c, { country, region }))}</div></div>
   ${rows.length >= 3 ? `<div class="podium">${[1, 0, 2].map((i) => `<div class="card ${i === 0 ? 'p1' : ''}">
       ${rank(i + 1)}<div class="name">${flag(top[i].country)}${playerLink(top[i].player_id, top[i].name, cc)}</div>
-      <div class="time">${fmt(top[i].time_ms)}</div><div class="gap">${gap(top[i].time_ms, top[0].time_ms) || tr('Record', 'Record')}${shareBtn(top[i])}</div></div>`).join('')}</div>` : ''}
-  ${rows.length ? `<div class="card table-wrap"><table>
-    <thead><tr><th>#</th><th>${tr('Player', 'Joueur')}</th><th class="hide-sm">Combo</th><th class="num">${tr('Time', 'Temps')}</th><th class="num hide-sm">${tr('Gap', 'Écart')}</th><th class="num">Points</th><th>${tr('Proof', 'Preuve')}</th></tr></thead>
-    <tbody>${rows.map((r, i) => `<tr>
-      <td>${rank(filtered ? i + 1 : r.world_rank)}</td>
+      <div class="time">${fmt(top[i].time_ms)}</div><div class="gap">${gap(top[i].time_ms, top[0].time_ms) || tr('Record', 'Record')}${shareBtn(top[i])}</div>
+      <div class="podium-date">${ago(top[i].created_at)}</div></div>`).join('')}</div>` : ''}
+  ${rows.length > 1 ? `<div class="table-tools"><input type="search" class="table-filter" data-filter placeholder="${tr('Find a player…', 'Chercher un joueur…')}" aria-label="${tr('Find a player…', 'Chercher un joueur…')}">
+    <select data-has aria-label="${tr('Show', 'Afficher')}"><option value="">${tr('All times', 'Tous les temps')}</option><option value="video">${tr('With a video', 'Avec une vidéo')}</option><option value="splits">${tr('With lap splits', 'Avec temps au tour')}</option><option value="combo">${tr('With a combo', 'Avec un combo')}</option></select>
+    <span class="muted small table-count" aria-live="polite"></span></div>` : ''}
+  ${rows.length ? `<div class="card table-wrap"><table data-sort>
+    <thead><tr><th>#</th><th>${tr('Player', 'Joueur')}</th><th class="hide-sm nosort">Combo</th><th class="num">${tr('Time', 'Temps')}</th><th class="num hide-sm">${tr('Gap', 'Écart')}</th><th class="num">Points</th><th>Date</th><th class="nosort">${tr('Proof', 'Preuve')}</th></tr></thead>
+    <tbody>${rows.map((r, i) => `<tr data-has="${[embedOf(proofHref(r)) ? 'video' : '', splitsOf(r) ? 'splits' : '', hasCombo(r) ? 'combo' : ''].join(' ').trim()}">
+      <td data-v="${filtered ? i + 1 : r.world_rank}">${rank(filtered ? i + 1 : r.world_rank)}</td>
       <td>${flag(r.country)}${playerLink(r.player_id, r.name, cc)}${filtered ? ` <span class="pill">${tr(`${ordinal(r.world_rank)} worldwide`, `${ordinal(r.world_rank)} mondial`)}</span>` : ''}</td>
       <td class="hide-sm">${comboCell(r)}</td>
-      <td class="num time">${fmt(r.time_ms)}</td>
-      <td class="num gap hide-sm">${gap(r.time_ms, rows[0].time_ms)}</td>
+      <td class="num time">${fmt(r.time_ms)}${splitsLine(r, bestLaps)}</td>
+      <td class="num gap hide-sm" data-v="${r.time_ms - rows[0].time_ms}">${gap(r.time_ms, rows[0].time_ms)}</td>
       <td class="num">${num(r.points)}</td>
+      <td class="date-cell">${ago(r.created_at)}</td>
       <td class="proof-cell">${proofCell(r)}${shareBtn(r)}</td></tr>`).join('')}</tbody></table></div>`
   : empty(tr('No approved times', 'Aucun temps validé'), tr(`No ${cc}cc time yet${filtered ? ' for this filter' : ''}. <a href="${url.submit(t.id, '', '', cc)}">Submit yours!</a>`,
     `Aucun temps en ${cc}cc pour l’instant${filtered ? ' avec ce filtre' : ''}. <a href="${url.submit(t.id, '', '', cc)}">Envoie le tien !</a>`))}
+  ${wrVideo ? `<section class="wr-video card card-pad section-gap"><div class="wr-video-media">${wrVideo}</div>
+    <div class="wr-video-side"><h2>${tr('Watch the record', 'Regarder le record')}</h2>
+      <p class="wr-video-who">${flag(wr.country)}${playerLink(wr.player_id, wr.name, cc)} <b class="time">${fmt(wr.time_ms)}</b></p>
+      <p class="muted small">${ago(wr.created_at)}</p>
+      ${splitsOf(wr) ? splitsTable(splitsOf(wr), bestLaps) : ''}
+      ${hasCombo(wr) ? `<div class="wr-video-combo">${comboCell(wr)}</div>` : ''}
+      ${proofCell(wr) ? `<p>${proofCell(wr).replace(`${tr('View', 'Voir')} ▸`, tr('Details', 'Détails'))}</p>` : ''}</div></section>` : ''}
   ${!filtered ? topCombos(t, cc, rows) : ''}
   ${!filtered && history && history.length ? `<h2 class="section-title">${tr(`${esc(t.name)} ${cc}cc record history`, `Historique du record ${esc(t.name)} ${cc}cc`)}</h2>
   <div class="card card-pad history">${progressChart(history.map((h) => ({ ...h, label: h.name })), tr(`World record progression on ${t.name} ${cc}cc`, `Évolution du record du monde sur ${t.name} ${cc}cc`))}
@@ -98,7 +115,7 @@ export default function leaderboardPages(ctx) {
     if (!top.length) return '';
     const count = (k) => { const c = {}; top.forEach((r) => { if (r[k]) c[r[k]] = (c[r[k]] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0]; };
     const MOST = { character: 'Personnage le plus utilisé', body: 'Carrosserie la plus utilisée', tires: 'Roues les plus utilisées', glider: 'Aile la plus utilisée' };
-    return `<h2 class="section-title">${tr(`Best combo for ${esc(t.name)} ${cc}cc`, `Meilleur combo sur ${esc(t.name)} ${cc}cc`)} <span class="muted small">${tr('(top 10)', '(top 10)')}</span></h2>
+    return `<h2 class="section-title">${tr(`Best combo for ${esc(t.name)} ${cc}cc`, `Meilleur combo sur ${esc(t.name)} ${cc}cc`)} <span class="muted small">${tr('(top 10)', '(top 10)')}</span> <a class="section-link" href="${h(cc === 200 ? '/combos?cc=200' : '/combos')}">${tr('All tracks →', 'Tous les circuits →')}</a></h2>
   <div class="combo-grid">${PART_KINDS.map(([k, label]) => { const best = count(k); return best ? `<div class="card combo-stat">${partIcon(best[0], 'part part-lg')}
       <span><span class="muted small">${tr(`Most used ${label.toLowerCase()}`, MOST[k])}</span><b>${esc(partById[best[0]]?.name)}</b><span class="muted small">${tr(`${best[1]} of ${top.length} player${top.length > 1 ? 's' : ''} in the top 10`, `${best[1]} joueur${best[1] > 1 ? 's' : ''} sur ${top.length} du top 10`)}</span></span></div>` : ''; }).join('')}</div>`;
   }
@@ -113,15 +130,17 @@ export default function leaderboardPages(ctx) {
       html: `
   <div class="page-head"><div><h1>${tr(`Mario Kart 8 Deluxe ${cc}cc player rankings`, `Classement des joueurs Mario Kart 8 Deluxe en ${cc}cc`)}</h1><p>${tr('The best Mario Kart 8 Deluxe time trial players, ranked by points on all tracks (1,000 points per record).', 'Les meilleurs joueurs contre-la-montre de Mario Kart 8 Deluxe, classés par points sur tous les circuits (1 000 points par record).')} <a class="player-link" href="${h('/points')}">${tr('How points work', 'Comment marchent les points')}</a></p></div>
     <div class="toolbar"><select id="country" aria-label="${tr('Country', 'Pays')}">${countryOptions(country)}</select>${regionSelect(region)}${ccToggle(cc, (c) => url.players(c, { country, region }))}</div></div>
-  ${rows.length ? `<div class="card table-wrap"><table>
-    <thead><tr><th>#</th><th>${tr('Player', 'Joueur')}</th><th class="hide-sm">${tr('Region', 'Région')}</th><th class="num">${tr('Tracks', 'Circuits')}</th><th class="num">Records</th><th class="num">Points</th></tr></thead>
+  ${rows.length > 1 ? `<div class="table-tools"><input type="search" class="table-filter" data-filter placeholder="${tr('Find a player…', 'Chercher un joueur…')}" aria-label="${tr('Find a player…', 'Chercher un joueur…')}"><span class="muted small table-count" aria-live="polite"></span></div>` : ''}
+  ${rows.length ? `<div class="card table-wrap"><table data-sort>
+    <thead><tr><th>#</th><th>${tr('Player', 'Joueur')}</th><th class="hide-sm">${tr('Region', 'Région')}</th><th class="num">${tr('Tracks', 'Circuits')}</th><th class="num">Records</th><th class="num">Points</th><th class="hide-sm">${tr('Last time', 'Dernier temps')}</th></tr></thead>
     <tbody>${rows.map((r, i) => `<tr>
       <td>${rank(i + 1)}</td>
       <td>${flag(r.country)}${playerLink(r.player_id, r.name, cc)}</td>
       <td class="hide-sm muted">${esc(regionName(r.region))}</td>
       <td class="num">${r.tracks}/96</td>
       <td class="num">${recordsPill(r.records)}</td>
-      <td class="num time">${num(r.points)}</td></tr>`).join('')}</tbody></table></div>`
+      <td class="num time">${num(r.points)}</td>
+      <td class="hide-sm date-cell">${ago(r.last_at)}</td></tr>`).join('')}</tbody></table></div>`
   : empty(tr('No ranked players', 'Aucun joueur classé'), tr('No approved times for this filter.', 'Aucun temps validé avec ce filtre.'))}`,
     };
   }
@@ -135,7 +154,8 @@ export default function leaderboardPages(ctx) {
       crumbs: [crumb(tr('Countries', 'Pays'), url.countries(cc))],
       html: `
   <div class="page-head"><div><h1>${tr(`Mario Kart 8 Deluxe ${cc}cc country rankings`, `Classement des pays Mario Kart 8 Deluxe en ${cc}cc`)}</h1><p>${tr('Which country has the fastest Mario Kart 8 Deluxe players? Sum of the points of every player from each country.', 'Quel pays a les joueurs de Mario Kart 8 Deluxe les plus rapides ? Somme des points de tous les joueurs de chaque pays.')}</p></div>${ccToggle(cc, url.countries)}</div>
-  ${rows.length ? `<div class="card table-wrap"><table>
+  ${rows.length > 1 ? `<div class="table-tools"><input type="search" class="table-filter" data-filter placeholder="${tr('Find a country…', 'Chercher un pays…')}" aria-label="${tr('Find a country…', 'Chercher un pays…')}"><span class="muted small table-count" aria-live="polite"></span></div>` : ''}
+  ${rows.length ? `<div class="card table-wrap"><table data-sort>
     <thead><tr><th>#</th><th>${tr('Country', 'Pays')}</th><th class="hide-sm">${tr('Region', 'Région')}</th><th class="num">${tr('Players', 'Joueurs')}</th><th class="num">Records</th><th class="hide-sm">${tr('Top player', 'Meilleur joueur')}</th><th class="num">Points</th></tr></thead>
     <tbody>${rows.map((r, i) => `<tr>
       <td>${rank(i + 1)}</td>
@@ -158,7 +178,7 @@ export default function leaderboardPages(ctx) {
       crumbs: [crumb(tr('Regions', 'Régions'), url.regions(cc))],
       html: `
   <div class="page-head"><div><h1>${tr(`Mario Kart 8 Deluxe ${cc}cc region rankings`, `Classement par région Mario Kart 8 Deluxe en ${cc}cc`)}</h1><p>${tr('Europe vs the Americas vs the rest of the world: sum of the points of every player from each region.', 'Europe contre Amériques et reste du monde : somme des points de tous les joueurs de chaque région.')}</p></div>${ccToggle(cc, url.regions)}</div>
-  ${rows.length ? `<div class="card table-wrap"><table>
+  ${rows.length ? `<div class="card table-wrap"><table data-sort>
     <thead><tr><th>#</th><th>${tr('Region', 'Région')}</th><th class="num">${tr('Countries', 'Pays')}</th><th class="num">${tr('Players', 'Joueurs')}</th><th class="num">Records</th><th class="hide-sm">${tr('Top player', 'Meilleur joueur')}</th><th class="num">Points</th></tr></thead>
     <tbody>${rows.map((r, i) => `<tr>
       <td>${rank(i + 1)}</td>

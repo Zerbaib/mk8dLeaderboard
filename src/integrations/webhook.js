@@ -1,6 +1,6 @@
 // Announces new records and top 10 times on a Discord webhook (DISCORD_RECORDS_WEBHOOK_URL)
 const store = require('../db');
-const { COUNTRY_BY_CODE } = require('../game/countries');
+const { COUNTRY_BY_CODE, REGION_BY_ID } = require('../game/countries');
 const E = require('../discord/embeds');
 
 const WEBHOOK_URL = process.env.DISCORD_RECORDS_WEBHOOK_URL;
@@ -14,9 +14,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const sec = (ms) => (ms / 1000).toFixed(3);
 
-// ranking: see rankingChange() in db.js
-function buildPayload(sub, ranking, { test = false } = {}) {
-  const { rank, previousRank, total, recordMs, previousRecord, passed, tiedWith } = ranking;
+// Regional (rr) and national (nr) records: announced even outside the top 10
+const LOCAL = {
+  rr: { label: 'regional record', color: 0xa970ff, icon: () => '🌍', where: (a) => REGION_BY_ID[a.region]?.name || a.region },
+  nr: { label: 'national record', color: 0x2d8cff, icon: (a) => flag(a.country) || '🏳️', where: (a) => COUNTRY_BY_CODE[a.country]?.name || a.country },
+};
+
+// ranking: see rankingChange() in db.js (null outside the top 10); activity: see recordApproval() in db/activity.js
+function buildPayload(sub, ranking, { test = false, activity = null } = {}) {
+  const local = !(ranking && ranking.rank === 1) && activity && LOCAL[activity.kind];
+  const { rank, previousRank, total, recordMs, previousRecord, passed = [], tiedWith = [] } = ranking || {};
   const track = store.TRACK_BY_ID[sub.track_id];
   const trackName = track ? track.name : sub.track_id;
   const time = store.formatTime(sub.time_ms);
@@ -27,9 +34,20 @@ function buildPayload(sub, ranking, { test = false } = {}) {
   const fields = [
     { name: 'Player', value: who({ country: sub.country, name: sub.player_name }), inline: true },
     { name: 'Time', value: `**${time}**`, inline: true },
-    { name: 'Rank', value: `${rank <= 3 ? `${E.medal(rank)} ` : ''}**#${rank}**${tied ? ' (tied)' : ''} / ${total}`, inline: true },
   ];
-  if (isRecord) {
+  if (ranking) fields.push({ name: 'Rank', value: `${rank <= 3 ? `${E.medal(rank)} ` : ''}**#${rank}**${tied ? ' (tied)' : ''} / ${total}`, inline: true });
+  if (local) {
+    const prev = { name: activity.prev_name, country: activity.prev_country };
+    const own = activity.prev_player_id === activity.player_id
+      || (activity.prev_name || '').toLowerCase() === sub.player_name.toLowerCase();
+    fields.push({
+      name: activity.tied ? 'Tied with' : `Previous ${local.label}`,
+      value: activity.tied
+        ? `${who(prev)} — ${store.formatTime(activity.prev_ms)}`
+        : `${who(prev)} — ${store.formatTime(activity.prev_ms)} (−${sec(activity.prev_ms - sub.time_ms)} s${own ? ', own record improved' : ''})`,
+    });
+  }
+  if (!ranking) { /* outside the top 10: only the local record */ } else if (isRecord) {
     if (previousRecord) {
       const samePlayer = previousRecord.name.toLowerCase() === sub.player_name.toLowerCase();
       fields.push({
@@ -58,18 +76,21 @@ function buildPayload(sub, ranking, { test = false } = {}) {
   // Custom emojis do not show in embed titles: the title is a big markdown heading at the top of the description
   const leaderHit = isRecord && !tied && previousRecord && previousRecord.name.toLowerCase() !== sub.player_name.toLowerCase();
   let icon; let heading;
-  if (isRecord && tied) { icon = `🤝 ${E.medal(1)}`; heading = 'Record tied'; }
+  if (local) {
+    const what = `${activity.tied ? `${local.label[0].toUpperCase()}${local.label.slice(1)} tied` : `New ${local.label}`}`;
+    icon = local.icon(activity); heading = `${what} · ${local.where(activity)}`;
+  } else if (isRecord && tied) { icon = `🤝 ${E.medal(1)}`; heading = 'Record tied'; }
   else if (isRecord) { icon = leaderHit ? E.em('blueShell') : E.medal(1); heading = 'New record'; }
   else { icon = rank <= 3 ? E.medal(rank) : '🔥'; heading = `New top ${store.TOP} time — #${rank}`; }
   // Plain title kept for the notifications and the logs (where the emojis cannot show)
-  const title = `${test ? '[TEST] ' : ''}${isRecord ? (tied ? 'Record tied' : 'New record') : `New top ${store.TOP} time — #${rank}`} — ${trackName} ${sub.cc}cc`;
+  const title = `${test ? '[TEST] ' : ''}${local ? heading.replace(/ · .*/, '') : isRecord ? (tied ? 'Record tied' : 'New record') : `New top ${store.TOP} time — #${rank}`} — ${trackName} ${sub.cc}cc`;
   const url = PUBLIC_URL ? `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc` : null;
   const description = `## ${icon} ${test ? '[TEST] ' : ''}${heading} ${E.cc(sub.cc)}\n`
     + `### ${url ? `[${trackName}](${url})` : trackName}`
     + (leaderHit ? `\n${E.em('blueShell')} **${sub.player_name}** takes first place from **${previousRecord.name}**!` : '');
   const embed = {
     description,
-    color: isRecord ? (tied ? 0x2d8cff : 0xffc928) : 0xff8a00,
+    color: local ? local.color : isRecord ? (tied ? 0x2d8cff : 0xffc928) : 0xff8a00,
     fields,
     footer: { text: `${track ? track.cup : ''} • ${COUNTRY_BY_CODE[sub.country]?.name || sub.country}` },
     timestamp: new Date().toISOString(),
@@ -124,10 +145,11 @@ async function drain() {
   running = false;
 }
 
-// Announces a time that enters the top 10 (ranking from db.rankingChange).
+// Announces a time that enters the top 10 (ranking from db.rankingChange), or a regional / national record
+// (options.activity from recordApproval) even outside the top 10.
 // Returns a promise resolved once the message has been sent (or failed).
-function announceRecord(sub, ranking, options) {
-  if (!WEBHOOK_URL || !ranking) return Promise.resolve();
+function announceRecord(sub, ranking, options = {}) {
+  if (!WEBHOOK_URL || !(ranking || LOCAL[options.activity?.kind])) return Promise.resolve();
   return new Promise((resolve) => {
     queue.push({ payload: buildPayload(sub, ranking, options), resolve });
     drain();

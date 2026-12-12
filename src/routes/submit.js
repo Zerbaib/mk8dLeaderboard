@@ -87,6 +87,9 @@ router.post('/api/submissions', (req, res) => {
     if (timeMs < 30000 || timeMs > 600000) return fail(400, 'Time out of range.');
     if (proofUrl && !/^https?:\/\/\S+$/i.test(proofUrl)) return fail(400, 'The proof link must start with http(s)://');
     if (!proofUrl && !req.file) return fail(400, 'A proof (link or file) is required.');
+    // Optional lap splits (lap1 … lap7)
+    const laps = store.parseSplits([1, 2, 3, 4, 5, 6, 7].map((i) => clean(b[`lap${i}`], 12)), TRACK_BY_ID[trackId].laps || 3, timeMs);
+    if (laps.error) return fail(400, laps.error);
     if (b.accept_terms !== 'on' && b.accept_terms !== 'true') {
       return fail(400, 'You must accept the Terms of Use and the Privacy Policy.');
     }
@@ -97,7 +100,7 @@ router.post('/api/submissions', (req, res) => {
     const token = needsVerification ? crypto.randomBytes(24).toString('hex') : null;
     let sub = store.createSubmission({
       player_name: playerName, country, track_id: trackId, cc, time_ms: timeMs,
-      proof_url: proofUrl, proof_file: req.file ? req.file.filename : null, comment, verify_token: token, ...combo,
+      proof_url: proofUrl, proof_file: req.file ? req.file.filename : null, comment, verify_token: token, ...combo, splits: laps.splits,
     });
     if (board) { privateBoards.attach(sub.id, board.id); sub = store.getSubmission(sub.id); }
     if (account) {

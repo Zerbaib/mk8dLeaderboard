@@ -156,7 +156,8 @@ const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 const TRACKS = [];
 CUPS.forEach(([cup, tracks], cupIndex) => {
   tracks.forEach((name) => {
-    TRACKS.push({ id: slug(name), name, nameFr: FR[name] || name, cup, cupFr: FR[cup] || cup, cupIndex, dlc: cupIndex >= 12 });
+    // Laps shown on the time trial results screen (lap splits): 7 on Baby Park, 3 elsewhere
+    TRACKS.push({ id: slug(name), name, nameFr: FR[name] || name, cup, cupFr: FR[cup] || cup, cupIndex, dlc: cupIndex >= 12, laps: name === 'GCN Baby Park' ? 7 : 3 });
   });
 });
 
