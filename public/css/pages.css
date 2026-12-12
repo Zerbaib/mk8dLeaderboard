@@ -464,3 +464,8 @@ tr.table-none td { text-align: center; padding: 22px; }
 .show-xs { display: none; } @media (max-width: 520px) { .show-xs { display: inline; } }
 .tw-tall { aspect-ratio: 9 / 16; max-height: 70vh; max-width: 400px; margin-left: auto; margin-right: auto; }
 .tw-media > a { display: block; cursor: zoom-in; }
+/* Long player / track names wrap instead of pushing the "When" column out of the card */
+table.latest { width: 100%; }
+table.latest td.latest-track { white-space: normal; min-width: 150px; }
+table.latest td.latest-track .pill-cc { white-space: nowrap; }
+table.latest td.date-cell { width: 1%; }
