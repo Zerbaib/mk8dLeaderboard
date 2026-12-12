@@ -3,6 +3,9 @@
 // the browser imports them directly, the server with import().
 import { esc, fmt, DISCORD_ICON } from './core.js';
 import { createContext } from './context.js';
+import timePages from './pages/time.js';
+import activityPages from './pages/activity.js';
+import comboPages from './pages/combos.js';
 import homePages from './pages/home.js';
 import leaderboardPages from './pages/leaderboards.js';
 import playerPages from './pages/player.js';
@@ -13,19 +16,19 @@ import submitPages from './pages/submit.js';
 import privatePages from './pages/private.js';
 
 // The order matters: a page file can use what the files before it give (e.g. contests use the legal helpers)
-const PAGE_FILES = [homePages, leaderboardPages, playerPages, legalPages, accountPages, eventPages, submitPages, privatePages];
+const PAGE_FILES = [timePages, activityPages, comboPages, homePages, leaderboardPages, playerPages, legalPages, accountPages, eventPages, submitPages, privatePages];
 
 export function createRenderer(meta, lang = 'en') {
   const ctx = createContext(meta, lang);
   for (const pages of PAGE_FILES) Object.assign(ctx, pages(ctx));
   const {
     tr, h, L, crumb, trackById, trackName, parseRoute, canonicalPath, fromLegacyHash, url, regionName, countryName, countryOptions,
-    flag, comboCell, partPicker, trackPicker, PART_KINDS, shareBtn, SHARE_ICON,
+    flag, comboCell, partPicker, trackPicker, PART_KINDS, shareBtn, SHARE_ICON, agoText,
     home, tracks, track, players, player, countries, regions, submit, terms, privacy, legal, points, account, admin, events, event,
-    eventRules, notfound, privateBoard, privateHome,
+    eventRules, notfound, privateBoard, privateHome, activity, combos,
   } = ctx;
 
-  const VIEWS = { home, tracks, track, players, player, countries, regions, submit, terms, privacy, legal, points, account, admin, events, event, eventRules, notfound, private: privateBoard, privateHome };
+  const VIEWS = { home, tracks, track, players, player, countries, regions, submit, terms, privacy, legal, points, account, admin, events, event, eventRules, notfound, private: privateBoard, privateHome, activity, combos };
 
   // Renders a route with its data
   function page(route, data, extra) {
@@ -41,7 +44,8 @@ export function createRenderer(meta, lang = 'en') {
     return { ...p, jsonLd, canonical: `${L.siteUrl}${canonicalPath(route)}` };
   }
 
-  return { lang, tr, h, trackById, trackName, parseRoute, canonicalPath, fromLegacyHash, page, url, esc, fmt, regionName, countryName, countryOptions, flag, DISCORD_ICON, comboCell, partPicker, trackPicker, PART_KINDS, shareBtn, SHARE_ICON };
+  // Everything the pages share (ctx) is also used by the browser code (R.xxx)
+  return { ...ctx, page, esc, fmt, DISCORD_ICON };
 }
 
 export default createRenderer;

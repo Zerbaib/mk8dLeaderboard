@@ -38,6 +38,8 @@ function buildEmbed(sub) {
   if (link) embed.addFields({ name: 'Proof', value: link });
   const combo = ['character', 'body', 'tires', 'glider'].map((k) => PARTS.byId[sub[k]]?.name).filter(Boolean);
   if (combo.length) embed.addFields({ name: 'Combo', value: combo.join(' · ') });
+  const splits = store.readSplits(sub.splits);
+  if (splits) embed.addFields({ name: 'Lap splits', value: splits.map((ms, i) => `L${i + 1} ${(ms / 1000).toFixed(3)}`).join(' · ') });
   if (sub.private_board_id) {
     const board = require('../modules/privateBoards').byId(sub.private_board_id);
     if (board) embed.addFields({ name: '🔒 Private leaderboard', value: `${board.title} — ${PUBLIC_URL}/private/${board.code}` });

@@ -3,14 +3,15 @@ const crypto = require('crypto');
 const { db } = require('./connection');
 
 const insertSubmission = db.prepare(`
-  INSERT INTO submissions (player_name, country, track_id, cc, time_ms, proof_url, proof_file, comment, verify_token, verified_at, character, body, tires, glider)
-  VALUES (@player_name, @country, @track_id, @cc, @time_ms, @proof_url, @proof_file, @comment, @verify_token, @verified_at, @character, @body, @tires, @glider)
+  INSERT INTO submissions (player_name, country, track_id, cc, time_ms, proof_url, proof_file, comment, verify_token, verified_at, character, body, tires, glider, splits)
+  VALUES (@player_name, @country, @track_id, @cc, @time_ms, @proof_url, @proof_file, @comment, @verify_token, @verified_at, @character, @body, @tires, @glider, @splits)
 `);
 
 // `verify_token` is null for submissions that do not need a Discord verification (imports, bot disabled)
 function createSubmission(data) {
   const info = insertSubmission.run({
-    verify_token: null, character: null, body: null, tires: null, glider: null, ...data, verified_at: data.verify_token ? null : new Date().toISOString().slice(0, 19).replace('T', ' '),
+    verify_token: null, character: null, body: null, tires: null, glider: null, ...data,
+    splits: Array.isArray(data.splits) && data.splits.length ? JSON.stringify(data.splits) : null, verified_at: data.verify_token ? null : new Date().toISOString().slice(0, 19).replace('T', ' '),
   });
   return getSubmission(info.lastInsertRowid);
 }
@@ -77,13 +78,15 @@ const approveTx = db.transaction((id, reviewer) => {
   if (!sub) throw new Error('Submission not found');
   if (sub.status !== 'pending') return { sub, changed: false };
   const playerId = upsertPlayer(sub.player_name, sub.country, sub.discord_id);
+  // Activity feed: world / national record, personal best... (src/db/activity.js)
+  const activity = require('./activity').recordApproval(sub, playerId);
   // Best time of every player on this track and class, before this approval
   const board = db.prepare(`SELECT p.id, p.name, p.country, p.discord_id, MIN(s.time_ms) AS time_ms
     FROM submissions s JOIN players p ON p.id = s.player_id
     WHERE s.status = 'approved' AND s.track_id = ? AND s.cc = ? GROUP BY p.id`).all(sub.track_id, sub.cc);
   db.prepare(`UPDATE submissions SET status = 'approved', player_id = ?, reviewed_by = ?, reviewed_at = datetime('now')
               WHERE id = ?`).run(playerId, reviewer, id);
-  return { sub: getSubmission(id), changed: true, ranking: rankingChange(board, playerId, sub.time_ms) };
+  return { sub: getSubmission(id), changed: true, ranking: rankingChange(board, playerId, sub.time_ms), activity };
 });
 
 // What this new time changes in the top 10 of the track, or null if it does not enter it

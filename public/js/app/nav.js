@@ -105,7 +105,7 @@ function closeMenu() {
   document.getElementById('nav')?.addEventListener('click', (e) => { if (e.target.closest('a')) closeMenu(); });
   document.addEventListener('click', (e) => { if (!e.target.closest('.topbar')) closeMenu(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && bar.classList.contains('menu-open')) { closeMenu(); btn.focus(); } });
-  window.matchMedia('(min-width: 1141px)').addEventListener('change', (m) => { if (m.matches) closeMenu(); });
+  window.matchMedia('(min-width: 1341px)').addEventListener('change', (m) => { if (m.matches) closeMenu(); });
 })();
 
 export { updateNav, updateHead, me, mePromise, loadMe };

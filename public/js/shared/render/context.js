@@ -37,7 +37,10 @@ export function createContext(meta, lang = 'en') {
   // Share button of a time (opens the share window in the browser)
   const SHARE_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M18 16.1c-.8 0-1.4.3-2 .8l-7.1-4.2c.1-.2.1-.5.1-.7s0-.5-.1-.7L16 7.2c.5.5 1.2.8 2 .8 1.7 0 3-1.3 3-3s-1.3-3-3-3-3 1.3-3 3c0 .2 0 .5.1.7L8 9.8C7.5 9.3 6.8 9 6 9c-1.7 0-3 1.3-3 3s1.3 3 3 3c.8 0 1.5-.3 2-.8l7.1 4.2c-.1.2-.1.4-.1.6 0 1.6 1.3 2.9 2.9 2.9s2.9-1.3 2.9-2.9-1.2-2.9-2.8-2.9z"/></svg>';
   const shareBtn = (r) => (r.id ? `<button type="button" class="share-btn" data-share="${r.id}" title="${tr('Share this time', 'Partager ce temps')}" aria-label="${tr('Share this time', 'Partager ce temps')}">${SHARE_ICON}</button>` : '');
-  const proofCell = (r) => { const href = proofHref(r); return href ? `<a class="proof" href="${esc(href)}" target="_blank" rel="noopener noreferrer nofollow">${tr('View', 'Voir')} ▸</a>` : ''; };
+  // "View": opens the time window (proof played on the site, lap splits) in the browser, the proof itself without JavaScript
+  // (X / Twitter posts cannot be shown inside the site: their link opens the post directly)
+  const xLink = (href) => /^https?:\/\/(www\.|mobile\.)?(x|twitter)\.com\//i.test(href);
+  const proofCell = (r) => { const href = proofHref(r); return href ? `<a class="proof" href="${esc(href)}"${r.id && !xLink(href) ? ` data-time="${r.id}"` : ''} target="_blank" rel="noopener noreferrer nofollow">${tr('View', 'Voir')}${xLink(href) ? ' ↗' : ' ▸'}</a>` : ''; };
   // Track image, or a placeholder in the cup's colours when public/tracks has no image for it
   const cupColor = (t) => CUP_COLORS[t.cupIndex] || '#e5352b';
   const initials = (name) => name.replace(/^(Wii|GBA|DS|3DS|N64|GCN|SNES|Tour)\s+/, '').split(/[\s-]+/).filter(Boolean)
@@ -69,6 +72,21 @@ export function createContext(meta, lang = 'en') {
   // Date and time (UTC), for contests that last a few hours
   const shortDateTime = (d) => sqlDate(d).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
   const secs = (ms) => `${(ms / 1000).toFixed(3)}s`;
+  // When a time was set: "3 days ago" / "il y a 3 jours" (the date after 30 days), full date and time on hover.
+  // <time data-ago> is refreshed every minute by the browser (public/js/app/main.js)
+  let RTF = null;
+  try { RTF = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto', style: 'short' }); } catch { RTF = null; }
+  const agoText = (d, now = Date.now()) => {
+    const t = sqlDate(d).getTime();
+    const s = Math.max(0, (now - t) / 1000);
+    if (!RTF || s >= 30 * 86400) return shortDate(d);
+    if (s < 60) return tr('just now', 'à l’instant');
+    if (s < 3600) return RTF.format(-Math.floor(s / 60), 'minute');
+    if (s < 86400) return RTF.format(-Math.floor(s / 3600), 'hour');
+    return RTF.format(-Math.floor(s / 86400), 'day');
+  };
+  const fullDate = (d) => sqlDate(d).toLocaleString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC';
+  const ago = (d) => (d ? `<time class="ago" datetime="${sqlDate(d).toISOString()}" title="${esc(fullDate(d))}" data-ago>${esc(agoText(d))}</time>` : '<span class="muted">—</span>');
 
   // Time progression as a step line (faster = lower). points: [{ date, time_ms, label }], oldest first.
   // Each point has a tooltip; the same values are listed in a table next to the chart.
@@ -149,6 +167,14 @@ export function createContext(meta, lang = 'en') {
     if (n === 1 && ['terms', 'privacy', 'legal', 'points'].includes(p0)) return { view: p0 };
     if (n === 1 && p0 === 'account') return { view: 'account', error: q.get('error') || '' };
     if (n === 1 && p0 === 'admin') return { view: 'admin' };
+    if (n === 1 && p0 === 'activity') {
+      const type = ['records', 'wr', 'rr', 'nr', 'pb', 'new'].includes(q.get('type')) ? q.get('type') : 'all';
+      const before = /^\d{1,9}$/.test(q.get('before') || '') ? Number(q.get('before')) : null;
+      return { view: 'activity', type, cc: ['150', '200'].includes(q.get('cc')) ? Number(q.get('cc')) : null, before };
+    }
+    if (n === 1 && p0 === 'combos') {
+      return { view: 'combos', cc: q.get('cc') === '200' ? 200 : 150, scope: ['top10', 'wr'].includes(q.get('scope')) ? q.get('scope') : 'all' };
+    }
     if (n === 1 && p0 === 'events') return { view: 'events' };
     if (n === 2 && p0 === 'events' && p1 === 'rules') return { view: 'eventRules' };
     if (n === 2 && p0 === 'events' && /^\d+$/.test(p1)) return { view: 'event', id: Number(p1) };
@@ -165,6 +191,7 @@ export function createContext(meta, lang = 'en') {
       case 'player': return url.player(route.name, route.cc);
       case 'countries': return url.countries(route.cc);
       case 'regions': return url.regions(route.cc);
+      case 'combos': return h(route.cc === 200 ? '/combos?cc=200' : '/combos');
       case 'events': return h('/events');
       case 'eventRules': return h('/events/rules');
       case 'event': return h(`/events/${route.id}`);
@@ -192,7 +219,7 @@ export function createContext(meta, lang = 'en') {
   return { lang, fr, tr, LOCALE, P, h, url, num, ordinal, longDate, plural, L, countryByCode, TRACKS, CUPS, trackById,
     trackName, searchName, regionById, frNames, countryName, REGION_FR, regionName, flag, rank, playerLink, proofHref,
     SHARE_ICON, shareBtn, proofCell, cupColor, initials, trackImage, PART_KINDS, PARTS, partById, partIcon, hasCombo,
-    comboCell, recordsPill, empty, sqlDate, shortDate, shortDateTime, secs, progressChart, ccToggle, sortedCountries,
+    comboCell, recordsPill, empty, sqlDate, shortDate, shortDateTime, secs, ago, agoText, fullDate, progressChart, ccToggle, sortedCountries,
     countryOptions, regionSelect, parseRoute, privateCode, parseParts, canonicalPath, fromLegacyHash, SITE, suffix,
     crumb };
 }

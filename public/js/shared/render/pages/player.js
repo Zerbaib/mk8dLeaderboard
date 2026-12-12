@@ -108,14 +108,15 @@ export default function playerPages(ctx) {
     <div class="card stat"><b>${list.length}/96</b><span>${tr('tracks played', 'circuits joués')}</span></div>
     <div class="card stat"><b>${wrs}</b><span>records</span></div>
   </div>
-  ${list.length ? `<div class="card table-wrap"><table>
-    <thead><tr><th>${tr('Track', 'Circuit')}</th><th class="hide-sm">Combo</th><th class="num">${tr('Time', 'Temps')}</th><th class="num">${tr('Rank', 'Rang')}</th><th class="num hide-sm">${tr('Gap to record', 'Écart au record')}</th><th class="num">Points</th><th>${tr('Proof', 'Preuve')}</th></tr></thead>
+  ${list.length > 1 ? `<div class="table-tools"><input type="search" class="table-filter" data-filter placeholder="${tr('Find a track…', 'Chercher un circuit…')}" aria-label="${tr('Find a track', 'Chercher un circuit')}"><span class="muted small table-count" aria-live="polite"></span></div>` : ''}
+  ${list.length ? `<div class="card table-wrap"><table data-sort>
+    <thead><tr><th>${tr('Track', 'Circuit')}</th><th class="hide-sm nosort">Combo</th><th class="num">${tr('Time', 'Temps')}</th><th class="num">${tr('Rank', 'Rang')}</th><th class="num hide-sm">${tr('Gap to record', 'Écart au record')}</th><th class="num">Points</th><th class="nosort">${tr('Proof', 'Preuve')}</th></tr></thead>
     <tbody>${list.map((r) => `<tr>
       <td><a class="player-link" href="${url.track(r.track_id, cc)}">${esc(trackById[r.track_id]?.name)}</a></td>
       <td class="hide-sm">${comboCell(r)}</td>
       <td class="num time">${fmt(r.time_ms)}</td>
-      <td class="num">${r.world_rank === 1 ? '<span class="pill pill-wr">🏆 Record</span>' : `${r.world_rank}/${r.total}`}</td>
-      <td class="num gap hide-sm">${gap(r.time_ms, r.wr_ms) || '—'}</td>
+      <td class="num" data-v="${r.world_rank}">${r.world_rank === 1 ? '<span class="pill pill-wr">🏆 Record</span>' : `${r.world_rank}/${r.total}`}</td>
+      <td class="num gap hide-sm" data-v="${r.time_ms - r.wr_ms}">${gap(r.time_ms, r.wr_ms) || '—'}</td>
       <td class="num">${num(r.points)}</td>
       <td class="proof-cell">${proofCell(r)}${shareBtn(r)}</td></tr>`).join('')}</tbody></table></div>`
   : empty(tr(`No ${cc}cc times`, `Aucun temps en ${cc}cc`), tr('This player has no approved time in this class yet.', 'Ce joueur n’a pas encore de temps validé dans cette cylindrée.'))}

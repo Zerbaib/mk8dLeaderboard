@@ -1,6 +1,7 @@
 // Leaderboards, players, records and stats (best approved time per player, track and engine class)
 const { TRACKS } = require('../game/tracks');
 const { db } = require('./connection');
+const { readSplits } = require('./time');
 
 // Best approved time per player, track and engine class
 const BEST_CTE = `
@@ -9,7 +10,7 @@ const BEST_CTE = `
     FROM submissions s WHERE s.status = 'approved'
   ),
   pb AS (
-    SELECT b.id, b.player_id, b.track_id, b.cc, b.time_ms, b.proof_url, b.proof_file, b.reviewed_at, b.character, b.body, b.tires, b.glider,
+    SELECT b.id, b.player_id, b.track_id, b.cc, b.time_ms, b.proof_url, b.proof_file, b.reviewed_at, b.created_at, b.character, b.body, b.tires, b.glider, b.splits,
            p.name, p.country, COALESCE(cr.region, 'other') AS region
     FROM best b JOIN players p ON p.id = b.player_id
     LEFT JOIN country_regions cr ON cr.code = p.country
@@ -37,8 +38,8 @@ function trackLeaderboard({ trackId, cc, country, region, limit = 200 }) {
   const params = { trackId, cc, limit };
   const where = ['track_id = @trackId', 'cc = @cc', ...filters({ country, region }, params)];
   return db.prepare(`${BEST_CTE}
-    SELECT id, player_id, name, country, region, time_ms, proof_url, proof_file, reviewed_at, world_rank, wr_ms,
-           character, body, tires, glider, ${POINTS_EXPR} AS points
+    SELECT id, player_id, name, country, region, time_ms, proof_url, proof_file, reviewed_at, created_at, world_rank, wr_ms,
+           character, body, tires, glider, splits, ${POINTS_EXPR} AS points
     FROM scored WHERE ${where.join(' AND ')}
     ORDER BY time_ms, reviewed_at LIMIT @limit`).all(params);
 }
@@ -50,7 +51,8 @@ function playerRanking({ cc, country, region, limit = 500 }) {
     SELECT player_id, name, country, region,
            SUM(${POINTS_EXPR}) AS points,
            COUNT(*) AS tracks,
-           SUM(CASE WHEN world_rank = 1 THEN 1 ELSE 0 END) AS records
+           SUM(CASE WHEN world_rank = 1 THEN 1 ELSE 0 END) AS records,
+           MAX(created_at) AS last_at
     FROM scored WHERE ${where.join(' AND ')}
     GROUP BY player_id ORDER BY points DESC, records DESC, name LIMIT @limit`).all(params);
 }
@@ -95,7 +97,7 @@ function recordHistory(trackId, cc) {
 
 function worldRecords({ cc }) {
   return db.prepare(`${BEST_CTE}
-    SELECT track_id, name, country, player_id, time_ms FROM scored
+    SELECT track_id, name, country, player_id, time_ms, created_at FROM scored
     WHERE cc = @cc AND world_rank = 1 GROUP BY track_id`).all({ cc });
 }
 
@@ -112,7 +114,7 @@ function playerProfile(playerId) {
       FROM scored
     )
     SELECT id, track_id, cc, time_ms, proof_url, proof_file, reviewed_at, world_rank, country_rank, region_rank, wr_ms,
-           character, body, tires, glider, ${POINTS_EXPR} AS points,
+           character, body, tires, glider, splits, ${POINTS_EXPR} AS points,
            (SELECT COUNT(*) FROM scored s2 WHERE s2.track_id = ranked.track_id AND s2.cc = ranked.cc) AS total
     FROM ranked WHERE player_id = ?`).all(playerId);
   const order = Object.fromEntries(TRACKS.map((t, i) => [t.id, i]));
@@ -156,9 +158,59 @@ function shareInfo(id) {
   return { ...s, rank, total: others.length + 1, wr_ms: wr, tied: others.some((o) => o.best === s.time_ms) };
 }
 
-function searchPlayers(q) {
-  return db.prepare('SELECT id, name, country FROM players WHERE name LIKE ? ORDER BY name LIMIT 20')
-    .all(`%${q}%`);
+// Details of an approved time for the time window (embedded proof, lap splits, combo, rank).
+// best_laps: fastest time of each lap among the leaderboard times (best time of each player) with splits, as on the track page.
+function timeInfo(id) {
+  const s = shareInfo(id);
+  if (!s) return null;
+  const extra = db.prepare('SELECT proof_url, proof_file, splits, reviewed_at FROM submissions WHERE id = ?').get(id);
+  const laps = db.prepare(`${BEST_CTE} SELECT b.splits FROM pb JOIN submissions b ON b.id = pb.id
+    WHERE pb.track_id = @track AND pb.cc = @cc AND b.splits IS NOT NULL`)
+    .all({ track: s.track_id, cc: s.cc }).map((r) => readSplits(r.splits)).filter(Boolean);
+  const n = Math.max(0, ...laps.map((l) => l.length));
+  const bestLaps = Array.from({ length: n }, (_, i) => Math.min(...laps.map((l) => l[i] ?? Infinity)));
+  return { ...s, ...extra, splits: readSplits(extra.splits), best_laps: bestLaps };
+}
+
+// Combos used site-wide: the best time of each player on each track (with a combo), all of them, the top 10 of
+// each track or the records only. Parts and full combos by number of times, with their records and average points.
+const COMBO_KINDS = ['character', 'body', 'tires', 'glider'];
+function comboStats({ cc, scope = 'all' }) {
+  const where = ['cc = @cc', 'character IS NOT NULL'];
+  if (scope === 'top10') where.push('world_rank <= 10');
+  if (scope === 'wr') where.push('world_rank = 1');
+  const rows = db.prepare(`${BEST_CTE}
+    SELECT player_id, track_id, world_rank, character, body, tires, glider, ${POINTS_EXPR} AS points
+    FROM scored WHERE ${where.join(' AND ')}`).all({ cc });
+  const total = db.prepare(`${BEST_CTE} SELECT COUNT(*) AS n FROM scored WHERE cc = @cc ${scope === 'top10' ? 'AND world_rank <= 10' : scope === 'wr' ? 'AND world_rank = 1' : ''}`).get({ cc }).n;
+  const tally = (keyOf) => {
+    const m = new Map();
+    rows.forEach((r) => {
+      const k = keyOf(r);
+      const e = m.get(k) || { key: k, count: 0, records: 0, points: 0, players: new Set(), tracks: new Set() };
+      e.count += 1; e.points += r.points; if (r.world_rank === 1) e.records += 1;
+      e.players.add(r.player_id); e.tracks.add(r.track_id);
+      m.set(k, e);
+    });
+    return [...m.values()].sort((a, b) => b.count - a.count || b.records - a.records)
+      .map((e) => ({ key: e.key, count: e.count, records: e.records, players: e.players.size, tracks: e.tracks.size, avg_points: Math.round(e.points / e.count) }));
+  };
+  const parts = Object.fromEntries(COMBO_KINDS.map((k) => [k, tally((r) => r[k]).slice(0, 10)]));
+  const combos = tally((r) => COMBO_KINDS.map((k) => r[k]).join('|')).slice(0, 12)
+    .map((c) => ({ ...c, ...Object.fromEntries(COMBO_KINDS.map((k, i) => [k, c.key.split('|')[i]])) }));
+  return { cc, scope, withCombo: rows.length, total, players: new Set(rows.map((r) => r.player_id)).size,
+    distinct: new Set(rows.map((r) => COMBO_KINDS.map((k) => r[k]).join('|'))).size, parts, combos };
+}
+
+// Player search (header search box): names starting with the text first, players with approved times only
+function searchPlayers(q, limit = 20) {
+  const like = String(q || '').replace(/[\\%_]/g, (c) => `\\${c}`);
+  if (!like) return [];
+  return db.prepare(`SELECT p.id, p.name, p.country,
+      (SELECT COUNT(DISTINCT track_id || cc) FROM submissions s WHERE s.player_id = p.id AND s.status = 'approved') AS tracks
+    FROM players p
+    WHERE p.name LIKE @any ESCAPE '\\' AND EXISTS (SELECT 1 FROM submissions s WHERE s.player_id = p.id AND s.status = 'approved')
+    ORDER BY (p.name LIKE @start ESCAPE '\\') DESC, length(p.name), p.name LIMIT @limit`).all({ any: `%${like}%`, start: `${like}%`, limit });
 }
 
 function stats() {
@@ -170,10 +222,19 @@ function stats() {
         WHERE EXISTS (SELECT 1 FROM submissions s WHERE s.player_id = p.id AND s.status = 'approved')) AS countries`).get();
 }
 
+// Latest approved times, one per player (their newest), so one busy player does not fill the list
 function recentRecords(limit = 10) {
-  return db.prepare(`SELECT s.id, s.track_id, s.cc, s.time_ms, s.reviewed_at, p.name, p.country, p.id AS player_id
-    FROM submissions s JOIN players p ON p.id = s.player_id
-    WHERE s.status = 'approved' ORDER BY s.reviewed_at DESC, s.id DESC LIMIT ?`).all(limit);
+  return db.prepare(`WITH last AS (
+      SELECT s.id, s.track_id, s.cc, s.time_ms, s.reviewed_at, s.created_at, s.player_id,
+        ROW_NUMBER() OVER (PARTITION BY s.player_id ORDER BY s.reviewed_at DESC, s.id DESC) AS rn
+      FROM submissions s WHERE s.status = 'approved'
+    )
+    SELECT l.id, l.track_id, l.cc, l.time_ms, l.reviewed_at, l.created_at, p.name, p.country, p.id AS player_id,
+      (SELECT COUNT(*) FROM submissions s2 WHERE s2.player_id = l.player_id AND s2.status = 'approved'
+        AND s2.reviewed_at >= datetime(l.reviewed_at, '-1 day')) AS recent_count,
+      a.kind
+    FROM last l JOIN players p ON p.id = l.player_id LEFT JOIN activity a ON a.sub_id = l.id
+    WHERE l.rn = 1 ORDER BY l.reviewed_at DESC, l.id DESC LIMIT ?`).all(limit);
 }
 
-module.exports = { BEST_CTE, trackLeaderboard, playerRanking, countryRanking, regionRanking, recordHistory, worldRecords, playerProfile, shareInfo, searchPlayers, stats, recentRecords };
+module.exports = { BEST_CTE, trackLeaderboard, playerRanking, countryRanking, regionRanking, recordHistory, worldRecords, playerProfile, shareInfo, timeInfo, comboStats, searchPlayers, stats, recentRecords };

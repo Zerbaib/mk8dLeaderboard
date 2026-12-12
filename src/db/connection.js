@@ -62,6 +62,8 @@ addColumn('submissions', 'discord_id', 'TEXT');
 // Combo used (optional): ids from src/game/parts.js
 for (const c of ['character', 'body', 'tires', 'glider']) addColumn('submissions', c, 'TEXT');
 addColumn('submissions', 'discord_name', 'TEXT');
+// Lap splits (optional): JSON array of milliseconds, one per lap, their sum is the time
+addColumn('submissions', 'splits', 'TEXT');
 if (addColumn('submissions', 'verified_at', 'TEXT')) {
   // Submissions made before verification existed are considered verified
   db.exec('UPDATE submissions SET verified_at = created_at');

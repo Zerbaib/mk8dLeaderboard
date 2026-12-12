@@ -48,6 +48,9 @@ export default function submitPages(ctx) {
   }
 
   // extra: { saved: last values typed in this browser, account: logged-in player }
+  // One field per lap (7 on Baby Park, 3 elsewhere)
+  const lapInputs = (n) => Array.from({ length: n }, (_, i) => `<label class="lap"><span>${tr('Lap', 'Tour')} ${i + 1}</span><input name="lap${i + 1}" placeholder="${n === 7 ? '9.876' : '35.123'}" inputmode="decimal" autocomplete="off" maxlength="9"></label>`).join('');
+
   function submit(route, data, extra = {}) {
     const saved = extra.saved || {};
     const account = extra.account || null;
@@ -96,6 +99,9 @@ export default function submitPages(ctx) {
     </div>
     <div class="field"><label for="time">${tr('Time', 'Temps')}</label><input id="time" name="time" required placeholder="1:45.123" inputmode="decimal">
       <div class="hint">${tr('Format minutes:seconds.milliseconds — e.g. 1:45.123', 'Format minutes:secondes.millisecondes — ex. 1:45.123')}</div></div>
+    <div class="field"><label>${tr('Lap splits', 'Temps au tour')} <span class="muted">(${tr('optional', 'facultatif')})</span></label>
+      <div class="laps" id="laps">${lapInputs((lockedTrack || trackById[route.track])?.laps || 3)}</div>
+      <div class="hint" id="lapHint">${tr('The lap times of the results screen, e.g. 35.123. All laps or none: their sum must match the time.', 'Les temps au tour de l’écran des résultats, ex. 35.123. Tous les tours ou aucun : leur somme doit faire le temps.')}</div></div>
     <div class="field"><label>${tr('Proof', 'Preuve')}</label>
       <div class="proof-switch seg" id="proofSeg"><button type="button" data-p="url" class="on">${tr('Link', 'Lien')}</button><button type="button" data-p="file">${tr('File', 'Fichier')}</button></div>
       <div id="proofUrl"><input name="proof_url" type="url" placeholder="${tr('https://youtu.be/… or https://x.com/…', 'https://youtu.be/… ou https://x.com/…')}" aria-label="${tr('Proof link', 'Lien de la preuve')}"></div>
@@ -119,5 +125,5 @@ export default function submitPages(ctx) {
   }
 
 
-  return { trackPicker, partPicker, submit };
+  return { trackPicker, partPicker, submit, lapInputs };
 }

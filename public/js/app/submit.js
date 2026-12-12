@@ -106,6 +106,50 @@ function bindTimeKeypad(input) {
   input.addEventListener('blur', () => { pad.hidden = true; input.value = normalizeTime(input.value); });
 }
 
+// ---------- Lap splits ----------
+// Lap fields follow the chosen track (7 laps on Baby Park) and show the sum next to the time
+function bindLaps(form) {
+  const box = form.querySelector('#laps');
+  const hint = form.querySelector('#lapHint');
+  if (!box) return;
+  const baseHint = hint.innerHTML;
+  const lap = (v) => {
+    const t = String(v || '').trim();
+    let m = /^(\d{1,2})[.,](\d{3})$/.exec(t);
+    if (m) return Number(m[1]) * 1000 + Number(m[2]);
+    m = /^(\d{1,2}):([0-5]\d)[.,](\d{3})$/.exec(t);
+    return m ? Number(m[1]) * 60000 + Number(m[2]) * 1000 + Number(m[3]) : null;
+  };
+  const check = () => {
+    const values = [...box.querySelectorAll('input')].map((i) => i.value);
+    if (values.every((v) => !v.trim())) { hint.innerHTML = baseHint; hint.classList.remove('hint-err', 'hint-ok'); return; }
+    const ms = values.map(lap);
+    const total = (() => { const m = /^(\d{1,2}):([0-5]\d)[.,](\d{3})$/.exec(normalizeTime(form.time.value)); return m ? Number(m[1]) * 60000 + Number(m[2]) * 1000 + Number(m[3]) : null; })();
+    if (ms.some((x) => x === null)) { hint.textContent = tr('Lap format: 35.123', 'Format d’un tour : 35.123'); hint.className = 'hint hint-err'; return; }
+    const sum = ms.reduce((a, b) => a + b, 0);
+    const ok = total !== null && Math.abs(sum - total) <= ms.length;
+    hint.textContent = `${tr('Sum of the laps', 'Somme des tours')} : ${R.fmt(sum)}${total === null ? '' : ok ? ' ✓' : ` ≠ ${R.fmt(total)}`}`;
+    hint.className = `hint ${ok ? 'hint-ok' : 'hint-err'}`;
+  };
+  const setLaps = (n) => {
+    if (box.querySelectorAll('input').length === n) return;
+    box.innerHTML = R.lapInputs(n);
+  };
+  form.querySelector('input[name="track_id"]')?.addEventListener('change', (e) => setLaps(meta.tracks.find((t) => t.id === e.target.value)?.laps || 3));
+  box.addEventListener('input', check);
+  form.time.addEventListener('blur', check);
+  form.time.addEventListener('input', check);
+  // Pasting "35.123 34.987 35.001" in the first field fills every lap
+  box.addEventListener('paste', (e) => {
+    const parts = (e.clipboardData?.getData('text') || '').trim().split(/[\s;|/]+/).filter(Boolean);
+    const inputs = [...box.querySelectorAll('input')];
+    if (parts.length < 2 || !inputs.includes(e.target)) return;
+    e.preventDefault();
+    parts.slice(0, inputs.length).forEach((p, i) => { inputs[i].value = p; });
+    check();
+  });
+}
+
 // ---------- Track picker (submission form) ----------
 // Track picker, also used for the combo part pickers
 function bindTrackPicker(root) {
@@ -155,6 +199,7 @@ function bindTrackPicker(root) {
   };
   const choose = (o) => {
     input.value = o.dataset.id;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
     options.forEach((x) => x.setAttribute('aria-selected', String(x === o)));
     // "Not specified" shows the placeholder only
     root.querySelector('.tp-current').innerHTML = o.dataset.id ? o.innerHTML : `<span class="muted">${esc(button.getAttribute('aria-label'))}</span>`;
@@ -229,6 +274,7 @@ async function showSubmit(route) {
   if (form.querySelector('#trackPicker')) bindTrackPicker(form.querySelector('#trackPicker'));
   form.querySelectorAll('.part-picker').forEach(bindTrackPicker);
   bindTimeKeypad(form.querySelector('#time'));
+  bindLaps(form);
 
   form.querySelectorAll('#ccSeg button').forEach((b) => b.addEventListener('click', () => {
     form.querySelectorAll('#ccSeg button').forEach((x) => x.classList.toggle('on', x === b));
@@ -306,7 +352,7 @@ async function showSubmit(route) {
         `Temps <b>${esc(data.time)}</b> envoyé aux modérateurs (envoi n°${data.id}).
         Il apparaîtra au classement une fois validé${account ? ` : suis-le sur <a href="${h('/account')}">ta page compte</a>` : ''}.`)}${data.privateCode
   ? ` <a href="${url.private(data.privateCode)}">${tr('Back to the private leaderboard', 'Retour au classement privé')} ›</a>` : ''}</div>`;
-      form.time.value = ''; form.proof_url.value = ''; fileInput.value = ''; showFile(); form.comment.value = '';
+      form.time.value = ''; form.querySelectorAll('#laps input').forEach((i) => { i.value = ''; }); form.proof_url.value = ''; fileInput.value = ''; showFile(); form.comment.value = '';
       msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (err) {
       if (tab) tab.close();

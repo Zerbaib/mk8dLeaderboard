@@ -4,6 +4,8 @@ import { updateNav, updateHead, me, mePromise } from './nav.js';
 import { showSubmit } from './submit.js';
 import { viewAccount } from './account.js';
 import { openShare } from './share.js';
+import { openTime } from './time.js';
+import { bindTables } from './tables.js';
 import { showCookieBanner } from './cookies.js';
 import { viewAdmin } from './admin.js';
 
@@ -15,6 +17,9 @@ function navigate(href, { replace = false } = {}) {
 document.addEventListener('click', (e) => {
   const share = e.target.closest('[data-share]');
   if (share) { e.preventDefault(); openShare(share.dataset.share, share); return; }
+  // "View" of a time: the time window (a new tab with the proof itself on Ctrl / middle click)
+  const time = e.target.closest('a[data-time]');
+  if (time && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); openTime(time.dataset.time, time); return; }
   // Logging in sets a cookie: only once cookies are accepted
   const login = e.target.closest('a[href^="/auth/discord"]');
   if (login && consent.get() !== 'accepted') {
@@ -112,6 +117,7 @@ async function sharePrivateLink(code, button) {
 
 // ---------- Interactions of each page ----------
 function bind(route) {
+  bindTables($app); // sortable columns, filters above the tables
   // Moderation: an admin can remove the profile picture of a player. Waits for /api/me (still loading right after
   // the page opens), then puts the button under the page head, so it never covers the badges.
   if (route.view === 'player') {
