@@ -10,6 +10,7 @@ import { viewAdmin } from './admin.js';
 import './badges.js'; // badge bubbles
 import './search.js'; // search window
 import './time.js'; // time window
+import { pageview } from './analytics.js'; // visitor statistics (no cookie)
 
 // The server already sent the complete page: only the interactions are attached
 (function start() {
@@ -22,6 +23,7 @@ import './time.js'; // time window
   else if (route.view === 'account') viewAccount(route);
   else if (route.view === 'admin') viewAdmin();
   else if (!route.redirect) bind(route);
+  pageview();
 }());
 
 // "3 min ago" dates stay right while the page is open (also after a page change: the router renders new ones)

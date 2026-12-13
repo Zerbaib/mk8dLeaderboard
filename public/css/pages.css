@@ -175,6 +175,26 @@ table.admin-rows tbody tr:hover td, table.admin-rows tbody tr:focus-visible td {
 .admin-check { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--line); font-weight: 600; cursor: pointer; }
 .admin-check input { width: 16px; height: 16px; accent-color: var(--yellow); }
 .admin-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 8px; }
+.admin-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 14px; }
+.admin-period { display: inline-flex; gap: 2px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.admin-period a { padding: 5px 12px; border-radius: 8px; color: var(--muted); font: 700 12px var(--font); text-decoration: none; }
+.admin-period a.on { background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+.admin-note { background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+.stat .delta { font-variant-numeric: tabular-nums; }
+.hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hbars li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 6ch; align-items: center; gap: 10px; font-size: 13px; }
+.hb-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-track { height: 8px; border-radius: 4px; background: var(--bg-2); overflow: hidden; }
+.hb-bar { display: block; height: 100%; border-radius: 4px; background: var(--blue); }
+.hb-val { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+.admin-cards-2 { align-items: start; }
+.admin-report { margin-top: 8px; } .admin-report h3 { margin: 0 0 8px; font-size: 16px; }
+.admin-funnel { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.admin-funnel b { display: inline-block; min-width: 4ch; font-variant-numeric: tabular-nums; }
+.admin-hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; align-items: end; height: 110px; }
+.admin-hours span { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+.admin-hours i { display: block; height: calc(var(--v) * 90px); min-height: 1px; background: var(--blue); border-radius: 3px 3px 0 0; }
+.admin-hours small { height: 16px; font-size: 10px; color: var(--muted); text-align: center; }
 .admin-cards h3 { margin: 0 0 8px; font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .admin-cards .btn { margin: 4px 6px 4px 0; }
 .admin-details { white-space: normal; min-width: 180px; color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }

@@ -24,11 +24,13 @@ require('./views/site').init().then(() => {
   app.use(require('./routes/events')); // /api/events/:id
   app.use(require('./routes/private')); // private leaderboards
   app.use(require('./routes/submit')); // /api/submissions
+  app.use(require('./routes/analytics')); // /api/a: visitor statistics (no cookie)
   app.use(require('./routes/admin')); // /api/admin/* (admins only): times, players, bot, moderation, server
   app.use(require('./routes/pages')); // HTML pages, robots.txt, sitemap.xml (last: it answers every other GET)
 
   // Background jobs
   require('./ops/purge').start(); // rejected / never verified submissions
+  setInterval(() => { try { require('./modules/analytics').purge(); } catch { /* next time */ } }, 24 * 3600000).unref(); // visitor statistics: 13 months
   require('./modules/mkc').start(); // MKCentral badges: profiles of the players linked to Discord, refreshed every 7 days
   require('./ops/storage').startChecks(); // empties the WAL file every hour, warns when the disk is almost full
 
