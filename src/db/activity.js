@@ -91,6 +91,12 @@ function backfill() {
 }
 backfill();
 
+// Replays everything again (after an admin edits, deletes or moves an approved time)
+function rebuild() {
+  db.prepare("DELETE FROM kv WHERE key = 'activity_backfilled_v2'").run();
+  backfill();
+}
+
 // Latest activity, newest first. kinds: list of kinds; cc; country; playerId; before: sub_id cursor (older entries)
 function activityFeed({ kinds = null, cc = null, country = null, playerId = null, limit = 50, before = null } = {}) {
   const where = ["s.status = 'approved'"];
@@ -136,4 +142,4 @@ function activityCounts(days = 30) {
   return out;
 }
 
-module.exports = { classify, recordApproval, activityFeed, latestRecords, activityCounts, backfill };
+module.exports = { classify, recordApproval, activityFeed, latestRecords, activityCounts, backfill, rebuild };

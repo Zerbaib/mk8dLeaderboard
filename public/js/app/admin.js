@@ -1,6 +1,7 @@
 // Admin page: statistics, charts, server update
 import { esc, meta, R, $app, url } from './context.js';
 import { updateHead } from './nav.js';
+import { TABS } from './adminTools.js';
 
 const nf = (n) => Number(n || 0).toLocaleString('en-US');
 const shortDay = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -72,21 +73,39 @@ function bindChart(id, rows, unit) {
   wrap.addEventListener('mouseleave', () => { tip.hidden = true; fig.querySelectorAll('.hit.on').forEach((h) => h.classList.remove('on')); });
 }
 
+// Tabs of the admin page (?tab=…): the overview below, the others in adminTools.js
+const TAB_LABELS = [['overview', 'Overview'], ['times', 'Times'], ['players', 'Players'], ['bot', 'Bot'], ['moderation', 'Moderation'], ['server', 'Server']];
+const notFound = () => { const p = R.page({ view: 'notfound' }, {}); $app.innerHTML = p.html; updateHead(p); };
+
 async function viewAdmin() {
   document.title = `Admin | ${meta.legal.siteName}`;
-  const res = await fetch('/api/admin/stats', { credentials: 'same-origin' });
-  if (!res.ok) {
-    const p = R.page({ view: 'notfound' }, {});
-    $app.innerHTML = p.html; updateHead(p);
-    return;
+  const tab = TAB_LABELS.some(([k]) => k === new URLSearchParams(location.search).get('tab')) ? new URLSearchParams(location.search).get('tab') : 'overview';
+  $app.innerHTML = `<div class="page-head admin-head"><div><h1>Admin</h1><p>Only visible to the admins</p></div>
+      <nav class="admin-tabs" aria-label="Admin sections">${TAB_LABELS.map(([k, l]) => `<a href="/admin${k === 'overview' ? '' : `?tab=${k}`}" data-tab="${k}"${k === tab ? ' class="on" aria-current="page"' : ''}>${l}</a>`).join('')}</nav></div>
+    <div id="admin-tab"><div class="card empty"><b>Loading…</b></div></div>`;
+  $app.querySelectorAll('[data-tab]').forEach((a) => a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); e.stopPropagation();
+    history.pushState(null, '', a.getAttribute('href'));
+    viewAdmin();
+  }));
+  const box = $app.querySelector('#admin-tab');
+  if (tab === 'overview') { await viewOverview(box); return; }
+  try { await TABS[tab](box); } catch (e) {
+    if (e.status === 404) notFound(); else box.innerHTML = `<div class="card empty"><b>Could not load</b>${esc(e.message)}</div>`;
   }
+}
+
+async function viewOverview(box) {
+  const res = await fetch('/api/admin/stats', { credentials: 'same-origin' });
+  if (!res.ok) { notFound(); return; }
   const st = await res.json();
   const tile = (value, label, note) => `<div class="card stat"><b>${nf(value)}</b><span>${label}</span>${note ? `<em>${note}</em>` : ''}</div>`;
   const trackName = R.trackName;
   const STATUS_LABEL = { pending: '⏳ Pending', approved: '✅ Approved', rejected: '❌ Rejected' };
-  $app.innerHTML = `
-    <div class="page-head"><div><h1>Admin</h1><p>Updated ${new Date(st.generatedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · only visible to you</p></div>
-      <button class="btn" id="refresh" type="button">Refresh</button></div>
+  box.innerHTML = `
+    <div class="admin-refresh"><span class="muted small">Updated ${new Date(st.generatedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
+      <button class="btn btn-sm" id="refresh" type="button">Refresh</button></div>
 
     <h2 class="section-title">Logged-in players</h2>
     <div class="stats stats-4">
@@ -165,17 +184,17 @@ async function viewAdmin() {
     ${st.latestSubmissions.length ? `<div class="card table-wrap"><table class="stack">
       <thead><tr><th>#</th><th>Player</th><th>Track</th><th class="num">Time</th><th>Status</th><th>Sent</th></tr></thead>
       <tbody>${st.latestSubmissions.map((x) => `<tr>
-        <td class="muted">${x.id}</td>
+        <td class="muted"><a class="player-link" href="/admin?tab=times&id=${x.id}">#${x.id}</a></td>
         <td class="wide nolabel">${R.flag(x.country)}${esc(x.player_name)}${x.discord_name ? ` <span class="muted small">@${esc(x.discord_name)}</span>` : ''}</td>
         <td class="wide nolabel"><a class="player-link" href="${url.track(x.track_id, x.cc)}">${esc(trackName(x.track_id))}</a> <span class="pill pill-cc">${x.cc}cc</span></td>
         <td class="num time">${R.fmt(x.time_ms)}</td>
         <td><span class="status status-${x.status}">${x.status === 'pending' && !x.verified ? '🔒 Not verified' : STATUS_LABEL[x.status]}</span></td>
         <td class="muted">${esc(x.created_at.slice(0, 16))}</td></tr>`).join('')}</tbody></table></div>`
     : '<div class="card empty"><b>No submissions yet</b></div>'}`;
-  stackLabels($app);
+  stackLabels(box);
   bindChart('chart-subs', st.perDay.submissions, ['time', 'times']);
   bindChart('chart-accounts', st.perDay.accounts, ['account', 'accounts']);
-  $app.querySelector('#refresh').addEventListener('click', () => viewAdmin());
+  box.querySelector('#refresh').addEventListener('click', () => viewOverview(box));
   loadUpdateLog();
 }
 

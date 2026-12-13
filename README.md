@@ -150,6 +150,7 @@ All settings are in `.env` (template: `.env.example`). Only `PUBLIC_URL` and the
 | `MKCENTRAL_CLAIM_MIN_DAYS` | `30` | Minimum age of the MKCentral profile that proves a world record holder (see [below](#world-record-holders-linked-by-mkcentral)) |
 | `THEME` | *(auto)* | Force a theme: `default`, `christmas`. Empty = seasonal themes by date |
 | `UPDATE_SCRIPT` | `/root/update.sh` | Script started by **Run update now** on `/admin` |
+| `BACKUP_DIR` | `/root/backups` | Backups of the update script, listed and downloadable on `/admin` (Server tab) |
 | **Discord** | | |
 | `DISCORD_TOKEN` | — | Bot token |
 | `DISCORD_CHANNEL_ID` | — | Private review channel (also the server where commands are registered) |
@@ -591,19 +592,24 @@ as approved times (reviewer `mkwrs.com import`).
 | `-- --announce` | Also post on the webhook the records that beat or tie an existing time (not on the first import) |
 
 Running it again only adds new records. Credit mkwrs.com and ask before importing regularly.
+The same import (and a dry run) can be started from the admin panel, Bot tab.
 
 ## Admin panel
 
-`/admin`, only for `ADMIN_DISCORD_IDS` (404 for everyone else). No visitor analytics: only sessions are counted.
+`/admin`, only for `ADMIN_DISCORD_IDS` (404 for everyone else, API included; every change also needs the same origin).
+No visitor analytics: only sessions are counted. Six tabs (`/admin?tab=…`), and every change is written in the admin log.
 
-| Section | Content |
+| Tab | Content |
 |---|---|
-| Players | Online (5 min), active 24 h, logins 24 h, open sessions |
-| Accounts | Total, new 24 h / 7 d / 30 d, latest accounts |
-| Times | Submitted, awaiting review, not verified, approved, rejected |
-| Storage | Free disk, database + WAL, proof files |
-| Server update | **Run update now** button, live log (refreshed every 2 s, survives the site restart), result, warnings, 10 previous runs (cron / SSH / admin page) |
-| Charts / tables | Times and accounts per day (30 d), most submitted tracks, latest submissions |
+| Overview | Logged-in players, accounts, times, storage, **server update** (button, live log, previous runs), charts, latest accounts and submissions |
+| Times | Search by `#number`, player, Discord name or track (+ status). The full time: proof player, Discord, review, activity (WR / RR / NR / PB), other times of the player there, history. **Edit** track, class, time, lap splits, proof link, combo, comment. **Approve / reject** a pending time (same DMs, announcements and roles as the Discord buttons; the review message on Discord is updated). **Back to pending** (back in the review channel with its buttons), **announce again**, **delete** |
+| Players | Search by name, `#number` or Discord ID. **Rename** (no 7-day wait), **country**, **link / unlink** a Discord account, **badges given by hand** (WR, former WR, top 10, RR, NR, contests: same as `/manual-role`, needs a linked Discord), **merge** into another player (times, contest badges, Discord account moved, then the player is deleted), **delete** (like `npm run delete-player`) |
+| Bot | Bot connected, roles configured, last role sync (**Sync roles now**). Records channel: configured or not, **test message**, **announce a time again**, last 30 announcements with Discord's error when one failed. X / Reddit: on / off and last posts. mkwrs.com: imported records, **dry run** and **import now** |
+| Moderation | Suspicious times (more than 2% faster than the best time of the other players, or lap splits that do not add up; the player's best time only, imported records skipped), duplicates, **dead proof link check** (in the background; YouTube through its oEmbed answer, X cannot be checked), approved times without proof, proof files missing on the disk, admin log (filterable) |
+| Server | Backups of the update script (`BACKUP_DIR`) to download, **a backup made now**, errors and warnings of the site (kept in `data/errors.jsonl`, survive restarts), cleanup: proof files no time uses any more, rejected times older than N days |
+
+After a change to approved times (edit of the time / track / class, back to pending, delete, merge, country), the
+activity feed is replayed and the leaderboard roles are synced again 20 s later.
 
 ## SEO
 
@@ -652,24 +658,26 @@ src/
     theme.js            Site colours read from public/css (for the generated images), seasonal themes
   game/                 Mario Kart data: tracks (en + fr), combo parts, countries and regions, track image sources
   db/                   SQLite: connection (schema, migrations), time, submissions, leaderboards, activity, accounts,
-                        roles, admin
+                        roles, admin (stats), adminTools (admin page tools + admin log)
   routes/               Express routes: static files, leaderboards, images, contests, private leaderboards,
-                        submissions, pages (+ auth.js: Discord login, account and admin API; helpers.js)
+                        submissions, admin (admin page API), pages (+ auth.js: Discord login, account; helpers.js)
   views/
     template.html       HTML shell
     pages.js            Server-side rendering, sitemap, robots, preview URLs, script versions (import map)
     site.js             Data every page needs + the renderer
     styles.js           Puts public/css together (inlined in the pages)
   modules/              Features: badges, contests (events), private leaderboards, profile pictures (avatars), MKCentral
-  discord/              Bot: index (start), review (moderator messages, DMs), interactions, commands, roles, emojis,
+  discord/              Bot: index (start), review (moderator messages, DMs), approval (what follows a review, from
+                        Discord or the admin page), interactions, commands, roles, emojis,
                         embeds, events (/event), profile (/profil), perks (booster / supporter badges), updateNotify,
                         staff (staff channel)
   images/               Generated images: page previews (og), share images, Track of the Week posters, track image lookup
   integrations/         Record announcements (webhook), X and Reddit (social), mkwrs.com parser
-  ops/                  Disk usage + WAL checkpoint (storage), update log, purge of old submissions
+  ops/                  Disk usage + WAL checkpoint (storage), update log, purge of old submissions, error log
 public/
   js/shared/render/     Page rendering shared by the server and the browser (en/fr): core, context, pages/*
-  js/app/               Browser: main (start), nav, router, submit, account, share, cookies, admin, badges,
+  js/app/               Browser: main (start), nav, router, submit, account, share, cookies, admin (+ adminTools: tabs),
+                        badges,
                         time (time window), search, tables (sorting, filters)
   css/                  theme.css (colours), themes/ (seasonal), base, components, pages
   img/                  badges, logos, tracks and parts (the last two: not in git, see Images)
@@ -695,7 +703,8 @@ SQLite, WAL mode. Tables are created and migrated at startup.
 | `verification_codes` | `/verif` codes |
 | `country_regions` | Country → region |
 | `manual_roles` | Roles given by hand (with `/manual-role` or on Discord); their badges show on the site |
-| `kv` | Small settings (auto contest mode, last role sync, last update reported…) |
+| `kv` | Small settings (auto contest mode, last role sync, last update reported, last announcements and posts…) |
+| `admin_log` | Reviews (Discord buttons included) and changes made on the admin page: who, what, on which time / player |
 | `events`, `event_snapshots`, `event_winners`, `invite_joins` | Contests |
 | `private_boards` | Private leaderboards |
 | `mkc_profiles` | MKCentral profiles found from the Discord IDs (badge, teams) |
@@ -718,8 +727,13 @@ Backup: the update script makes one before each update. By hand:
 | `POST /api/submissions` | Submit a time (multipart) |
 | `POST /api/submissions/:id/verify` | Enter the `/verif` code |
 | `GET /api/me`, `POST /api/account/*` | Account (login required, same origin) |
-| `GET /api/admin/stats`, `/api/admin/update-log` | Admin panel (admins only) |
+| `GET /api/admin/stats`, `/api/admin/update-log` | Admin panel overview (admins only) |
 | `POST /api/admin/update/start` | Start the update script (admins only, same origin) |
+| `GET /api/admin/subs`, `/api/admin/sub/:id`; `POST /api/admin/sub/:id/edit\|approve\|reject\|unapprove\|delete\|announce` | Admin: times |
+| `GET /api/admin/players`, `/api/admin/player/:id`; `POST /api/admin/player/:id/rename\|country\|discord\|badge\|merge\|delete` | Admin: players |
+| `GET /api/admin/bot`; `POST /api/admin/bot/test-webhook\|sync-roles\|import-wrs` | Admin: bot and announcements |
+| `GET /api/admin/moderation`, `/api/admin/log`; `POST /api/admin/moderation/check-links` | Admin: moderation |
+| `GET /api/admin/server`, `/api/admin/backup/new`, `/api/admin/backup/file/:name`; `POST /api/admin/errors/clear`, `/api/admin/cleanup/orphans\|rejected` | Admin: server |
 | `GET /og/*.png`, `/share/:id.png` | Generated images |
 | `GET /auth/discord`, `/auth/discord/callback`, `POST /auth/logout` | Login |
 | `GET /sitemap.xml`, `/robots.txt` | SEO |
