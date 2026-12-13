@@ -1,5 +1,6 @@
 // Search window (magnifier of the header, "/" key): players (server) and tracks (in the browser)
 import { R, tr, esc, url } from './context.js';
+import { track } from './analytics.js';
 
 let box = null;
 let timer = null;
@@ -56,6 +57,7 @@ export function openSearch() {
     <div class="search-results"></div></div>`;
   document.body.appendChild(box);
   document.body.classList.add('modal-open');
+  track('search');
   const input = box.querySelector('input');
   results([], [], '');
   input.addEventListener('input', () => search(input.value));
@@ -75,7 +77,7 @@ export function openSearch() {
   });
   box.addEventListener('click', (e) => {
     if (e.target === box) close();
-    else if (e.target.closest('a')) setTimeout(close); // the router opens the page
+    else if (e.target.closest('a')) { track('search_go', e.target.closest('a').textContent.trim().replace(/\s+/g, ' ')); setTimeout(close); } // the router opens the page
   });
   input.focus();
 }

@@ -33,8 +33,9 @@ async function start(withMembers = true) {
   }
   bot.membersIntent = withMembers;
   bot.client = new Client({
-    intents: withMembers ? [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildInvites]
-      : [GatewayIntentBits.Guilds, GatewayIntentBits.GuildInvites],
+    // GuildMessages / GuildVoiceStates: server statistics (src/discord/growth.js), message content is never read
+    intents: withMembers ? [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildInvites, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates]
+      : [GatewayIntentBits.Guilds, GatewayIntentBits.GuildInvites, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates],
     // Set at login and re-sent automatically on every reconnection
     presence: { status: 'online', activities: [{ type: ActivityType.Custom, name: 'Custom Status', state: BOT_STATUS }] },
   });
@@ -49,6 +50,7 @@ async function start(withMembers = true) {
     require('../modules/mkc').onChange((discordId) => syncMember(discordId)); // MKC profile found or gone: role at once
     eventsBot.init({ client: bot.client, getGuild, dm });
     require('./updateNotify').init({ client: bot.client, getGuild }); // update results in the staff channel
+    require('./growth').init({ client: bot.client, getGuild }); // server statistics + weekly report
     ensureBadgeEmojis().finally(loadServerEmojis);
     setInterval(loadServerEmojis, 10 * 60 * 1000).unref();
   });

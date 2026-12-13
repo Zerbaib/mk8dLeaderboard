@@ -266,6 +266,23 @@ router.post('/api/admin/moderation/check-links', (req, res) => {
   res.json({ ok: true, ...st });
 });
 
+// ---------- Growth: Discord server and site visitors ----------
+const period = (req) => [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+router.get('/api/admin/discord', (req, res) => {
+  const growth = require('../discord/growth');
+  growth.flush(); // the counts of the last minute too
+  res.json({ ready: Boolean(require('../discord/bot').bot.ready), ...require('../modules/discordStats').stats(period(req), growth.names()) });
+});
+router.post('/api/admin/discord/report', async (req, res) => {
+  try {
+    const sent = await require('../discord/growth').weeklyReport({ force: true });
+    if (!sent) return res.status(400).json({ error: 'The bot is not connected, or there is no staff channel (DISCORD_STAFF_CHANNEL_ID).' });
+    tools.log(who(req), 'report', 'staff channel', 'week report sent by hand');
+    res.json({ ok: true });
+  } catch (e) { res.status(502).json({ error: e.message }); }
+});
+router.get('/api/admin/visitors', (req, res) => res.json(require('../modules/analytics').stats(period(req))));
+
 // ---------- Server ----------
 function backups() {
   try {

@@ -1,10 +1,11 @@
 // Admin page: statistics, charts, server update
 import { esc, meta, R, $app, url } from './context.js';
 import { updateHead } from './nav.js';
-import { TABS } from './adminTools.js';
+import { TABS as TOOL_TABS } from './adminTools.js';
+import { GROWTH_TABS } from './adminGrowth.js';
+import { chart, bindCharts } from './charts.js';
 
 const nf = (n) => Number(n || 0).toLocaleString('en-US');
-const shortDay = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const ago = (ms) => {
   if (!ms) return '—';
   const m = Math.round((Date.now() - ms) / 60000);
@@ -14,67 +15,12 @@ const ago = (ms) => {
   return `${Math.round(m / 1440)} d ago`;
 };
 
-// Single-series bar chart (one value per day): thin bars, recessive grid, hover tooltip, table view
-// unit: [singular, plural]
-const plural = (n, unit) => (n === 1 ? unit[0] : unit[1]);
-function barChart(id, title, rows, unit) {
-  const W = 720; const H = 220; const pad = { l: 34, r: 8, t: 12, b: 26 };
-  const max = Math.max(1, ...rows.map((r) => r.n));
-  const step = Math.max(1, Math.ceil(max / 4));
-  const top = step * Math.ceil(max / step);
-  const iw = W - pad.l - pad.r; const ih = H - pad.t - pad.b;
-  const slot = iw / rows.length; const bw = Math.max(2, slot - 2); // 2px gap between bars
-  const y = (v) => pad.t + ih - (v / top) * ih;
-  const ticks = []; for (let v = 0; v <= top; v += step) ticks.push(v);
-  const total = rows.reduce((a, r) => a + r.n, 0);
-  const bars = rows.map((r, i) => {
-    const x = pad.l + i * slot + 1; const h = (r.n / top) * ih;
-    const radius = Math.min(4, bw / 2, h);
-    const path = h > 0
-      ? `M${x},${pad.t + ih} v${-(h - radius)} q0,${-radius} ${radius},${-radius} h${bw - 2 * radius} q${radius},0 ${radius},${radius} v${h - radius} z`
-      : '';
-    return `${path ? `<path d="${path}" class="bar"/>` : ''}<rect class="hit" x="${pad.l + i * slot}" y="${pad.t}" width="${slot}" height="${ih}" data-i="${i}"/>`;
-  }).join('');
-  const labels = rows.map((r, i) => (i % 5 === 4 || i === rows.length - 1)
-    ? `<text x="${pad.l + i * slot + slot / 2}" y="${H - 8}" text-anchor="middle">${shortDay(r.day)}</text>` : '').join('');
-  return `<figure class="chart card card-pad" id="${id}">
-    <figcaption><b>${title}</b><span class="muted small">${nf(total)} in 30 days</span></figcaption>
-    <div class="chart-wrap">
-      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}: ${nf(total)} in the last 30 days">
-        ${ticks.map((v) => `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${pad.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}
-        ${bars}<g class="xlabels">${labels}</g>
-      </svg>
-      <div class="chart-tip" hidden></div>
-    </div>
-    <details class="chart-table"><summary>View as table</summary><div class="table-wrap"><table>
-      <thead><tr><th>Day</th><th class="num">${esc(unit[1])}</th></tr></thead>
-      <tbody>${rows.slice().reverse().map((r) => `<tr><td>${shortDay(r.day)}</td><td class="num">${r.n}</td></tr>`).join('')}</tbody></table></div></details>
-  </figure>`;
-}
-
-function bindChart(id, rows, unit) {
-  const fig = document.getElementById(id);
-  const tip = fig.querySelector('.chart-tip');
-  const wrap = fig.querySelector('.chart-wrap');
-  fig.querySelectorAll('.hit').forEach((hit) => {
-    const show = () => {
-      const r = rows[Number(hit.dataset.i)];
-      fig.querySelectorAll('.hit.on').forEach((h) => h.classList.remove('on'));
-      hit.classList.add('on');
-      tip.innerHTML = `<b>${r.n}</b> ${esc(plural(r.n, unit))}<span>${shortDay(r.day)}</span>`;
-      tip.hidden = false;
-      const box = hit.getBoundingClientRect(); const w = wrap.getBoundingClientRect();
-      const left = Math.min(Math.max(box.left - w.left + box.width / 2, 50), w.width - 50);
-      tip.style.left = `${left}px`;
-    };
-    hit.addEventListener('mouseenter', show);
-    hit.addEventListener('click', show);
-  });
-  wrap.addEventListener('mouseleave', () => { tip.hidden = true; fig.querySelectorAll('.hit.on').forEach((h) => h.classList.remove('on')); });
-}
+const daily = (id, title, rows, unit) => chart(id, title, rows.map((r) => ({ x: r.day, v: r.n })),
+  { unit, sub: `${nf(rows.reduce((a, r) => a + r.n, 0))} in 30 days`, every: 5 });
 
 // Tabs of the admin page (?tab=…): the overview below, the others in adminTools.js
-const TAB_LABELS = [['overview', 'Overview'], ['times', 'Times'], ['players', 'Players'], ['bot', 'Bot'], ['moderation', 'Moderation'], ['server', 'Server']];
+const TAB_LABELS = [['overview', 'Overview'], ['times', 'Times'], ['players', 'Players'], ['bot', 'Bot'], ['moderation', 'Moderation'], ['discord', 'Discord'], ['visitors', 'Visitors'], ['server', 'Server']];
+const TABS = { ...TOOL_TABS, ...GROWTH_TABS };
 const notFound = () => { const p = R.page({ view: 'notfound' }, {}); $app.innerHTML = p.html; updateHead(p); };
 
 async function viewAdmin() {
@@ -154,8 +100,8 @@ async function viewOverview(box) {
     <p class="muted small">Leaderboard: ${nf(st.leaderboard.players)} ranked players from ${nf(st.leaderboard.countries)} countries · ${nf(st.submissions.total)} submissions in total.</p>
 
     <div class="charts">
-      ${barChart('chart-subs', 'Times submitted per day', st.perDay.submissions, ['time', 'times'])}
-      ${barChart('chart-accounts', 'New accounts per day', st.perDay.accounts, ['account', 'accounts'])}
+      ${daily('chart-subs', 'Times submitted per day', st.perDay.submissions, ['time', 'times'])}
+      ${daily('chart-accounts', 'New accounts per day', st.perDay.accounts, ['account', 'accounts'])}
     </div>
 
     <div class="account-grid admin-grid">
@@ -192,8 +138,7 @@ async function viewOverview(box) {
         <td class="muted">${esc(x.created_at.slice(0, 16))}</td></tr>`).join('')}</tbody></table></div>`
     : '<div class="card empty"><b>No submissions yet</b></div>'}`;
   stackLabels(box);
-  bindChart('chart-subs', st.perDay.submissions, ['time', 'times']);
-  bindChart('chart-accounts', st.perDay.accounts, ['account', 'accounts']);
+  bindCharts(box);
   box.querySelector('#refresh').addEventListener('click', () => viewOverview(box));
   loadUpdateLog();
 }

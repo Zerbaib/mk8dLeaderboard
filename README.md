@@ -18,7 +18,7 @@ moderated through a Discord bot. Live at [mk8dxtimes.com](https://mk8dxtimes.com
 3. [Installation](#installation)
 4. [Production](#production) — systemd, update script
 5. [Configuration](#configuration) — environment variables
-6. [Discord bot](#discord-bot) — setup, verification, commands, roles, emojis, update reports
+6. [Discord bot](#discord-bot) — setup, growth statistics, verification, commands, roles, emojis, update reports
 7. [Accounts (login with Discord)](#accounts-login-with-discord) — badges, MKCentral
 8. [Contests (`/event`)](#contests-event)
 9. [Private leaderboards](#private-leaderboards)
@@ -27,7 +27,7 @@ moderated through a Discord bot. Live at [mk8dxtimes.com](https://mk8dxtimes.com
 12. [Images](#images) — tracks, combo parts, previews, share images
 13. [Theme and colours](#theme-and-colours)
 14. [Importing world records](#importing-world-records)
-15. [Admin panel](#admin-panel)
+15. [Admin panel](#admin-panel) — visitor statistics
 16. [SEO](#seo)
 17. [Points](#points)
 18. [Legal and privacy](#legal-and-privacy)
@@ -55,6 +55,7 @@ moderated through a Discord bot. Live at [mk8dxtimes.com](https://mk8dxtimes.com
 | Announcements | New top 10 times, national and regional records on a Discord webhook, new records on X and Reddit |
 | MKCentral | Badge with the player's MKCentral profile and team, pre-filled name and country |
 | Languages | English, and French under `/fr` |
+| Statistics | Growth of the Discord server (members, messages, activity, weekly report) and cookieless visitor statistics, on `/admin` |
 
 ## Tech stack
 
@@ -162,7 +163,8 @@ All settings are in `.env` (template: `.env.example`). Only `PUBLIC_URL` and the
 | `DISCORD_VERIFIED_ROLE_ID`, `DISCORD_WR_ROLE_ID`, `DISCORD_FORMER_WR_ROLE_ID`, `DISCORD_TOP10_ROLE_ID` | — | Automatic roles |
 | `ROLE_SYNC_HOURS` | `48` | Hours between two role syncs |
 | `DISCORD_RECORDS_WEBHOOK_URL` | — | Webhook for top 10 announcements |
-| `DISCORD_STAFF_CHANNEL_ID` | Community updates channel | Channel for the update reports and the Track of the Week posters |
+| `DISCORD_STAFF_CHANNEL_ID` | Community updates channel | Channel for the update reports, the Track of the Week posters and the weekly report |
+| `DISCORD_WEEKLY_REPORT` | `on` | `off` stops the Monday report of the Discord growth and visitors in the staff channel |
 | **Contests** | | |
 | `DISCORD_ANNOUNCE_CHANNEL_ID` | — | Contest announcements |
 | `EVENT_REVIEW_HOURS` | `24` | Delay between the end and the draw |
@@ -183,14 +185,33 @@ A bot is needed for the buttons (a webhook cannot receive clicks).
 
 ### Setup
 
-22. [Developer Portal](https://discord.com/developers/applications) → **New Application** → **Bot** → **Reset Token** → `DISCORD_TOKEN`.
-2. **Bot** → **Privileged Gateway Intents** → enable **Server Members Intent** (needed for the roles, contests and the BOOST / SUPPORTER badges).
+1. [Developer Portal](https://discord.com/developers/applications) → **New Application** → **Bot** → **Reset Token** → `DISCORD_TOKEN`.
+2. **Bot** → **Privileged Gateway Intents** → enable **Server Members Intent** (needed for the roles, contests, the BOOST / SUPPORTER badges and the joins / leaves of the [growth statistics](#discord-growth-statistics)). The bot also asks for the *Guild Messages* and *Guild Voice States* intents, which are not privileged: it counts messages and voice minutes, and never asks for *Message Content*.
 3. **OAuth2 → URL Generator**: scopes `bot` + `applications.commands`. Permissions:
    *View Channels, Send Messages, Embed Links, Attach Files, Manage Roles, Manage Server, Manage Expressions*.
 4. **Developer Mode** (Settings → Advanced), then right-click → **Copy ID** for the channel, roles and your user.
 5. Server settings → **Roles**: put the bot's role **above** the roles it manages.
 
 Slash commands are registered on the server of `DISCORD_CHANNEL_ID` at startup. All bot messages are embeds.
+
+### Discord growth statistics
+
+The bot follows the growth of the server, shown in the **Discord** tab of `/admin` (7, 30 or 90 days, compared with the
+period before):
+
+- members (saved every hour: count, members online, boosts), joins and leaves per day;
+- messages per day, members who wrote per day, active members in the last 7 days and in the period, *stickiness*
+  (active per day ÷ active in the period), minutes in voice channels (AFK channel not counted);
+- most active channels (threads count for their channel) and members, busiest hours (UTC) and days of the week;
+- new members: still here, left within a day, wrote at least once, wrote in their first week; who invited them
+  (from the contest invite tracking).
+
+Only counts are saved, never the content of a message. Counts are kept in memory and written every minute. Counts per
+member are deleted after 90 days, daily totals are kept. Nothing is counted before the bot runs this version (no history).
+
+**Weekly report:** every Monday from 08:00 UTC the bot posts a summary of the week in the staff channel
+(`DISCORD_STAFF_CHANNEL_ID`): members, joins / leaves, messages, active members, top channel, and the visitors of the
+site. **Send the report now** on `/admin` posts it at once. `DISCORD_WEEKLY_REPORT=off` turns it off.
 
 ### Player verification
 
@@ -597,7 +618,7 @@ The same import (and a dry run) can be started from the admin panel, Bot tab.
 ## Admin panel
 
 `/admin`, only for `ADMIN_DISCORD_IDS` (404 for everyone else, API included; every change also needs the same origin).
-No visitor analytics: only sessions are counted. Six tabs (`/admin?tab=…`), and every change is written in the admin log.
+Eight tabs (`/admin?tab=…`), and every change is written in the admin log.
 
 | Tab | Content |
 |---|---|
@@ -606,10 +627,32 @@ No visitor analytics: only sessions are counted. Six tabs (`/admin?tab=…`), an
 | Players | Search by name, `#number` or Discord ID. **Rename** (no 7-day wait), **country**, **link / unlink** a Discord account, **badges given by hand** (WR, former WR, top 10, RR, NR, contests: same as `/manual-role`, needs a linked Discord), **merge** into another player (times, contest badges, Discord account moved, then the player is deleted), **delete** (like `npm run delete-player`) |
 | Bot | Bot connected, roles configured, last role sync (**Sync roles now**). Records channel: configured or not, **test message**, **announce a time again**, last 30 announcements with Discord's error when one failed. X / Reddit: on / off and last posts. mkwrs.com: imported records, **dry run** and **import now** |
 | Moderation | Suspicious times (more than 2% faster than the best time of the other players, or lap splits that do not add up; the player's best time only, imported records skipped), duplicates, **dead proof link check** (in the background; YouTube through its oEmbed answer, X cannot be checked), approved times without proof, proof files missing on the disk, admin log (filterable) |
+| Discord | Growth of the Discord server, counted by the bot: see [Discord growth statistics](#discord-growth-statistics) |
+| Visitors | Audience of the site: see [Visitor statistics](#visitor-statistics) |
 | Server | Backups of the update script (`BACKUP_DIR`) to download, **a backup made now**, errors and warnings of the site (kept in `data/errors.jsonl`, survive restarts), cleanup: proof files no time uses any more, rejected times older than N days |
 
 After a change to approved times (edit of the time / track / class, back to pending, delete, merge, country), the
 activity feed is replayed and the leaderboard roles are synced again 20 s later.
+
+### Visitor statistics
+
+Self-made and cookieless (no third-party tool, nothing stored on the device, no consent banner needed). The browser
+(`public/js/app/analytics.js`) sends to `POST /api/a`: the page viewed, the time spent on it while the tab is visible
+(every 30 s and when the page is left), and a few actions: search opened and result picked, time window, proof video,
+share, proof link, Discord login, Discord invite, language, sorting, filters, submit form started / sent / error.
+
+- A visitor is `sha256(daily random key + IP + browser)`: the IP is never stored and the key is deleted the next day,
+  so a visitor cannot be followed from one day to the next (someone who comes back on two days counts twice).
+- Kept: page, address (`?cc=` only), referring domain (or `utm_source`), device / browser / system family, language,
+  country (`CF-IPCountry` header, when behind Cloudflare), logged in or not.
+- Not counted: browsers with Do Not Track or Global Privacy Control, bots (user agent), admins, admin pages. At most
+  600 messages per visitor per day.
+- A visit ends after 30 minutes without activity. Data is deleted after 13 months.
+
+The **Visitors** tab (7 / 30 / 90 days, compared with the period before) shows visitors, visits, pages viewed, people on
+the site now (5 min), average and median visit length, pages per visit, visits left at once (one page, under 10 s),
+charts per day and per hour, visit lengths, actions, pages with the average time spent, the submit funnel, most viewed
+addresses, entry pages, referrers, searches, devices, countries, browsers, systems and languages.
 
 ## SEO
 
@@ -640,7 +683,7 @@ points = 1000 × record time ÷ player time        (record holder = 1000)
 - Acceptance checked server-side on every submission.
 - IP addresses: memory only (rate limiting), never stored.
 - Rejected submissions and files deleted after `REJECTED_RETENTION_DAYS`.
-- No third-party requests: fonts and flags are self-hosted, no analytics. Proof players (YouTube, Twitch…) load only
+- No third-party requests: fonts and flags are self-hosted, no third-party analytics (the [visitor statistics](#visitor-statistics) are cookieless and self-hosted, described in the Privacy Policy, as the Discord counts). Proof players (YouTube, Twitch…) load only
   when the visitor clicks play (said in the Privacy Policy); a YouTube cover image loads when a time window opens.
 - Erasure request: `npm run delete-player -- "Player name"`.
 
@@ -666,17 +709,19 @@ src/
     pages.js            Server-side rendering, sitemap, robots, preview URLs, script versions (import map)
     site.js             Data every page needs + the renderer
     styles.js           Puts public/css together (inlined in the pages)
-  modules/              Features: badges, contests (events), private leaderboards, profile pictures (avatars), MKCentral
+  modules/              Features: badges, contests (events), private leaderboards, profile pictures (avatars), MKCentral,
+                        discordStats (Discord growth), analytics (visitor statistics)
   discord/              Bot: index (start), review (moderator messages, DMs), approval (what follows a review, from
                         Discord or the admin page), interactions, commands, roles, emojis,
                         embeds, events (/event), profile (/profil), perks (booster / supporter badges), updateNotify,
-                        staff (staff channel)
+                        staff (staff channel), growth (Discord counts + weekly report)
   images/               Generated images: page previews (og), share images, Track of the Week posters, track image lookup
   integrations/         Record announcements (webhook), X and Reddit (social), mkwrs.com parser
   ops/                  Disk usage + WAL checkpoint (storage), update log, purge of old submissions, error log
 public/
   js/shared/render/     Page rendering shared by the server and the browser (en/fr): core, context, pages/*
-  js/app/               Browser: main (start), nav, router, submit, account, share, cookies, admin (+ adminTools: tabs),
+  js/app/               Browser: main (start), nav, router, submit, account, share, cookies, admin (+ adminTools, adminGrowth: tabs; charts),
+                        analytics (visitor statistics),
                         badges,
                         time (time window), search, tables (sorting, filters)
   css/                  theme.css (colours), themes/ (seasonal), base, components, pages
@@ -708,6 +753,8 @@ SQLite, WAL mode. Tables are created and migrated at startup.
 | `events`, `event_snapshots`, `event_winners`, `invite_joins` | Contests |
 | `private_boards` | Private leaderboards |
 | `mkc_profiles` | MKCentral profiles found from the Discord IDs (badge, teams) |
+| `dstat_daily`, `dstat_user_day`, `dstat_channel_day`, `dstat_hour`, `dstat_members` | Discord growth: daily totals, counts per member (90 days), per channel, per hour, joins / leaves / first message |
+| `an_views`, `an_events` | Visitor statistics: page views (with time spent) and actions (13 months) |
 
 Backup: the update script makes one before each update. By hand:
 `node -e "require('better-sqlite3')('data/leaderboard.db').backup('backup.db')"`.
@@ -734,6 +781,9 @@ Backup: the update script makes one before each update. By hand:
 | `GET /api/admin/bot`; `POST /api/admin/bot/test-webhook\|sync-roles\|import-wrs` | Admin: bot and announcements |
 | `GET /api/admin/moderation`, `/api/admin/log`; `POST /api/admin/moderation/check-links` | Admin: moderation |
 | `GET /api/admin/server`, `/api/admin/backup/new`, `/api/admin/backup/file/:name`; `POST /api/admin/errors/clear`, `/api/admin/cleanup/orphans\|rejected` | Admin: server |
+| `GET /api/admin/discord?days=`; `POST /api/admin/discord/report` | Admin: Discord growth, weekly report now |
+| `GET /api/admin/visitors?days=` | Admin: visitor statistics |
+| `POST /api/a` | Visitor statistics (page view, time spent, action); 204 |
 | `GET /og/*.png`, `/share/:id.png` | Generated images |
 | `GET /auth/discord`, `/auth/discord/callback`, `POST /auth/logout` | Login |
 | `GET /sitemap.xml`, `/robots.txt` | SEO |

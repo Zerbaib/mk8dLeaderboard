@@ -2,6 +2,7 @@
 import { meta, tr, $app, esc, DISCORD_ICON, h, session, localSet, localGet, R, url } from './context.js';
 import { mePromise, me, updateHead } from './nav.js';
 import { navigate } from './router.js';
+import { track } from './analytics.js';
 
 function viewVerify(p) {
   const invite = p.discordInvite || meta.legal.discordInvite;
@@ -310,12 +311,13 @@ async function showSubmit(route) {
   ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('drag')));
   drop.addEventListener('drop', (e) => { e.preventDefault(); fileInput.files = e.dataTransfer.files; showFile(); });
 
+  form.addEventListener('input', () => track('submit_start'), { once: true });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = form.querySelector('#msg'); const btn = form.querySelector('#sendBtn');
     const fd = new FormData(form);
     if (proofMode === 'url') fd.delete('proof_file'); else fd.delete('proof_url');
-    const error = (t) => { msg.innerHTML = `<div class="alert alert-err">${esc(t)}</div>`; msg.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    const error = (t) => { track('submit_error', t); msg.innerHTML = `<div class="alert alert-err">${esc(t)}</div>`; msg.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
     if (!account && !fd.get('country')) return error(tr('Please select your country.', 'Choisis ton pays.'));
     if (!fd.get('track_id')) return error(tr('Please select a track.', 'Choisis un circuit.'));
     const time = normalizeTime(fd.get('time'));
@@ -337,6 +339,7 @@ async function showSubmit(route) {
       const combo = Object.fromEntries(['character', 'body', 'tires', 'glider'].map((k) => [k, fd.get(k) || '']));
       localSet('player', JSON.stringify(account ? { ...saved, cc: Number(fd.get('cc')), combo }
         : { player_name: fd.get('player_name'), country: fd.get('country'), cc: Number(fd.get('cc')), combo }));
+      track('submit_done', fd.get('track_id'));
       if (data.verifyRequired) {
         if (tab) { tab.opener = null; tab.location.href = invite; }
         const pending = { id: data.id, token: data.token, time: data.time, player: data.player, discordInvite: data.discordInvite };
