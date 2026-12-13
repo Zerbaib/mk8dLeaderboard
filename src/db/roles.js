@@ -67,7 +67,8 @@ function roleHolders() {
   return result;
 }
 
-const MANUAL_ROLE_KEYS = ['verified', 'wr', 'formerWr', 'top10'];
+// Every leaderboard role but MKC (read from MKCentral) can be given by hand (/manual-role, admin page)
+const MANUAL_ROLE_KEYS = ['verified', 'wr', 'formerWr', 'top10', 'rr', 'nr', 'totw', 'progress', 'boc'];
 function addManualRole(discordId, roleKey, addedBy) {
   if (!MANUAL_ROLE_KEYS.includes(roleKey)) throw new Error('Unknown role');
   return db.prepare(`INSERT INTO manual_roles (discord_id, role_key, added_by) VALUES (?, ?, ?)

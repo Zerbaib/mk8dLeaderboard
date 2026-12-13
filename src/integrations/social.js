@@ -99,16 +99,26 @@ async function postReddit(title, link) {
   return body.json?.data?.url;
 }
 
+// Last posts (or failures), kept for the admin page
+function remember(where, sub, ok, error) {
+  try {
+    const list = JSON.parse(store.kvGet('social_log') || '[]');
+    list.unshift({ at: new Date().toISOString(), where, subId: sub.id, ok, ...(error ? { error } : {}) });
+    store.kvSet('social_log', JSON.stringify(list.slice(0, 20)));
+  } catch { /* never blocks a post */ }
+}
+const history = () => { try { return JSON.parse(store.kvGet('social_log') || '[]'); } catch { return []; } };
+
 // ---------- Entry point ----------
 // Called after an approval that changed the top 10 (same `ranking` as the Discord webhook). Never throws.
 async function announceRecord(sub, ranking) {
   if (!ranking || ranking.rank > MAX_RANK || !/^https:\/\//.test(PUBLIC_URL)) return;
   const t = texts(sub, ranking);
   if (xEnabled()) {
-    try { console.log(`[social] Posted on X: ${await postX(t.x)}`); } catch (e) { console.error(`[social] X post failed: ${e.message}`); }
+    try { console.log(`[social] Posted on X: ${await postX(t.x)}`); remember('x', sub, true); } catch (e) { console.error(`[social] X post failed: ${e.message}`); remember('x', sub, false, e.message); }
   }
   if (redditEnabled()) {
-    try { console.log(`[social] Posted on r/${REDDIT.subreddit}: ${await postReddit(t.redditTitle, t.link)}`); } catch (e) { console.error(`[social] Reddit post failed: ${e.message}`); }
+    try { console.log(`[social] Posted on r/${REDDIT.subreddit}: ${await postReddit(t.redditTitle, t.link)}`); remember('reddit', sub, true); } catch (e) { console.error(`[social] Reddit post failed: ${e.message}`); remember('reddit', sub, false, e.message); }
   }
 }
 
@@ -116,4 +126,4 @@ function status() {
   return `X ${xEnabled() ? 'on' : 'off'}, Reddit ${redditEnabled() ? `on (r/${REDDIT.subreddit})` : 'off'}, ranks 1-${MAX_RANK}`;
 }
 
-module.exports = { announceRecord, texts, status, oauthHeader, xEnabled, redditEnabled, SITE_NAME };
+module.exports = { announceRecord, texts, status, history, oauthHeader, xEnabled, redditEnabled, MAX_RANK, REDDIT_SUBREDDIT: REDDIT.subreddit, SITE_NAME };

@@ -111,6 +111,19 @@ function buildPayload(sub, ranking, { test = false, activity = null } = {}) {
   };
 }
 
+// Last messages sent (or failed), kept in the database for the admin page
+const LOG_KEY = 'webhook_log';
+function remember(entry) {
+  try {
+    const list = JSON.parse(store.kvGet(LOG_KEY) || '[]');
+    list.unshift({ at: new Date().toISOString(), ...entry });
+    store.kvSet(LOG_KEY, JSON.stringify(list.slice(0, 30)));
+  } catch { /* never blocks an announcement */ }
+}
+function history() {
+  try { return JSON.parse(store.kvGet(LOG_KEY) || '[]'); } catch { return []; }
+}
+
 // Messages are sent one by one, 2 s apart, to stay under Discord's webhook rate limit
 const queue = [];
 let running = false;
@@ -134,11 +147,16 @@ async function drain() {
   if (running) return;
   running = true;
   while (queue.length) {
-    const { payload, resolve } = queue.shift();
+    const { payload, resolve, subId } = queue.shift();
+    const title = payload.logTitle || payload.embeds[0].title;
     try {
       await post(payload);
-      console.log(`[webhook] Announced: ${payload.logTitle || payload.embeds[0].title}`);
-    } catch (e) { console.error('[webhook] Could not announce record:', e.message); }
+      console.log(`[webhook] Announced: ${title}`);
+      remember({ subId, title, ok: true });
+    } catch (e) {
+      console.error('[webhook] Could not announce record:', e.message);
+      remember({ subId, title, ok: false, error: e.message });
+    }
     resolve();
     if (queue.length) await sleep(2000);
   }
@@ -151,7 +169,13 @@ async function drain() {
 function announceRecord(sub, ranking, options = {}) {
   if (!WEBHOOK_URL || !(ranking || LOCAL[options.activity?.kind])) return Promise.resolve();
   return new Promise((resolve) => {
-    queue.push({ payload: buildPayload(sub, ranking, options), resolve });
+    let payload;
+    try { payload = buildPayload(sub, ranking, options); } catch (e) {
+      console.error('[webhook] Could not build the announcement:', e.message);
+      remember({ subId: sub.id, title: `#${sub.id}`, ok: false, error: `Message not built: ${e.message}` });
+      resolve(); return;
+    }
+    queue.push({ payload, resolve, subId: sub.id });
     drain();
   });
 }
@@ -159,11 +183,14 @@ function announceRecord(sub, ranking, options = {}) {
 // Sends a test message; throws with the reason if it fails
 async function sendTest() {
   if (!WEBHOOK_URL) throw new Error('DISCORD_RECORDS_WEBHOOK_URL is not set in .env');
-  await post({
-    username: SITE_NAME,
-    ...(IS_PUBLIC ? { avatar_url: `${PUBLIC_URL}/logo.png` } : {}),
-    embeds: [{ title: '✅ Records webhook connected', description: 'New records will be announced in this channel.', color: 0x2ecc71 }],
-  });
+  try {
+    await post({
+      username: SITE_NAME,
+      ...(IS_PUBLIC ? { avatar_url: `${PUBLIC_URL}/logo.png` } : {}),
+      embeds: [{ title: '✅ Records webhook connected', description: 'New records will be announced in this channel.', color: 0x2ecc71 }],
+    });
+  } catch (e) { remember({ title: 'Test message', ok: false, error: e.message }); throw e; }
+  remember({ title: 'Test message', ok: true });
 }
 
-module.exports = { announceRecord, buildPayload, sendTest, isEnabled: () => Boolean(WEBHOOK_URL) };
+module.exports = { announceRecord, buildPayload, sendTest, history, LOCAL, isEnabled: () => Boolean(WEBHOOK_URL) };

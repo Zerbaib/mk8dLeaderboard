@@ -1,4 +1,5 @@
 require('dotenv').config({ quiet: true });
+require('./ops/errorLog').install(); // errors and warnings kept for the admin page
 // Starts the site: routes (src/routes), Discord bot (src/discord), background jobs
 const fs = require('fs');
 const express = require('express');
@@ -23,6 +24,7 @@ require('./views/site').init().then(() => {
   app.use(require('./routes/events')); // /api/events/:id
   app.use(require('./routes/private')); // private leaderboards
   app.use(require('./routes/submit')); // /api/submissions
+  app.use(require('./routes/admin')); // /api/admin/* (admins only): times, players, bot, moderation, server
   app.use(require('./routes/pages')); // HTML pages, robots.txt, sitemap.xml (last: it answers every other GET)
 
   // Background jobs
