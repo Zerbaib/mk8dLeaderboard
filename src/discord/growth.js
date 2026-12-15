@@ -41,7 +41,7 @@ function init({ client: c, getGuild }) {
     await snapshot();
     // members already there (their join date): new members are then followed from their arrival
     if (require('./bot').bot.membersIntent) {
-      try { stats.knownMembers([...(await guild.members.fetch()).values()].filter((m) => !m.user.bot)); } catch { /* no members intent */ }
+      try { stats.knownMembers([...(await require('./roles').fetchAllMembers(guild)).values()].filter((m) => !m.user.bot)); } catch (e) { console.warn('[discord-stats] Members not read:', e.message); }
     }
     // people already in voice when the bot starts
     guild.voiceStates.cache.forEach((v) => { if (v.channelId && v.channelId !== guild.afkChannelId && !v.member?.user.bot) inVoice.set(v.id, Date.now()); });

@@ -262,6 +262,10 @@ Members listed in `ADMIN_DISCORD_IDS` can also use the admin commands.
 | *(created by the bot)* **🌍 Battle of Countries Champion** | BOC badge (kept for good) |
 | *(created by the bot)* **💖 Supporter** | Given **by hand** by the staff (donors); gives the SUPPORTER badge |
 
+The full member list (role sync, booster / supporter badges, server statistics) is read in one request shared by
+everyone who needs it at the same time and reused for 60 s: Discord allows that request only about once every 30 s
+per server, and when it asks to wait, the bot waits and asks again.
+
 - Verified role: given at once. Other roles: at every sync (`ROLE_SYNC_HOURS`) and when a member joins.
 - Members without an account lose the roles at the next sync. Bots are never touched.
 - **Badge roles** (one per badge without a `DISCORD_*_ROLE_ID` above, list `BADGE_ROLES` in `src/discord/roles.js`):
