@@ -27,9 +27,8 @@ function fromMember(discordId, member) {
 async function refresh() {
   if (!bot.membersIntent) return;
   try {
-    const { getGuild } = require('./roles');
-    const guild = await getGuild();
-    fromMembers(await guild.members.fetch());
+    const { getGuild, fetchAllMembers } = require('./roles');
+    fromMembers(await fetchAllMembers(await getGuild()));
   } catch (e) {
     console.error('[perks] Could not read the boosters / supporters:', e.message);
   }

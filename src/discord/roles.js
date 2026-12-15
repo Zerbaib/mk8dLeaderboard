@@ -88,6 +88,31 @@ async function getGuild() {
   return channel.guild;
 }
 
+// Every member of the server, in one request shared by everyone who asks at the same time (role sync, booster badges,
+// server statistics): Discord allows this request (gateway opcode 8) only about once every 30 s per server.
+// A fresh list is reused for 60 s; when Discord asks to wait anyway, the request is sent again after that wait.
+let membersReq = null;
+let membersAt = 0;
+let membersList = null;
+function fetchAllMembers(guild) {
+  if (membersList && Date.now() - membersAt < 60 * 1000) return Promise.resolve(membersList);
+  if (membersReq) return membersReq;
+  membersReq = (async () => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        membersList = await guild.members.fetch();
+        membersAt = Date.now();
+        return membersList;
+      } catch (e) {
+        const wait = /rate limited/i.test(e.message) ? Number(e.data?.retry_after ?? (e.message.match(/after ([\d.]+)/) || [])[1]) : NaN;
+        if (attempt >= 2 || !Number.isFinite(wait)) throw e;
+        await new Promise((r) => { setTimeout(r, Math.ceil(wait * 1000) + 1000); });
+      }
+    }
+  })().finally(() => { membersReq = null; });
+  return membersReq;
+}
+
 // Adds / removes the configured roles of one member; returns the number of changes
 async function applyRoles(member, holders, counts) {
   if (member.user.bot) return;
@@ -115,7 +140,7 @@ function syncRoles() {
     const guild = await getGuild();
     const missing = Object.entries(ROLE_IDS).filter(([, id]) => id && !guild.roles.cache.has(id)).map(([k]) => ROLE_LABELS[k]);
     if (missing.length) console.warn(`[roles] Role(s) not found on the server: ${missing.join(', ')} — check the IDs in .env`);
-    const members = await guild.members.fetch();
+    const members = await fetchAllMembers(guild);
     require('./perks').fromMembers(members); // booster / supporter badges
     const holders = roleHolders();
     const counts = { errors: 0 };
@@ -183,4 +208,4 @@ function watchManualRoles(client) {
   client.on(Events.GuildMemberUpdate, (before, member) => { onMemberRoles(before, member).catch((e) => console.error('[roles] Manual role:', e.message)); });
 }
 
-module.exports = { syncMember, roleHolders, getGuild, syncRoles, ensureBadgeRoles, scheduleRoleSync, watchManualRoles };
+module.exports = { syncMember, roleHolders, getGuild, fetchAllMembers, syncRoles, ensureBadgeRoles, scheduleRoleSync, watchManualRoles };
