@@ -132,7 +132,7 @@ async function ensureRole(guild, type) {
   await guild.roles.fetch();
   let role = guild.roles.cache.find((r) => r.name === name);
   if (!role) {
-    role = await guild.roles.create({ name, color: ROLE_COLORS[type], hoist: true, mentionable: false, reason: 'MK8DX Times contest winners' });
+    role = await guild.roles.create({ name, colors: { primaryColor: ROLE_COLORS[type] }, hoist: true, mentionable: false, reason: 'MK8DX Times contest winners' });
     console.log(`[events] Role "${name}" created.`);
   }
   return role;
