@@ -68,7 +68,8 @@ moderated through a Discord bot. Live at [mk8dxtimes.com](https://mk8dxtimes.com
 | Discord | `discord.js` 14 (bot, slash commands, buttons, DMs), plain webhook for announcements |
 | Images | `sharp` (optional dependency): preview images, share images, WebP conversion |
 | Fonts / flags | Self-hosted: `@fontsource/*`, `flag-icons`, `@fontsource/noto-emoji` |
-| Front end | Vanilla JS, no build step |
+| Front end | Vanilla JS, no build step. Every module has a version in an import map (cached one year) and is preloaded, except the admin page ones (`admin`, `adminTools`, `adminGrowth`, `charts`), loaded only when an admin opens `/admin` |
+| Compression | `compression`: brotli / gzip of every text answer (HTML, JSON, CSS, JS, SVG flags, 404 pages); images and backups are sent as they are |
 
 ## Installation
 

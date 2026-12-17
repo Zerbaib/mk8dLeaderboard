@@ -3,6 +3,7 @@ require('./ops/errorLog').install(); // errors and warnings kept for the admin p
 // Starts the site: routes (src/routes), Discord bot (src/discord), background jobs
 const fs = require('fs');
 const express = require('express');
+const compression = require('compression');
 const paths = require('./config/paths');
 const { PORT } = require('./config/env');
 const discord = require('./discord');
@@ -13,6 +14,8 @@ fs.mkdirSync(paths.UPLOADS, { recursive: true });
 
 const app = express();
 app.set('trust proxy', true);
+// gzip of every text answer (HTML, JSON, SVG flags, CSS, JS, 404 pages); images and backups are left as they are
+app.use(compression({ threshold: 1024 }));
 app.use(express.json());
 auth.mount(app); // login with Discord, /api/me and /api/account/*
 app.use(require('./routes/static')); // public/, uploads, flags, fonts (+ www. redirect)

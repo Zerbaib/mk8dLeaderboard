@@ -6,11 +6,12 @@ import { bind } from './router.js';
 import { showSubmit } from './submit.js';
 import { viewAccount } from './account.js';
 import { showCookieBanner } from './cookies.js';
-import { viewAdmin } from './admin.js';
 import './badges.js'; // badge bubbles
 import './search.js'; // search window
 import './time.js'; // time window
 import { pageview } from './analytics.js'; // visitor statistics (no cookie)
+// The admin page is only for the admins: its code (admin, adminTools, adminGrowth, charts) is loaded when it is opened
+const viewAdmin = () => import('./admin.js').then((m) => m.viewAdmin());
 
 // The server already sent the complete page: only the interactions are attached
 (function start() {

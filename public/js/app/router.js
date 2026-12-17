@@ -7,8 +7,9 @@ import { openShare } from './share.js';
 import { openTime } from './time.js';
 import { bindTables } from './tables.js';
 import { showCookieBanner } from './cookies.js';
-import { viewAdmin } from './admin.js';
 import { pageview } from './analytics.js';
+// The admin page is only for the admins: its code (admin, adminTools, adminGrowth, charts) is loaded when it is opened
+const viewAdmin = () => import('./admin.js').then((m) => m.viewAdmin());
 
 function navigate(href, { replace = false } = {}) {
   if (replace) history.replaceState(null, '', href); else history.pushState(null, '', href);
