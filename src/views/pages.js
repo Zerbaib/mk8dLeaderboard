@@ -17,6 +17,8 @@ const version = (file) => crypto.createHash('sha1').update(fs.readFileSync(path.
 // Browser code: ES modules in public/js, loaded without a build step. Each file gets a version (?v=hash of its content)
 // through an import map, so browsers keep them for a year and still get the new ones right after an update.
 const ENTRY = 'js/app/main.js';
+// Loaded only on the admin page (dynamic import): not preloaded for the visitors
+const LAZY = new Set(['js/app/admin.js', 'js/app/adminTools.js', 'js/app/adminGrowth.js', 'js/app/charts.js']);
 function moduleFiles(dir = 'js') {
   return fs.readdirSync(path.join(PUBLIC, dir), { withFileTypes: true }).flatMap((e) => {
     const rel = `${dir}/${e.name}`;
@@ -30,8 +32,8 @@ function scripts() {
   const map = JSON.stringify({ imports: Object.fromEntries(files.map((f) => [`/${f}`, v[f]])) });
   return [
     `<script type="importmap">${map}</script>`,
-    // Every module is asked for at once (instead of one import after the other)
-    ...files.filter((f) => f !== ENTRY).map((f) => `<link rel="modulepreload" href="${v[f]}">`),
+    // Every module is asked for at once (instead of one import after the other), except the admin page ones
+    ...files.filter((f) => f !== ENTRY && !LAZY.has(f)).map((f) => `<link rel="modulepreload" href="${v[f]}">`),
     `<script type="module" src="${v[ENTRY]}"></script>`,
   ].join('\n  ');
 }
