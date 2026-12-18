@@ -1,0 +1,81 @@
+# Site pages, SEO and points
+
+What the public pages show, how they are indexed and how points are counted. Back to the [README](../README.md).
+
+## Site pages
+
+### Dates
+
+Every time shows when it was set ("3 min ago", the date after 30 days, the full date on hover). They refresh every
+minute while the page is open.
+
+### Home
+
+- **Latest approved times**: one line per player (a `+N` pill counts their other times of the last 24 hours), with
+  WR / RR / NR pills.
+- **New records**: the latest world, regional and national records (at most 2 per player).
+
+### Activity (`/activity`)
+
+Every approved time that changed the leaderboard: world record (WR), regional record (RR), national record (NR),
+personal best, first time on a track. Counters for the last 30 days, filters by type and class, grouped by day, long
+runs of the same player folded after 3. Stored in the `activity` table when a time is approved; the times approved
+before are replayed once at startup.
+
+- **Regional / national record**: beats or ties the best time of the player's region / country. Improving one's own
+  record counts only when other players of that region / country have a time. Region "other" has no RR.
+
+### Time window and proofs
+
+"View" in the leaderboards opens a window with the proof, the lap splits, the combo, the rank and the gap:
+
+| Proof | Shown as |
+|---|---|
+| YouTube (privacy-enhanced player), Twitch, Streamable, Google Drive, TikTok, Instagram, Medal | Player, loaded only on click |
+| Uploaded file, imgur, Gyazo, Discord attachment, X picture (`pbs.twimg.com`), Dropbox, link to an image / video file | Image or video |
+| X / Twitter post | No window: “View ↗” opens the post (X cannot be shown inside another site) |
+| Other links | Window with a button to open the link |
+
+Each track page also has a **Watch the record** block (record video, its splits and combo).
+
+### Lap splits
+
+Optional when sending a time: 3 laps (7 on Baby Park, `laps` in `src/game/tracks.js`). All laps or none; their sum
+must match the time (1 ms of rounding allowed per lap). Shown under the times of a track (best lap of the leaderboard
+in purple), in the time window and in the moderators' Discord message.
+
+### Search, sorting and filters
+
+- **Search**: magnifier of the header or the `/` key (top of the menu on phones). Players with approved times
+  (`/api/players/search`) and tracks.
+- **Sorting**: click a column header (again: reverse, third time: back to the ranking). Tables with `data-sort`.
+- **Filters**: text field above the tables (player, country, track), and on track pages "with a video / lap splits /
+  combo".
+
+### Combos (`/combos`)
+
+Most used full combos (times, share, players, records, average points) and parts (characters, bodies, tires,
+gliders), in 150cc or 200cc, for all times, the top 10 times or the records only. The best time of each player on
+each track counts once, when it was sent with its combo.
+
+## SEO
+
+- Server-side rendering: complete HTML without JavaScript, then navigation without reload (`/api/page`).
+- Clean URLs: `/track/wii-rainbow-road/200cc`, `/player/zerbaib`, `/players?cc=200`… Old links (`/#/…`, `/player/12`,
+  `/private#CODE`) are redirected.
+- Per page: title, description, canonical, Open Graph / Twitter image, `hreflang` en/fr.
+- schema.org: `WebSite`, `Organization`, `BreadcrumbList`, `ItemList`, `ProfilePage`.
+- `/sitemap.xml` (with last modification dates) and `/robots.txt`.
+- French pages under `/fr` with the official French track names. Legal texts are English only (French pages not indexed).
+- Then: add the site to [Google Search Console](https://search.google.com/search-console) with the sitemap.
+
+## Points
+
+Only the **best approved time** per player, track and class counts.
+
+```
+points = 1000 × record time ÷ player time        (record holder = 1000)
+```
+
+- Players: sum over all tracks. Countries / regions: sum of their players.
+- Country → region mapping: `src/game/countries.js`.
