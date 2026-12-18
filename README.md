@@ -698,7 +698,8 @@ No build step: the server is CommonJS (Node 22), the browser code is native ES m
 
 ```
 src/
-  server.js             Starts the site: routes, Discord bot, background jobs
+  server.js             Starts the site: app, Discord bot, background jobs
+  app.js                Builds the Express app (middlewares + routes) without starting it (also used by the tests)
   config/
     paths.js            Folders of the project (public, uploads, data…)
     env.js              PORT and PUBLIC_URL from .env
@@ -738,6 +739,7 @@ scripts/
   dev/                  seed, test-webhook, test-social
   update.sh             Server + site update (see Update script)
 deploy/                 systemd service
+test/                   Automated tests (npm test), run by GitHub Actions on every push to main and every pull request
 ```
 
 ## Database
@@ -798,6 +800,7 @@ Backup: the update script makes one before each update. By hand:
 | Script | Role |
 |---|---|
 | `npm start` / `npm run dev` | Start / start with auto-restart |
+| `npm test` | Automated tests: times, points and leaderboards, rate limit, every page (en + fr), the JSON API and submissions, on a temporary database with no Discord bot. Also run by GitHub Actions (`.github/workflows/test.yml`) |
 | `npm run seed` | Fake data (local only) |
 | `npm run import-wrs` | Import world records from mkwrs.com |
 | `npm run download-track-images` | Track images (`-- --force` to download all again) |
