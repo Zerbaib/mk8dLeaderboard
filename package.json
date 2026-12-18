@@ -5,6 +5,7 @@
   "description": "Mario Kart 8 Deluxe time trial leaderboard with Discord bot review",
   "main": "src/server.js",
   "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "seed": "node scripts/dev/seed.js",
