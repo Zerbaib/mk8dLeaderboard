@@ -5,6 +5,7 @@ const path = require('path');
 const express = require('express');
 const store = require('../db');
 const tools = require('../db/adminTools');
+const { GAME_BY_ID } = require('../game/games');
 const { isAdmin, sameOrigin } = require('./auth');
 
 const router = express.Router();
@@ -172,6 +173,7 @@ router.get('/api/admin/bot', (req, res) => {
   const { bot, ROLE_IDS } = require('../discord/bot');
   const webhook = require('../integrations/webhook');
   const social = require('../integrations/social');
+  const { IMPORT_GAMES } = require('../integrations/mkwrs');
   const imported = store.db.prepare(`SELECT COUNT(*) AS n, MAX(reviewed_at) AS newest FROM submissions
     WHERE reviewed_by = 'mkwrs.com import' AND status = 'approved'`).get();
   const lastImport = store.kvGet('mkwrs_last_import');
@@ -180,7 +182,8 @@ router.get('/api/admin/bot', (req, res) => {
       roles: Object.values(ROLE_IDS).filter(Boolean).length, rolesSyncedAt: Number(store.kvGet('roles_synced_at')) || null },
     webhook: { enabled: webhook.isEnabled(), history: webhook.history() },
     social: { x: social.xEnabled(), reddit: social.redditEnabled(), subreddit: social.REDDIT_SUBREDDIT, maxRank: social.MAX_RANK, history: social.history() },
-    mkwrs: { imported: imported.n, newest: imported.newest, last: lastImport ? JSON.parse(lastImport) : null },
+    mkwrs: { imported: imported.n, newest: imported.newest, last: lastImport ? JSON.parse(lastImport) : null,
+      games: IMPORT_GAMES.map((id) => GAME_BY_ID[id].short), running: wrImport.running, dryRun: wrImport.dryRun },
   });
 });
 router.post('/api/admin/bot/test-webhook', async (req, res) => {
@@ -197,23 +200,26 @@ router.post('/api/admin/bot/sync-roles', async (req, res) => {
     res.json({ ok: true, summary: r?.summary || '' });
   } catch (e) { res.status(400).json({ error: `Role sync failed: ${e.message}` }); }
 });
-let importing = false;
-router.post('/api/admin/bot/import-wrs', async (req, res) => {
-  if (importing) return res.status(409).json({ error: 'An import is already running.' });
-  importing = true;
-  const lines = [];
+// World records of every game: in the background (20 s between two pages of mkwrs.com), the page follows the progress
+let wrImport = { running: false, dryRun: false, lines: [], result: null, error: null, startedAt: null };
+router.get('/api/admin/bot/import-wrs', (req, res) => res.json(wrImport));
+router.post('/api/admin/bot/import-wrs', (req, res) => {
+  if (wrImport.running) return res.status(409).json({ error: 'A check or an import is already running.' });
   const dryRun = Boolean(req.body?.dryRun);
-  try {
-    const r = await require('../integrations/mkwrs').importWorldRecords({ dryRun, announce: !dryRun, log: (l) => lines.push(l) });
+  const by = who(req);
+  const st = { running: true, dryRun, lines: [], result: null, error: null, startedAt: new Date().toISOString() };
+  wrImport = st;
+  (async () => {
+    const r = await require('../integrations/mkwrs').importWorldRecords({ dryRun, announce: !dryRun, log: (l) => st.lines.push(l) });
+    st.result = r;
     if (!dryRun) {
-      store.kvSet('mkwrs_last_import', JSON.stringify({ at: new Date().toISOString(), by: who(req), ...r }));
-      tools.log(who(req), 'import', 'mkwrs.com', `${r.added} record(s) added, ${r.skipped} already present`);
+      store.kvSet('mkwrs_last_import', JSON.stringify({ at: new Date().toISOString(), by, ...r }));
+      tools.log(by, 'import', 'mkwrs.com', `${r.added} record(s) added, ${r.skipped} already present${r.failed.length ? `, not read: ${r.failed.join(', ')}` : ''}`);
       if (r.added) resyncRolesSoon();
     }
-    res.json({ ok: true, ...r, lines });
-  } catch (e) {
-    res.status(502).json({ error: `Import failed: ${e.message}`, lines });
-  } finally { importing = false; }
+  })().catch((e) => { st.error = `Import failed: ${e.message}`; console.error('[admin] World record import failed:', e.message); })
+    .finally(() => { st.running = false; });
+  res.json({ ok: true, ...st });
 });
 
 // ---------- Moderation ----------

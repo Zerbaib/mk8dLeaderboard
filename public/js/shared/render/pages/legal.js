@@ -142,7 +142,7 @@ export default function legalPages(ctx) {
   <h2>User content</h2>
   <p>Times and proofs are submitted by players and reviewed by volunteer moderators before publication. To report content that you believe is unlawful or infringes your rights, contact ${mail(L.contactEmail)} with the link to the page concerned and the reason for your request; it will be handled promptly.</p>
   <h2>Credits</h2>
-  <p>World record data: <a href="https://mkwrs.com/mk8dx/" target="_blank" rel="noopener">mkwrs.com</a>.</p>${L.trackImages ? `
+  <p>World record data: <a href="https://mkwrs.com/" target="_blank" rel="noopener">mkwrs.com</a>.</p>${L.trackImages ? `
   <p>Track images: in-game course icons of Mario Kart 8 Deluxe and Mario Kart World, and screenshots of Mario Kart 7, Mario Kart DS and Mario Kart Wii, © Nintendo, obtained from the <a href="https://www.mariowiki.com" target="_blank" rel="noopener">Super Mario Wiki</a>.</p>` : ''}${L.partImages ? `
   <p>Combo icons (characters, bodies, tires, gliders): Mario Kart 8 Deluxe, Mario Kart World, Mario Kart 7, Mario Kart DS and Mario Kart Wii artwork, © Nintendo, obtained from the <a href="https://www.mariowiki.com" target="_blank" rel="noopener">Super Mario Wiki</a>.</p>` : ''}
   <p>Flags: <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noopener">flag-icons</a> (MIT licence). Fonts: Inter and Russo One (SIL Open Font License).</p>

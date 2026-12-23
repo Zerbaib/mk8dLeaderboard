@@ -60,7 +60,7 @@ test/                   Automated tests (npm test), run by GitHub Actions on eve
 | `npm start` / `npm run dev` | Start / start with auto-restart |
 | `npm test` | Automated tests: times, points and leaderboards, rate limit, every page (en + fr), the JSON API and submissions, on a temporary database with no Discord bot. Also run by GitHub Actions (`.github/workflows/test.yml`) |
 | `npm run seed` | Fake data (local only) |
-| `npm run import-wrs` | Import world records from mkwrs.com |
+| `npm run import-wrs` | Import the world records of every game from mkwrs.com ([options](records.md#importing-world-records)) |
 | `npm run download-track-images` | Track images (`-- --force` to download all again) |
 | `npm run download-part-images` | Combo part images |
 | `npm run test-webhook` | Test the records webhook |
