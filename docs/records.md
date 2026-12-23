@@ -36,6 +36,8 @@ as approved times (reviewer `mkwrs.com import`).
 | Mario Kart DS | Overall records, every technique allowed (3 laps, not the best laps) |
 | Mario Kart Wii | Overall records, shortcuts allowed (the "Non-Shortcut" table is not read) |
 
+No tool-assisted time (TAS) is imported: only the tables above are read, and a row marked as TAS is left out and listed.
+
 One page per game, 20 s apart (the crawl delay asked by the site): about 2 minutes. A game that cannot be read does not
 stop the others, and a track without a record on the page is listed with a `!`. The tables, and the track names that
 differ from ours, are in `PAGES` of `src/integrations/mkwrs.js`.

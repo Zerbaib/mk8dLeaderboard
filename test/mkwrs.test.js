@@ -67,6 +67,15 @@ test('unknown tracks, unexpected times and tracks without a record are reported'
   assert.throws(() => parse('<h2>Other</h2>', 'mk7'), /layout may have changed/);
 });
 
+test('a tool-assisted time is left out, not a player or a video address that contains "tas"', () => {
+  const row = (extra, href, player) => `<tr><td>${link('Toad Circuit')}</td><td><a href="${href}">1'18"000</a>${extra}</td>${who(player, 'FR', '2026-01-01')}`;
+  const count = (...args) => parse(page(['Current World Records', row(...args)]), 'mk7').records.length;
+  assert.equal(count(' <img src="x.png" title="TAS">', 'https://youtu.be/x', 'Ann'), 0);
+  assert.equal(count(' (tool-assisted)', 'https://youtu.be/x', 'Ann'), 0);
+  assert.equal(count('', 'https://mkwtas.com/x', 'Ann'), 0);
+  assert.equal(count('', 'https://youtu.be/a-TAS-b', 'Tas'), 1);
+});
+
 test('all the games are imported; one that fails does not stop the others', async (t) => {
   const asked = [];
   t.mock.method(globalThis, 'fetch', async (url) => {

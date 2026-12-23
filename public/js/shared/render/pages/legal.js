@@ -27,6 +27,7 @@ export default function legalPages(ctx) {
   <p>When you submit a time, you confirm that:</p>
   <ul>
     <li>the time was set by you, personally, on an unmodified copy of the game, on its original console: Mario Kart 8 Deluxe on a Nintendo Switch console, Mario Kart World on a Nintendo Switch 2 console, Mario Kart 8 on a Wii U console, Mario Kart 7 on a console of the Nintendo 3DS family, Mario Kart DS on a console of the Nintendo DS or 3DS family, Mario Kart Wii on a Wii or Wii U console;</li>
+    <li>the time is not tool-assisted (TAS): no slow motion, frame advance, save states, recorded or automated inputs;</li>
     <li>no cheat, hacked save, modified game file, emulator speed-up, macro or any other unfair tool was used;</li>
     <li>the proof you provide is genuine, unedited and shows the submitted time;</li>
     <li>you have the right to share the proof (e.g. you made the video or screenshot yourself) and it does not infringe anyone else's rights.</li>

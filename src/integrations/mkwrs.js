@@ -44,6 +44,9 @@ const ROW = new RegExp([
   /<td><div class="center"><img alt="[^"]*" title="[^"]*" src="\.\.\/country-flags\/([A-Za-z_]+)\.png"><\/div><\/td>\s*/,
   /<td>([\d-]+)<\/td>/,
 ].map((r) => r.source).join(''), 'g');
+// Tool-assisted times are never imported. mkwrs.com does not list any in the tables read: this is a second lock, on what is
+// written next to the time (text, icon) and on the video link
+const isTas = (cell) => /\bTAS\b|tool[- ]assisted/i.test(cell.replace(/(href|src)="[^"]*"/g, '')) || /href="[^"]*(mkwtas\.com|tasvideos\.org)/i.test(cell);
 const TRACK_LINK = /display\.php\?track=([^"&]+)">([^<]+)<\/a>/g;
 
 // { records, problems } of the page of a game
@@ -74,6 +77,7 @@ function parse(html, game = DEFAULT_GAME) {
       for (const m of section.body.slice(name.index, names[i + 1]?.index).matchAll(ROW)) {
         const [, video, rawTime, rawPlayer, rawCountry, date] = m;
         const timeMs = parseWrTime(rawTime);
+        if (isTas(m[0].slice(0, m[0].indexOf('</td>')))) { problems.push(`${track.name}: tool-assisted time ${rawTime} left out`); continue; }
         if (prevTime !== null && timeMs !== prevTime) {
           if (!ccs.includes(200) || cc === 200) { problems.push(`${track.name}: unexpected time ${rawTime}`); continue; }
           cc = 200;
