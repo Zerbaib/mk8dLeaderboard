@@ -25,6 +25,7 @@ async function createApp() {
   app.use(require('./routes/submit')); // /api/submissions
   app.use(require('./routes/analytics')); // /api/a: visitor statistics (no cookie)
   app.use(require('./routes/admin')); // /api/admin/* (admins only): times, players, bot, moderation, server
+  app.use(require('./routes/app')); // app on the home screen: manifests, /sw.js, /offline
   app.use(require('./routes/pages')); // HTML pages, robots.txt, sitemap.xml (last: it answers every other GET)
   return app;
 }

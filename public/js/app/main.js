@@ -28,6 +28,11 @@ const viewAdmin = () => import('./admin.js').then((m) => m.viewAdmin());
   pageview();
 }());
 
+// Service worker (src/views/sw.js): shows a "No connection" page when the site can't be reached
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => { /* the site works without it */ }));
+}
+
 // "3 min ago" dates stay right while the page is open (also after a page change: the router renders new ones)
 setInterval(() => {
   document.querySelectorAll('time[data-ago]').forEach((t) => {

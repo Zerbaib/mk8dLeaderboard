@@ -29,6 +29,7 @@ moderated through a Discord bot. Live at [mk8dxtimes.com](https://mk8dxtimes.com
 | Sharing | Preview image for every page, share images (post / story) for every time |
 | Announcements | New top 10 times, national and regional records on a Discord webhook, new records on X and Reddit |
 | MKCentral | Badge with the player's MKCentral profile and team, pre-filled name and country |
+| App | Can be installed on the home screen of phones and computers |
 | Languages | English, and French under `/fr` |
 | Statistics | Growth of the Discord server (members, messages, activity, weekly report) and cookieless visitor statistics, on `/admin` |
 
