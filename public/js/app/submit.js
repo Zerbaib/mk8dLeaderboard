@@ -94,17 +94,38 @@ function bindTimeKeypad(input) {
     if (start === end && start > 0) start -= 1;
     input.setRangeText('', start, end, 'end');
   };
-  // Keep the focus (and the caret) in the field while tapping the keys
-  pad.addEventListener('pointerdown', (e) => e.preventDefault());
+  const show = () => { pad.hidden = false; };
+  const close = () => {
+    if (pad.hidden) return;
+    pad.hidden = true;
+    input.value = normalizeTime(input.value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  // Keep the focus (and the caret) in the field while tapping the keys. A phone may still take the focus away
+  // (Safari on iPhone): losing it must not close the keypad, or it would be gone before the key is read
+  pad.addEventListener('mousedown', (e) => e.preventDefault());
   pad.addEventListener('click', (e) => {
     const key = e.target.closest('[data-key]')?.dataset.key;
     if (!key) return;
-    if (key === 'ok') { input.value = normalizeTime(input.value); input.blur(); return; }
+    if (key === 'ok') { close(); input.blur(); return; }
     if (key === 'back') back(); else if (input.value.length < 9) insert(key);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    if (document.activeElement !== input) input.focus({ preventScroll: true });
     if (navigator.vibrate) navigator.vibrate(8);
   });
-  input.addEventListener('focus', () => { pad.hidden = false; });
-  input.addEventListener('blur', () => { pad.hidden = true; input.value = normalizeTime(input.value); });
+  input.addEventListener('focus', show);
+  input.addEventListener('click', show);
+  // Closed by OK, or by using anything else on the page
+  const onOutside = (e) => {
+    if (!document.body.contains(input)) {
+      document.removeEventListener('focusin', onOutside);
+      document.removeEventListener('click', onOutside);
+      return;
+    }
+    if (e.target !== input && !pad.contains(e.target) && !e.target.closest?.('label[for="time"]')) close();
+  };
+  document.addEventListener('focusin', onOutside);
+  document.addEventListener('click', onOutside);
 }
 
 // ---------- Lap splits ----------
