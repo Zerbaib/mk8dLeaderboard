@@ -11,6 +11,7 @@ const og = require('./og');
 const paths = require('../config/paths');
 const trackImages = require('./trackImages');
 const { TRACK_BY_ID } = require('../game/tracks');
+const { GAME_BY_ID } = require('../game/games');
 
 const { sharp, text, xml, ROOT } = og;
 const W = 1080; const H = 1350; const M = 80;
@@ -168,7 +169,7 @@ async function render(e, lang = 'en') {
   let y = 78;
   const logo = path.join(ROOT, 'public', 'logo.png');
   if (fs.existsSync(logo)) put(await sharp(logo).resize(64, 64, { fit: 'contain', background: CLEAR }).png().toBuffer(), M, y);
-  const brand = await label(`<span foreground="${C.text}">MK8DX</span><span size="4pt"> </span><span foreground="${C.yellow}">Times</span>`, { font: 'title', size: 34, raw: true });
+  const brand = await label(`<span foreground="${C.text}">${GAME_BY_ID[track.game].brand}</span><span size="4pt"> </span><span foreground="${C.yellow}">Times</span>`, { font: 'title', size: 34, raw: true });
   put(brand.data, M + 78, y + 32 - brand.h / 2);
   y += 64 + 30;
 

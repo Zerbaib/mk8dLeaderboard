@@ -4,6 +4,7 @@ const store = require('../db');
 const webhook = require('../integrations/webhook');
 const social = require('../integrations/social');
 const E = require('./embeds');
+const { trackPath } = require('../game/tracks');
 const { bot, CHANNEL_ID, PUBLIC_URL } = require('./bot');
 const { dm, notifyOvertaken, trackLabel, buildEmbed, buildButtons } = require('./review');
 const { syncMember } = require('./roles');
@@ -20,7 +21,7 @@ function afterApproval({ sub, ranking, activity }) {
     extra = ranking.tiedWith.length ? `\n🤝 **You tied the record!** ${E.medal(1)}`
       : `\n${tookIt ? `${E.em('blueShell')} ` : ''}**It is the new record!** ${E.medal(1)}`;
   } else if (ranking) extra = `\n🔥 **You're now ${E.medal(ranking.rank)} on this track!**`;
-  const trackUrl = `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc`;
+  const trackUrl = `${PUBLIC_URL}${trackPath(sub.track_id, sub.cc)}`;
   dm(sub.discord_id, E.card({
     title: ranking?.rank === 1 && !ranking.tiedWith.length ? '🏆 New record approved!' : '✅ Time approved',
     color: ranking?.rank === 1 ? E.COLORS.brand : E.COLORS.success,

@@ -3,7 +3,8 @@ const {
   SlashCommandBuilder, PermissionFlagsBits, MessageFlags, EmbedBuilder, Events,
 } = require('discord.js');
 const ev = require('../modules/events');
-const { TRACKS, TRACK_BY_ID } = require('../game/tracks');
+const { ALL_TRACKS, TRACK_BY_ID } = require('../game/tracks');
+const { OPEN_GAMES, GAME_BY_ID } = require('../game/games');
 const E = require('./embeds');
 
 const ANNOUNCE_CHANNEL_ID = process.env.DISCORD_ANNOUNCE_CHANNEL_ID;
@@ -15,9 +16,9 @@ let ctx = null; // { client, getGuild, dm }
 const invitesCache = new Map(); // code -> { uses, inviterId }
 
 const unix = (sql) => Math.floor(ev.toMs(sql) / 1000);
-const eventUrl = (e) => (PUBLIC_URL ? `${PUBLIC_URL}/events/${e.id}` : null);
+const eventUrl = (e) => (PUBLIC_URL ? `${PUBLIC_URL}${ev.eventPath(e)}` : null);
 // Images of a contest: preview image of its page, track image for a Track of the Week
-const eventImage = (e) => E.pageImage(`/events/${e.id}`) || E.trackImage(e.track_id);
+const eventImage = (e) => E.pageImage(ev.eventPath(e)) || E.trackImage(e.track_id);
 const eventThumb = (e) => (e.track_id ? E.trackImage(e.track_id) : null);
 const canManageEvents = (i) => i.memberPermissions?.has(PermissionFlagsBits.ManageGuild) || ADMINS.includes(i.user.id);
 
@@ -35,6 +36,8 @@ const EVENT_COMMAND = new SlashCommandBuilder().setName('event')
     .addStringOption((o) => o.setName('prize').setDescription('Prize, e.g. "20 € by PayPal"').setRequired(true).setMaxLength(200))
     .addStringOption((o) => o.setName('track').setDescription('Track (Track of the Week only)').setAutocomplete(true))
     .addIntegerOption((o) => o.setName('cc').setDescription('Engine class (Track of the Week only)').addChoices({ name: '150cc', value: 150 }, { name: '200cc', value: 200 }))
+    .addStringOption((o) => o.setName('game').setDescription('Game (default: Mario Kart 8 Deluxe; a Track of the Week uses the game of its track)')
+      .addChoices(...OPEN_GAMES.map((g) => ({ name: g.name, value: g.id }))))
     .addIntegerOption((o) => o.setName('winners').setDescription('Number of winners (1-3, default 1)').setMinValue(1).setMaxValue(3)))
   .addSubcommand((c) => c.setName('status').setDescription('Running contests and their leaders'))
   .addSubcommand((c) => c.setName('auto').setDescription('Automatic Track of the Week (random track and class, every week)')
@@ -98,6 +101,7 @@ function startEmbed(e) {
     .setColor(ROLE_COLORS[e.type])
     .setDescription(`${HOW_TO[e.type](e)}\n\nFree to enter, no purchase needed. You need an account on the site linked to Discord.`)
     .addFields(
+      { name: 'Game', value: GAME_BY_ID[e.game].name, inline: true },
       { name: 'Prize', value: `${E.em('coin')} ${e.prize}${e.winners_count > 1 ? ` (${e.winners_count} winners)` : ''}`, inline: true },
       { name: 'Ends', value: `<t:${unix(e.ends_at)}:F> (<t:${unix(e.ends_at)}:R>)`, inline: true },
       { name: 'Results', value: `<t:${unix(e.results_at)}:R>`, inline: true },
@@ -184,7 +188,7 @@ async function finalize(id) {
       ],
       url: eventUrl(e),
       thumbnail: eventThumb(e),
-      image: E.pageImage(`/events/${e.id}`),
+      image: E.pageImage(ev.eventPath(e)),
       timestamp: true,
     }));
     if (ok) ev.markDmSent(e.id, w.rank);
@@ -263,7 +267,7 @@ async function handle(interaction) {
     if (type === 'invites' && !invitesCache.size) await cacheInvites();
     const e = ev.createEvent({
       type, days: interaction.options.getInteger('days', true), prize: interaction.options.getString('prize', true),
-      trackId: interaction.options.getString('track'), cc: interaction.options.getInteger('cc'),
+      game: interaction.options.getString('game') || undefined, trackId: interaction.options.getString('track'), cc: interaction.options.getInteger('cc'),
       winners: interaction.options.getInteger('winners') || 1, createdBy: interaction.user.username,
     });
     if (e.error) { await reply(`⚠️ ${e.error}`); return; }
@@ -276,7 +280,7 @@ async function handle(interaction) {
     const on = interaction.options.getString('mode', true) === 'on';
     ev.setAutoTrack(on);
     if (!on) { await reply('⏹️ Automatic Track of the Week turned **off**. The current one (if any) still runs until its end.'); return; }
-    const running = ev.activeEvents().find((e) => e.type === 'track' && e.status === 'running');
+    const running = ev.activeEvents().find((e) => e.type === 'track' && e.game === 'mk8dx' && e.status === 'running');
     await tick();
     await reply(`🔁 Automatic Track of the Week turned **on**: a random track and class every ${ev.AUTO_DAYS} days, never the same track twice in a row. Prize: ${E.em('coin')} **${ev.AUTO_PRIZE}**.
 `
@@ -333,7 +337,11 @@ async function handle(interaction) {
 
 async function autocomplete(interaction) {
   const q = String(interaction.options.getFocused() || '').toLowerCase();
-  const list = TRACKS.filter((t) => t.name.toLowerCase().includes(q)).slice(0, 25).map((t) => ({ name: `${t.name} (${t.cup})`, value: t.id }));
+  // "rainbow mk8" or "mk8 rainbow": the tracks of that game only
+  const words = q.split(/\s+/).filter(Boolean);
+  const label = (t) => `${t.name} (${t.cup}) · ${GAME_BY_ID[t.game].short}`;
+  const list = ALL_TRACKS.filter((t) => { const text = label(t).toLowerCase(); return words.every((w) => (GAME_BY_ID[w] ? t.game === w : text.includes(w))); })
+    .slice(0, 25).map((t) => ({ name: label(t), value: t.id }));
   await interaction.respond(list);
 }
 

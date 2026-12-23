@@ -2,7 +2,7 @@
 import { esc, fmt, gap } from '../core.js';
 
 export default function privatePages(ctx) {
-  const { tr, notfound, trackById, suffix, utc, trackImage, flag, url, SHARE_ICON, playerLink, rank, comboCell,
+  const { GAME, tr, notfound, trackById, suffix, utc, trackImage, flag, url, SHARE_ICON, playerLink, rank, comboCell,
     proofCell, shareBtn, empty, progressChart, shortDateTime, secs, h } = ctx;
 
   const PB_STATUS = { upcoming: tr('⏳ Starts soon', '⏳ Commence bientôt'), running: tr('🟢 Running', '🟢 En cours'), ended: tr('🏁 Over', '🏁 Terminé') };
@@ -20,8 +20,8 @@ export default function privatePages(ctx) {
         <b data-countdown="${isoOf(b.status === 'upcoming' ? b.starts_at : b.ends_at)}">…</b></p>`;
     return {
       title: `${b.title} — ${t.name} ${b.cc}cc | ${tr('Private leaderboard', 'Classement privé')}${suffix}`,
-      description: tr(`Private Mario Kart 8 Deluxe leaderboard on ${t.name} ${b.cc}cc${b.owner ? ` by ${b.owner}` : ''}: ${done ? 'final standings' : `submit your time before ${utc(b.ends_at)}`}.`,
-        `Classement privé Mario Kart 8 Deluxe sur ${t.name} ${b.cc}cc${b.owner ? ` par ${b.owner}` : ''} : ${done ? 'classement final' : `envoie ton temps avant le ${utc(b.ends_at)}`}.`),
+      description: tr(`Private ${GAME.name} leaderboard on ${t.name} ${b.cc}cc${b.owner ? ` by ${b.owner}` : ''}: ${done ? 'final standings' : `submit your time before ${utc(b.ends_at)}`}.`,
+        `Classement privé ${GAME.name} sur ${t.name} ${b.cc}cc${b.owner ? ` par ${b.owner}` : ''} : ${done ? 'classement final' : `envoie ton temps avant le ${utc(b.ends_at)}`}.`),
       crumbs: [], noindex: true, og: true,
       html: `
   <section class="card pb-hero">
@@ -68,14 +68,14 @@ export default function privatePages(ctx) {
   function privateHome() {
     return {
       title: `${tr('Private leaderboard', 'Classement privé')}${suffix}`, crumbs: [], noindex: true,
-      description: tr('Open a private Mario Kart 8 Deluxe leaderboard with its code.', 'Ouvre un classement privé Mario Kart 8 Deluxe avec son code.'),
+      description: tr(`Open a private ${GAME.name} leaderboard with its code.`, `Ouvre un classement privé ${GAME.name} avec son code.`),
       html: `
   <div class="page-head"><div><h1>🔒 ${tr('Private leaderboard', 'Classement privé')}</h1><p>${tr('Enter the code you were given to open the leaderboard.', 'Entre le code qu’on t’a donné pour ouvrir le classement.')}</p></div></div>
   <form class="card card-pad form-card" id="pbOpen" novalidate>
     <label for="pbCode">Code</label>
     <div class="inline-form"><input id="pbCode" name="code" maxlength="16" autocomplete="off" autocapitalize="characters" placeholder="ABCD2345">
       <button class="btn btn-primary" type="submit">${tr('Open', 'Ouvrir')}</button></div>
-    <p class="hint">${tr('Want your own? Create one from <a href="/account">your account page</a>.', `Tu veux le tien ? Crée-le depuis <a href="${h('/account')}">ta page compte</a>.`)}</p>
+    <p class="hint">${tr(`Want your own? Create one from <a href="${h('/account')}">your account page</a>.`, `Tu veux le tien ? Crée-le depuis <a href="${h('/account')}">ta page compte</a>.`)}</p>
   </form>`,
     };
   }

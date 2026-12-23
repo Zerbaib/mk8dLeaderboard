@@ -2,6 +2,7 @@
 const { EmbedBuilder } = require('discord.js');
 const trackImages = require('../images/trackImages');
 
+const { TRACK_BY_ID } = require('../game/tracks');
 const { PUBLIC_URL } = require('../config/env');
 // Discord downloads the images itself: only a public https address works
 const IS_PUBLIC = /^https:\/\//.test(PUBLIC_URL);
@@ -15,7 +16,7 @@ const absolute = (u) => (u && IS_PUBLIC ? (/^https?:\/\//.test(u) ? u : `${PUBLI
 // Public address of the track image (public/img/tracks/<id>.<ext>), or null
 function trackImage(trackId) {
   if (!trackId) return null;
-  const t = { id: trackId };
+  const t = { id: trackId, slug: TRACK_BY_ID[trackId]?.slug };
   trackImages.scan([t]);
   return absolute(t.image);
 }

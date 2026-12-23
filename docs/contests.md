@@ -13,7 +13,7 @@ The `/event` contests and the private leaderboards players create. Back to the [
 
 | Command | Role |
 |---|---|
-| `/event start type days prize [track cc winners]` | Start a contest |
+| `/event start type days prize [track cc winners game]` | Start a contest. `game`: Mario Kart 8 Deluxe by default; a Track of the Week uses the game of its track |
 | `/event status` | Running contests and auto mode |
 | `/event end id` / `draw id` / `cancel id` | Close now / draw now / cancel |
 | `/event auto on\|off` | Automatic Track of the Week (random track and class, never the same track twice in a row) |

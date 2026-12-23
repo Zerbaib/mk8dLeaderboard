@@ -10,6 +10,8 @@ const { pathToFileURL } = require('url');
 
 const crypto = require('crypto');
 const theme = require('../config/theme');
+const { gameOfTrack } = require('../game/tracks');
+const { OPEN_GAMES, DEFAULT_GAME, gamePath } = require('../game/games');
 
 const PUBLIC = paths.PUBLIC;
 const version = (file) => crypto.createHash('sha1').update(fs.readFileSync(path.join(PUBLIC, file))).digest('hex').slice(0, 10);
@@ -76,31 +78,49 @@ const TEMPLATE_FR = FR_TEXT.reduce((t, [en, fr]) => {
   if (!t.includes(en)) throw new Error(`template.html: "${en}" not found for the French version`);
   return t.replace(en, fr);
 }, TEMPLATE_EN);
-const TEMPLATES = { en: TEMPLATE_EN, fr: TEMPLATE_FR };
+// Same pages for each game: its name in the logo, and the menu links under its address (/mk8/tracks, /fr/mk8/tracks).
+// The legal pages are the same for every game: they stay at the root.
+const GAME_LINKS = /href="(\/fr)?\/(tracks|players|countries|regions|combos|activity|events|account|submit|points)"/g;
+const forGame = (template, g) => {
+  const path = gamePath(g.id);
+  if (!path) return template;
+  return template
+    .replace(GAME_LINKS, (m, lang = '', page) => `href="${lang}${path}/${page}"`)
+    .replace(/class="brand" href="(\/fr|\/)"/, (m, home) => `class="brand" href="${home === '/' ? '' : home}${path}"`)
+    .replace('MK8DX Times', () => `${g.brand} Times`)
+    .replace('<span>MK8DX<b>', () => `<span>${g.brand}<b>`);
+};
+const TEMPLATES = Object.fromEntries(OPEN_GAMES.map((g) => [g.id, { en: forGame(TEMPLATE_EN, g), fr: forGame(TEMPLATE_FR, g) }]));
 
 // The renderer is shared with the browser, so it is an ES module: loaded with import() (works on every Node 22)
-module.exports = async function createPages(meta) {
+module.exports = async function createPages(metas) {
   const { createRenderer } = await import(pathToFileURL(path.join(PUBLIC, 'js', 'shared', 'render', 'index.js')).href);
-  // One renderer per language; R (English) parses the routes of both
-  const Rs = { en: createRenderer(meta, 'en'), fr: createRenderer(meta, 'fr') };
-  const R = Rs.en;
+  // One renderer per game and language; the English one parses the routes of both languages
+  const RENDERERS = Object.fromEntries(OPEN_GAMES.map((g) => [g.id, { en: createRenderer(metas[g.id], 'en'), fr: createRenderer(metas[g.id], 'fr') }]));
+  const R = RENDERERS[DEFAULT_GAME].en;
+  const meta = metas[DEFAULT_GAME]; // what does not depend on the game: legal information, countries
+  const rendererOf = (route) => RENDERERS[route.game || DEFAULT_GAME][langOf(route)];
   const langOf = (route) => (route && route.lang === 'fr' ? 'fr' : 'en');
   const base = meta.legal.siteUrl;
   const esc = R.esc;
 
+  // The same address in the language of a route
+  const langPath = (route, path) => (langOf(route) === 'fr' ? `/fr${path}` : path);
+
   // Data needed by each view (the same data is served to the browser by /api/page)
   function loadData(route) {
-    const RL = Rs[langOf(route)];
+    const RL = rendererOf(route);
+    const { game } = route;
     switch (route.view) {
-      case 'home': return { recent: store.recentRecords(12), records: store.latestRecords(8), stats: store.stats() };
+      case 'home': return { recent: store.recentRecords(12, game), records: store.latestRecords(8, game), stats: store.stats(game) };
       case 'activity': {
         const KINDS = { all: null, records: ['wr', 'rr', 'nr'], wr: ['wr'], rr: ['rr'], nr: ['nr'], pb: ['pb'], new: ['new'] };
-        return { rows: store.activityFeed({ kinds: KINDS[route.type], cc: route.cc, before: route.before, limit: 50 }), counts: store.activityCounts(30), limit: 50 };
+        return { rows: store.activityFeed({ game, kinds: KINDS[route.type], cc: route.cc, before: route.before, limit: 50 }), counts: store.activityCounts(30, game), limit: 50 };
       }
-      case 'combos': return { stats: store.comboStats({ cc: route.cc, scope: route.scope }) };
-      case 'tracks': return { records: store.worldRecords({ cc: route.cc }) };
+      case 'combos': return { stats: store.comboStats({ game, cc: route.cc, scope: route.scope }) };
+      case 'tracks': return { records: store.worldRecords({ game, cc: route.cc }) };
       case 'track': return { rows: store.trackLeaderboard({ trackId: route.id, cc: route.cc, country: route.country || undefined, region: route.region || undefined }), history: store.recordHistory(route.id, route.cc) };
-      case 'players': return { rows: store.playerRanking({ cc: route.cc, country: route.country || undefined, region: route.region || undefined }) };
+      case 'players': return { rows: store.playerRanking({ game, cc: route.cc, country: route.country || undefined, region: route.region || undefined }) };
       case 'player': {
         // By name (case-insensitive); old numeric URLs (/player/1) are redirected to the name
         let p = store.db.prepare('SELECT id, name FROM players WHERE name = ? COLLATE NOCASE').get(route.name);
@@ -109,25 +129,28 @@ module.exports = async function createPages(meta) {
         if (!p && /^\d+$/.test(route.name)) p = store.db.prepare('SELECT id, name FROM players WHERE id = ?').get(Number(route.name));
         if (!p) return null;
         if (p.name.toLowerCase() !== route.name.toLowerCase() || route.name !== route.name.toLowerCase()) return { redirect: RL.url.player(p.name, route.cc) };
-        return store.playerProfile(p.id);
+        return store.playerProfile(p.id, game);
       }
-      case 'countries': return { rows: store.countryRanking({ cc: route.cc }) };
-      case 'regions': return { rows: store.regionRanking({ cc: route.cc }) };
-      case 'events': return { list: events.listEvents(30).map((e) => events.publicEvent(e, 0)) };
-      case 'event': { const e = events.getEvent(route.id); return e && e.status !== 'cancelled' ? { event: events.publicEvent(e, 50) } : null; }
+      case 'countries': return { rows: store.countryRanking({ game, cc: route.cc }) };
+      case 'regions': return { rows: store.regionRanking({ game, cc: route.cc }) };
+      case 'events': return { list: events.listEvents(30, game).map((e) => events.publicEvent(e, 0)) };
+      case 'event': { const e = events.getEvent(route.id); if (e && e.game !== game) return { redirect: langPath(route, events.eventPath(e)) }; return e && e.status !== 'cancelled' ? { event: events.publicEvent(e, 50) } : null; }
       case 'eventRules': return { reviewHours: events.REVIEW_HOURS };
-      case 'private': { const b = privateBoards.byCode(route.code); return b ? { board: privateBoards.publicBoard(b) } : null; }
+      case 'private': { const b = privateBoards.byCode(route.code); if (b && gameOfTrack(b.track_id) !== game) return { redirect: langPath(route, privateBoards.boardPath(b)) }; return b ? { board: privateBoards.publicBoard(b) } : null; }
       default: return {};
     }
   }
 
   // Resolves a URL into { status, redirect } or { status, route, data }
   function resolve(pathname, search) {
-    let route = R.parseRoute(pathname, search);
+    // The game is the start of the address: /mk8/..., /fr/mk8/...
+    const first = pathname.replace(/^\/fr(?=\/|$)/, '').split('/')[1];
+    const game = OPEN_GAMES.find((g) => gamePath(g.id) === `/${first}`)?.id || DEFAULT_GAME;
+    let route = RENDERERS[game].en.parseRoute(pathname, search);
     if (route.redirect) return { status: 301, redirect: route.redirect };
     let data = loadData(route);
     if (data?.redirect) return { status: 301, redirect: data.redirect };
-    if (!data) { route = { view: 'notfound', lang: route.lang }; data = {}; }
+    if (!data) { route = { view: 'notfound', lang: route.lang, game }; data = {}; }
     return { status: route.view === 'notfound' ? 404 : 200, route, data, search: search || '' };
   }
 
@@ -137,7 +160,9 @@ module.exports = async function createPages(meta) {
   function html(resolved) {
     const { route, data } = resolved;
     const lang = langOf(route);
-    const RL = Rs[lang];
+    const RL = rendererOf(route);
+    const Rs = RENDERERS[route.game || DEFAULT_GAME];
+    const meta = metas[route.game || DEFAULT_GAME];
     const p = RL.page(route, data);
     // The same page in the other language (hreflang for search engines, and the language switch)
     const paths = { en: Rs.en.canonicalPath(route), fr: Rs.fr.canonicalPath(route) };
@@ -159,7 +184,7 @@ module.exports = async function createPages(meta) {
       ]),
       '<meta property="og:type" content="website">',
       `<meta property="og:locale" content="${lang === 'fr' ? 'fr_FR' : 'en_US'}">`,
-      `<meta property="og:site_name" content="${esc(meta.legal.siteName)}">`,
+      `<meta property="og:site_name" content="${esc(RL.SITE)}">`,
       `<meta property="og:title" content="${esc(p.title)}">`,
       `<meta property="og:description" content="${esc(p.description)}">`,
       `<meta property="og:url" content="${esc(p.canonical)}">`,
@@ -175,7 +200,7 @@ module.exports = async function createPages(meta) {
     const section = { track: 'tracks', player: 'players', event: 'events', eventRules: 'events' }[route.view] || route.view;
     // Language switch: same page (filters included) in the other language
     const q = resolved.search || '';
-    const switchHref = (route.view === 'notfound' ? (other === 'fr' ? '/fr' : '/') : paths[other].split('?')[0]) + q;
+    const switchHref = (route.view === 'notfound' ? Rs[other].url.home() : paths[other].split('?')[0]) + q;
     const langLink = `<a class="lang-link" id="langSwitch" href="${esc(switchHref)}" hreflang="${other}" lang="${other}" title="${other === 'fr' ? 'Version française' : 'English version'}" aria-label="${other === 'fr' ? 'Version française' : 'English version'}">${other.toUpperCase()}</a>`;
     // Game switch: opens the window of public/js/app/games.js (in the bar, and in the menu on phones)
     const game = meta.games.find((g) => g.id === meta.game);
@@ -183,7 +208,7 @@ module.exports = async function createPages(meta) {
     const gameButton = (cls, text) => `<button class="${cls}" type="button" data-games aria-haspopup="dialog" title="${gameLabel}" aria-label="${gameLabel} (${esc(game.name)})">${text}</button>`;
     // Theme of the moment (seasonal themes): attribute on <html> + mobile browser bar colour
     const themeName = theme.name();
-    return TEMPLATES[lang]
+    return TEMPLATES[meta.game][lang]
       .replace('<html ', () => (themeName === 'default' ? '<html ' : `<html data-theme="${themeName}" `))
       .replace(/(<meta name="theme-color" content=")[^"]*/, (m, start) => start + theme.colors().bg)
       .replace('<!--GAME-->', () => gameButton('game-btn', `${esc(game.short)}<span aria-hidden="true">▾</span>`))
@@ -210,23 +235,26 @@ module.exports = async function createPages(meta) {
 
     const lastByTrack = Object.fromEntries(store.db.prepare(`SELECT track_id || ':' || cc AS k, MAX(reviewed_at) AS d
       FROM submissions WHERE status = 'approved' GROUP BY track_id, cc`).all().map((r) => [r.k, r.d]));
-    const lastAll = store.db.prepare("SELECT MAX(reviewed_at) AS d FROM submissions WHERE status = 'approved'").get().d;
+    for (const { id: game } of OPEN_GAMES) {
+      const { url, h } = RENDERERS[game].en;
+      const lastAll = store.db.prepare(`SELECT MAX(reviewed_at) AS d FROM submissions WHERE status = 'approved' AND ${store.inGame('track_id')}`).get({ game }).d;
 
-    add('/', day(lastAll), '1.0');
-    for (const cc of [150, 200]) {
-      add(R.url.tracks(cc), day(lastAll), '0.9');
-      add(R.url.players(cc), day(lastAll), '0.8');
-      add(R.url.countries(cc), day(lastAll), '0.6');
-      add(R.url.regions(cc), day(lastAll), '0.6');
-      meta.tracks.forEach((t) => add(R.url.track(t.id, cc), day(lastByTrack[`${t.id}:${cc}`]), '0.8'));
+      add(url.home(), day(lastAll), '1.0');
+      for (const cc of [150, 200]) {
+        add(url.tracks(cc), day(lastAll), '0.9');
+        add(url.players(cc), day(lastAll), '0.8');
+        add(url.countries(cc), day(lastAll), '0.6');
+        add(url.regions(cc), day(lastAll), '0.6');
+        metas[game].tracks.forEach((t) => add(url.track(t.id, cc), day(lastByTrack[`${t.id}:${cc}`]), '0.8'));
+      }
+      store.db.prepare(`SELECT p.id, p.name, MAX(s.reviewed_at) AS d FROM players p
+        JOIN submissions s ON s.player_id = p.id AND s.status = 'approved' AND ${store.inGame('s.track_id')} GROUP BY p.id ORDER BY p.id`).all({ game })
+        .forEach((p) => add(url.player(p.name), day(p.d), '0.5'));
+      add(h('/activity'), day(lastAll), '0.6');
+      add(h('/combos'), day(lastAll), '0.6');
+      add(h('/combos?cc=200'), day(lastAll), '0.5');
+      ['/submit', '/points', '/events'].forEach((u) => add(h(u), undefined, '0.3'));
     }
-    store.db.prepare(`SELECT p.id, p.name, MAX(s.reviewed_at) AS d FROM players p
-      JOIN submissions s ON s.player_id = p.id AND s.status = 'approved' GROUP BY p.id ORDER BY p.id`).all()
-      .forEach((p) => add(R.url.player(p.name), day(p.d), '0.5'));
-    add('/activity', day(lastAll), '0.6');
-    add('/combos', day(lastAll), '0.6');
-    add('/combos?cc=200', day(lastAll), '0.5');
-    ['/submit', '/points', '/events'].forEach((u) => add(u, undefined, '0.3'));
     // Legal texts and contest rules only exist in English (the French pages are not indexed)
     ['/terms', '/privacy', '/legal', '/events/rules'].forEach((u) => add(u, undefined, '0.3', false));
 
@@ -250,10 +278,10 @@ Sitemap: ${base}/sitemap.xml
   async function ogImage(pathname, search) {
     const resolved = resolve(pathname === '/home' ? '/' : pathname, search);
     if (resolved.status !== 200) return null;
-    const RL = Rs[langOf(resolved.route)];
+    const RL = rendererOf(resolved.route);
     const p = RL.page(resolved.route, resolved.data);
     if (p.noindex && !p.og) return null;
-    return og.image(og.specFor(resolved.route, resolved.data, p, RL, meta));
+    return og.image(og.specFor(resolved.route, resolved.data, p, RL, metas[resolved.route.game || DEFAULT_GAME]));
   }
 
   // Address (path) of the preview image of a page, or null: used by the Discord bot to put it in its embeds
@@ -261,11 +289,11 @@ Sitemap: ${base}/sitemap.xml
     if (!og.enabled) return null;
     const resolved = resolve(pathname, search);
     if (resolved.status !== 200 || resolved.redirect) return null;
-    const RL = Rs[langOf(resolved.route)];
+    const RL = rendererOf(resolved.route);
     const p = RL.page(resolved.route, resolved.data);
     if (p.noindex && !p.og) return null;
-    return og.urlFor(RL.canonicalPath(resolved.route), og.specFor(resolved.route, resolved.data, p, RL, meta));
+    return og.urlFor(RL.canonicalPath(resolved.route), og.specFor(resolved.route, resolved.data, p, RL, metas[resolved.route.game || DEFAULT_GAME]));
   }
 
-  return { resolve, html, sitemap, robots, R, Rs, ogImage, ogUrl };
+  return { resolve, html, sitemap, robots, ogImage, ogUrl };
 };

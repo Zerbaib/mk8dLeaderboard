@@ -1,6 +1,6 @@
 # 🏁 MK8DX Times — Mario Kart 8 Deluxe leaderboard
 
-Time trial leaderboard for **Mario Kart 8 Deluxe**: 96 tracks (Booster Course Pass included), 150cc and 200cc,
+Time trial leaderboard for **Mario Kart 8 Deluxe** (and **Mario Kart 8** on Wii U, at `/mk8`): 96 tracks (Booster Course Pass included), 150cc and 200cc,
 moderated through a Discord bot. Live at [mk8dxtimes.com](https://mk8dxtimes.com).
 
 ![Home](docs/home.png)

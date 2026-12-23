@@ -11,7 +11,16 @@ import { pageview } from './analytics.js';
 // The admin page is only for the admins: its code (admin, adminTools, adminGrowth, charts) is loaded when it is opened
 const viewAdmin = () => import('./admin.js').then((m) => m.viewAdmin());
 
+// The pages of another language or another game have their own texts, tracks and menu: opened with a full page load
+const samePages = (pathname) => {
+  if ((/^\/fr(\/|$)/.test(pathname) ? 'fr' : 'en') !== LANG) return false;
+  const first = pathname.replace(/^\/fr(?=\/|$)/, '').split('/')[1];
+  const game = meta.games.find((g) => g.url && g.url !== '/' && g.url === `/${first}`) || meta.games.find((g) => g.url === '/');
+  return game.id === meta.game;
+};
+
 function navigate(href, { replace = false } = {}) {
+  if (!samePages(new URL(href, location.href).pathname)) { if (replace) location.replace(href); else location.assign(href); return; }
   if (replace) history.replaceState(null, '', href); else history.pushState(null, '', href);
   render({ scroll: !replace });
 }
@@ -34,13 +43,13 @@ document.addEventListener('click', (e) => {
   if (a.target || a.hasAttribute('download')) return;
   const href = a.getAttribute('href');
   if (!href.startsWith('/') || href.startsWith('//') || /^\/(api|uploads|flags|fonts|auth|og|share)\//.test(href)) return;
-  if ((/^\/fr(\/|$|\?)/.test(href) ? 'fr' : 'en') !== LANG) return; // other language: full page load
+  if (!samePages(new URL(href, location.href).pathname)) return;
   e.preventDefault();
   if (href !== location.pathname + location.search) navigate(href);
 });
 window.addEventListener('popstate', () => {
-  // Back to a page of the other language: reload it in that language
-  if ((/^\/fr(\/|$)/.test(location.pathname) ? 'fr' : 'en') !== LANG) { location.reload(); return; }
+  // Back to a page of another language or game: reload it
+  if (!samePages(location.pathname)) { location.reload(); return; }
   render({ scroll: false });
 });
 
@@ -48,6 +57,7 @@ let renderId = 0;
 async function render({ scroll = true } = {}) {
   const id = ++renderId;
   let route = R.parseRoute(location.pathname, location.search);
+  if (route.redirect && !samePages(route.redirect.split('?')[0])) { location.replace(route.redirect); return; }
   if (route.redirect) { history.replaceState(null, '', route.redirect); route = R.parseRoute(location.pathname, location.search); }
   updateNav(route);
 
@@ -110,7 +120,7 @@ async function sharePrivateLink(code, button) {
   const link = `${meta.legal.siteUrl}${url.private(code)}`;
   const title = document.querySelector('.pb-hero h1')?.textContent || '';
   if (typeof navigator.share === 'function') {
-    try { await navigator.share({ title, text: tr(`Join my Mario Kart 8 Deluxe private leaderboard "${title}"`, `Rejoins mon classement privé Mario Kart 8 Deluxe « ${title} »`), url: link }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ title, text: tr(`Join my ${R.GAME.name} private leaderboard "${title}"`, `Rejoins mon classement privé ${R.GAME.name} « ${title} »`), url: link }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   try {
     await navigator.clipboard.writeText(link);

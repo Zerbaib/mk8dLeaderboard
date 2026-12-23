@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const store = require('../db');
 const { TRACKS, TRACK_BY_ID } = require('../game/tracks');
+const { DEFAULT_GAME, GAME_BY_ID, gamePath } = require('../game/games');
 const { COUNTRY_BY_CODE } = require('../game/countries');
 
 const { db } = store;
@@ -60,6 +61,9 @@ CREATE TABLE IF NOT EXISTS player_badges (
 );
 `);
 
+// Game of the contest: its standings only look at the times of this game
+store.addColumn('events', 'game', `TEXT NOT NULL DEFAULT '${DEFAULT_GAME}'`);
+
 const TYPES = {
   track: { label: 'Track of the Week', emoji: '🏁', role: '🏁 Track of the Week Winner' },
   progress: { label: 'Biggest Progress', emoji: '📈', role: '📈 Biggest Progress Winner' },
@@ -71,11 +75,11 @@ const REVIEW_HOURS = Number(process.env.EVENT_REVIEW_HOURS || 24);
 const sqlDate = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 const toMs = (sql) => new Date(`${sql.replace(' ', 'T')}Z`).getTime();
 
-// Total points of every player (150cc + 200cc), from the same formula as the rankings
-function playerPoints() {
+// Total points of every player in a game (150cc + 200cc), from the same formula as the rankings
+function playerPoints(game) {
   const map = new Map();
   for (const cc of [150, 200]) {
-    for (const r of store.playerRanking({ cc, limit: 100000 })) {
+    for (const r of store.playerRanking({ cc, game, limit: 100000 })) {
       const p = map.get(r.player_id) || { player_id: r.player_id, name: r.name, country: r.country, points: 0 };
       p.points += r.points;
       map.set(r.player_id, p);
@@ -88,44 +92,48 @@ function getEvent(id) {
   return db.prepare('SELECT * FROM events WHERE id = ?').get(id) || null;
 }
 const activeEvents = () => db.prepare("SELECT * FROM events WHERE status IN ('running', 'reviewing') ORDER BY ends_at").all();
-const listEvents = (limit = 30) => db.prepare("SELECT * FROM events WHERE status != 'cancelled' ORDER BY id DESC LIMIT ?").all(limit);
+const listEvents = (limit = 30, game = DEFAULT_GAME) => db.prepare("SELECT * FROM events WHERE status != 'cancelled' AND game = ? ORDER BY id DESC LIMIT ?").all(game, limit);
+// Address of the page of a contest: /events/12, /mk8/events/12
+const eventPath = (e) => `${gamePath(e.game)}/events/${e.id}`;
 
 function makeTitle(type, trackId, cc) {
   if (type === 'track') return `${TYPES.track.label}: ${TRACK_BY_ID[trackId].name} ${cc}cc`;
   return TYPES[type].label;
 }
 
-// Starts an event now, for `days` days. Returns the event or { error }.
-function createEvent({ type, days, prize, trackId = null, cc = null, winners = 1, createdBy }) {
+// Starts an event now, for `days` days. Returns the event or { error }. A Track of the Week is in the game of its track.
+function createEvent({ type, days, prize, game = DEFAULT_GAME, trackId = null, cc = null, winners = 1, createdBy }) {
   if (!TYPES[type]) return { error: 'Unknown event type.' };
   if (!(days > 0 && days <= 90)) return { error: 'The duration must be between 1 and 90 days.' };
+  if (!GAME_BY_ID[game]) return { error: 'Unknown game.' };
   if (!prize || !prize.trim()) return { error: 'Please describe the prize.' };
   if (type === 'track') {
     if (!TRACK_BY_ID[trackId]) return { error: 'Please choose a track.' };
     if (cc !== 150 && cc !== 200) return { error: 'Please choose 150cc or 200cc.' };
+    game = TRACK_BY_ID[trackId].game;
   } else { trackId = null; cc = null; }
   if (type === 'countries') winners = 1;
   winners = Math.min(Math.max(Number(winners) || 1, 1), 3);
-  // One running contest of each type (the previous one may still be in its review time)
-  const clash = activeEvents().find((e) => e.type === type && e.status === 'running');
+  // One running contest of each type in each game (the previous one may still be in its review time)
+  const clash = activeEvents().find((e) => e.type === type && e.game === game && e.status === 'running');
   if (clash) return { error: `A ${TYPES[type].label} event is already running (#${clash.id}). End or cancel it first.` };
 
   const now = Date.now();
   const ends = now + days * 86400000;
   return db.transaction(() => {
-    const info = db.prepare(`INSERT INTO events (type, title, track_id, cc, prize, winners_count, starts_at, ends_at, results_at, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(type, makeTitle(type, trackId, cc), trackId, cc, prize.trim().slice(0, 200), winners,
+    const info = db.prepare(`INSERT INTO events (type, title, game, track_id, cc, prize, winners_count, starts_at, ends_at, results_at, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(type, makeTitle(type, trackId, cc), game, trackId, cc, prize.trim().slice(0, 200), winners,
       sqlDate(now), sqlDate(ends), sqlDate(ends + REVIEW_HOURS * 3600000), createdBy || null);
     if (type === 'progress' || type === 'countries') {
       const ins = db.prepare('INSERT INTO event_snapshots (event_id, player_id, points) VALUES (?, ?, ?)');
-      for (const p of playerPoints().values()) ins.run(info.lastInsertRowid, p.player_id, p.points);
+      for (const p of playerPoints(game).values()) ins.run(info.lastInsertRowid, p.player_id, p.points);
     }
     return getEvent(info.lastInsertRowid);
   })();
 }
 
 // ---------- Automatic Track of the Week ----------
-// When it is on, a new Track of the Week starts as soon as the previous one closes: random track (never the same
+// (Mario Kart 8 Deluxe) When it is on, a new Track of the Week starts as soon as the previous one closes: random track (never the same
 // track twice in a row), random engine class, AUTO_TRACK_DAYS days, prize AUTO_TRACK_PRIZE.
 const AUTO_KEY = 'auto_track_of_the_week';
 const AUTO_PRIZE = (process.env.AUTO_TRACK_PRIZE || '€15 Nintendo eShop gift card').trim();
@@ -134,7 +142,7 @@ const autoTrackEnabled = () => store.kvGet(AUTO_KEY) === '1';
 const setAutoTrack = (on) => store.kvSet(AUTO_KEY, on ? '1' : '0');
 
 function pickRandomTrack() {
-  const last = db.prepare("SELECT track_id FROM events WHERE type = 'track' AND track_id IS NOT NULL ORDER BY id DESC LIMIT 1").get();
+  const last = db.prepare("SELECT track_id FROM events WHERE type = 'track' AND track_id IS NOT NULL AND game = ? ORDER BY id DESC LIMIT 1").get(DEFAULT_GAME);
   const pool = TRACKS.filter((t) => t.id !== last?.track_id);
   return { trackId: pool[crypto.randomInt(pool.length)].id, cc: crypto.randomInt(2) ? 200 : 150 };
 }
@@ -142,7 +150,7 @@ function pickRandomTrack() {
 // Starts the next automatic Track of the Week if it is on and none is running. Returns the new event or null.
 function startAutoTrack() {
   if (!autoTrackEnabled()) return null;
-  if (activeEvents().some((e) => e.type === 'track' && e.status === 'running')) return null;
+  if (activeEvents().some((e) => e.type === 'track' && e.game === DEFAULT_GAME && e.status === 'running')) return null;
   const e = createEvent({ type: 'track', days: AUTO_DAYS, prize: AUTO_PRIZE, ...pickRandomTrack(), winners: 1, createdBy: 'auto' });
   return e.error ? null : e;
 }
@@ -181,11 +189,11 @@ function standings(e) {
 
   if (e.type === 'progress' || e.type === 'countries') {
     const active = new Set(db.prepare(`SELECT DISTINCT s.player_id FROM submissions s
-      WHERE s.status = 'approved' AND s.player_id IS NOT NULL AND ${inWindow}`).all(params).map((r) => r.player_id));
+      WHERE s.status = 'approved' AND s.player_id IS NOT NULL AND ${store.inGame('s.track_id')} AND ${inWindow}`).all({ ...params, game: e.game }).map((r) => r.player_id));
     const before = new Map(db.prepare('SELECT player_id, points FROM event_snapshots WHERE event_id = ?').all(e.id)
       .map((r) => [r.player_id, r.points]));
     const discordOf = new Map(db.prepare('SELECT id, discord_id FROM players').all().map((r) => [r.id, r.discord_id]));
-    const players = [...playerPoints().values()]
+    const players = [...playerPoints(e.game).values()]
       .filter((p) => active.has(p.player_id))
       .map((p) => ({ ...p, discord_id: discordOf.get(p.player_id) || null, score: p.points - (before.get(p.player_id) || 0) }))
       .filter((p) => p.score > 0)
@@ -243,7 +251,7 @@ db.prepare(`INSERT OR IGNORE INTO player_badges (player_id, badge, event_id, awa
   SELECT w.player_id, CASE e.type WHEN 'track' THEN 'totw' WHEN 'progress' THEN 'progress' ELSE 'boc' END, e.id, MIN(e.results_at, datetime('now'))
   FROM event_winners w JOIN events e ON e.id = w.event_id
   WHERE e.status = 'ended' AND e.type IN ('track', 'progress', 'countries') AND w.player_id IS NOT NULL`).run();
-// Contest badges won by a player: { totw: [{ n, track_id, cc, at }], ... }, oldest first.
+// Contest badges won by a player (in every game: the badges are shared): { totw: [{ n, track_id, cc, at }], ... }, oldest first.
 // n = number of the contest among those of its type (Track of the Week #2...), at = date it was won.
 function badgeAwards(playerId) {
   const out = {};
@@ -313,7 +321,7 @@ function publicEvent(e, limit = 20) {
   const rows = e.status === 'cancelled' ? [] : standings(e);
   const winners = eventWinners(e.id).map((w) => ({ rank: w.rank, name: w.name, country: w.country, score: w.score, player_id: w.player_id }));
   return {
-    id: e.id, type: e.type, title: e.title, track_id: e.track_id, cc: e.cc, prize: e.prize, winners_count: e.winners_count,
+    id: e.id, type: e.type, title: e.title, game: e.game, track_id: e.track_id, cc: e.cc, prize: e.prize, winners_count: e.winners_count,
     starts_at: e.starts_at, ends_at: e.ends_at, results_at: e.results_at, status: e.status, label: TYPES[e.type].label, emoji: TYPES[e.type].emoji,
     participants: rows.length,
     standings: rows.slice(0, limit).map((r, i) => ({
@@ -325,6 +333,6 @@ function publicEvent(e, limit = 20) {
 }
 
 module.exports = {
-  TYPES, REVIEW_HOURS, AUTO_PRIZE, AUTO_DAYS, autoTrackEnabled, setAutoTrack, pickRandomTrack, startAutoTrack, toMs, getEvent, activeEvents, listEvents, createEvent, closeEvent, cancelEvent, standings,
+  TYPES, REVIEW_HOURS, AUTO_PRIZE, AUTO_DAYS, autoTrackEnabled, setAutoTrack, pickRandomTrack, startAutoTrack, toMs, getEvent, activeEvents, listEvents, eventPath, createEvent, closeEvent, cancelEvent, standings,
   finalizeEvent, badgeAwards, forgetBadges, BADGE_OF_TYPE, eventWinners, markDmSent, previousWinnersOfType, dueEvents, setReviewing, recordJoin, publicEvent,
 };

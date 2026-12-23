@@ -6,6 +6,10 @@
 .podium .time { font-size: 20px; }
 @media (max-width: 860px) { .podium { gap: 8px; } .podium .time { font-size: 16px; } }
 .profile-head { display: flex; align-items: center; gap: 18px; }
+.game-seg { margin: 0 0 16px; max-width: 100%; }
+.game-seg a { white-space: nowrap; }
+.seg-n { opacity: .7; font-weight: 600; margin-left: 4px; }
+@media (max-width: 420px) { .game-seg { display: flex; } .game-seg a { flex: 1; padding: 7px 8px; text-align: center; } }
 .avatar-img { object-fit: cover; padding: 0; background: var(--card-2); }
 .avatar-edit { margin: 4px 0 14px; }
 .avatar-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 6px; }

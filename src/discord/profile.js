@@ -6,6 +6,7 @@ const {
 const store = require('../db');
 const { SITE_URL: PUBLIC_URL } = require('../config/env');
 const E = require('./embeds');
+const { trackPath } = require('../game/tracks');
 const { COUNTRY_BY_CODE, REGION_BY_ID } = require('../game/countries');
 
 const BUTTON_LIFE = 5 * 60 * 1000;
@@ -68,7 +69,7 @@ function buildMessage(playerId, cc, { avatar = null, withButton = true, authorId
       const place = r.world_rank <= 3 ? E.medal(r.world_rank) : `\`#${r.world_rank}\``;
       const track = store.TRACK_BY_ID[r.track_id];
       const tName = track ? track.name : r.track_id;
-      const tUrl = E.absolute(`/track/${r.track_id}/${cc}cc`);
+      const tUrl = E.absolute(trackPath(r.track_id, cc));
       lines.push(`${place} ${tUrl ? `[${tName}](${tUrl})` : `**${tName}**`} · **${store.formatTime(r.time_ms)}** · ${num(r.points)} pts`);
     }
     if (list.length > 5) lines.push(`*…and ${list.length - 5} more track${list.length - 5 > 1 ? 's' : ''}*`);

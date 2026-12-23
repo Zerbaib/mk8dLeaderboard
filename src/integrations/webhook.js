@@ -2,6 +2,7 @@
 const store = require('../db');
 const { COUNTRY_BY_CODE, REGION_BY_ID } = require('../game/countries');
 const E = require('../discord/embeds');
+const { trackPath, gameName } = require('../game/tracks');
 
 const WEBHOOK_URL = process.env.DISCORD_RECORDS_WEBHOOK_URL;
 const SITE_NAME = process.env.SITE_NAME || 'MK8DX Times';
@@ -83,8 +84,8 @@ function buildPayload(sub, ranking, { test = false, activity = null } = {}) {
   else if (isRecord) { icon = leaderHit ? E.em('blueShell') : E.medal(1); heading = 'New record'; }
   else { icon = rank <= 3 ? E.medal(rank) : '🔥'; heading = `New top ${store.TOP} time — #${rank}`; }
   // Plain title kept for the notifications and the logs (where the emojis cannot show)
-  const title = `${test ? '[TEST] ' : ''}${local ? heading.replace(/ · .*/, '') : isRecord ? (tied ? 'Record tied' : 'New record') : `New top ${store.TOP} time — #${rank}`} — ${trackName} ${sub.cc}cc`;
-  const url = PUBLIC_URL ? `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc` : null;
+  const title = `${test ? '[TEST] ' : ''}${local ? heading.replace(/ · .*/, '') : isRecord ? (tied ? 'Record tied' : 'New record') : `New top ${store.TOP} time — #${rank}`} — ${trackName} ${sub.cc}cc (${gameName(sub.track_id)})`;
+  const url = PUBLIC_URL ? `${PUBLIC_URL}${trackPath(sub.track_id, sub.cc)}` : null;
   const description = `## ${icon} ${test ? '[TEST] ' : ''}${heading} ${E.cc(sub.cc)}\n`
     + `### ${url ? `[${trackName}](${url})` : trackName}`
     + (leaderHit ? `\n${E.em('blueShell')} **${sub.player_name}** takes first place from **${previousRecord.name}**!` : '');
@@ -92,7 +93,7 @@ function buildPayload(sub, ranking, { test = false, activity = null } = {}) {
     description,
     color: local ? local.color : isRecord ? (tied ? 0x2d8cff : 0xffc928) : 0xff8a00,
     fields,
-    footer: { text: `${track ? track.cup : ''} • ${COUNTRY_BY_CODE[sub.country]?.name || sub.country}` },
+    footer: { text: `${gameName(sub.track_id)} • ${track ? track.cup : ''} • ${COUNTRY_BY_CODE[sub.country]?.name || sub.country}` },
     timestamp: new Date().toISOString(),
   };
   if (IS_PUBLIC) {

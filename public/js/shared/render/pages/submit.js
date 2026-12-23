@@ -2,7 +2,7 @@
 import { esc, DISCORD_ICON } from '../core.js';
 
 export default function submitPages(ctx) {
-  const { trackById, trackImage, tr, CUPS, TRACKS, searchName, PARTS, partById, partIcon, url, h, eventTitle, utc,
+  const { GAME, trackById, trackImage, tr, CUPS, TRACKS, searchName, PARTS, partById, partIcon, url, h, eventTitle, utc,
     flag, countryName, countryOptions, suffix, crumb, PART_KINDS } = ctx;
 
   // The form is rendered on the server too; the browser fills in the saved player name and handles it (js/app/submit.js)
@@ -76,9 +76,9 @@ export default function submitPages(ctx) {
         <div class="hint" id="regionHint"></div></div>
     </div>`;
     return {
-      title: tr(`Submit a Mario Kart 8 Deluxe time trial record${suffix}`, `Envoyer un temps contre-la-montre Mario Kart 8 Deluxe${suffix}`),
-      description: tr('Submit your Mario Kart 8 Deluxe time trial time (150cc or 200cc) with a video or screenshot proof. Verified by our moderators.',
-        'Envoie ton temps contre-la-montre Mario Kart 8 Deluxe (150cc ou 200cc) avec une preuve vidéo ou capture d’écran. Vérifié par nos modérateurs.'),
+      title: tr(`Submit a ${GAME.name} time trial record${suffix}`, `Envoyer un temps contre-la-montre ${GAME.name}${suffix}`),
+      description: tr(`Submit your ${GAME.name} time trial time (150cc or 200cc) with a video or screenshot proof. Verified by our moderators.`,
+        `Envoie ton temps contre-la-montre ${GAME.name} (150cc ou 200cc) avec une preuve vidéo ou capture d’écran. Vérifié par nos modérateurs.`),
       crumbs: [crumb(tr('Submit a time', 'Envoyer un temps'), h('/submit'))],
       html: `
   <div class="page-head"><div><h1>${tr('Submit a time', 'Envoyer un temps')}</h1>${context}<p>${account ? tr('A moderator checks your time before it appears on the leaderboard.', 'Un modérateur vérifie ton temps avant qu’il apparaisse au classement.')

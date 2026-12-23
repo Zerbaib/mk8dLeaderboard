@@ -72,11 +72,15 @@ const logTable = (rows) => (rows.length ? `<div class="card table-wrap"><table c
 // ======================================================================
 // Times
 // ======================================================================
-const trackOptions = (selected) => meta.cups.map((cup, i) => `<optgroup label="${esc(cup)}">${meta.tracks.filter((t) => t.cupIndex === i)
+const otherTrack = (id) => meta.otherTracks.find((t) => t.id === id);
+const trackOptions = (selected) => (R.trackById[selected] ? trackGroups(selected)
+  // A time of another game: the tracks of that game
+  : meta.otherTracks.filter((t) => t.game === otherTrack(selected)?.game).map((t) => `<option value="${t.id}"${t.id === selected ? ' selected' : ''}>${esc(R.trackName(t.id))}</option>`).join(''));
+const trackGroups = (selected) => meta.cups.map((cup, i) => `<optgroup label="${esc(cup)}">${meta.tracks.filter((t) => t.cupIndex === i)
   .map((t) => `<option value="${t.id}"${t.id === selected ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</optgroup>`).join('');
 const partOptions = (kind, selected) => `<option value="">—</option>${R.PARTS[kind].map((p) => `<option value="${p.id}"${p.id === selected ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}`;
 const lapValue = (ms) => (ms ? R.fmt(ms).replace(/^0:/, '') : '');
-const lapsOf = (trackId) => meta.tracks.find((t) => t.id === trackId)?.laps || 3;
+const lapsOf = (trackId) => (R.trackById[trackId] || otherTrack(trackId))?.laps || 3;
 const lapInputs = (n, splits) => Array.from({ length: n }, (_, i) => `<input name="lap" inputmode="decimal" placeholder="Lap ${i + 1}" value="${esc(lapValue(splits?.[i]))}" aria-label="Lap ${i + 1}">`).join('');
 
 async function timesTab(box) {

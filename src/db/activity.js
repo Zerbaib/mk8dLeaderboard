@@ -2,6 +2,8 @@
 // personal best, first time on a track). Filled at each approval (approveTx in submissions.js); the times approved before this
 // table existed are replayed once in their approval order. Read by the /activity page, the home page and the bot.
 const { db } = require('./connection');
+const { inGame } = require('./leaderboards');
+const { DEFAULT_GAME } = require('../game/games');
 
 db.exec(`CREATE TABLE IF NOT EXISTS activity (
   sub_id         INTEGER PRIMARY KEY,   -- the approved time (submissions.id)
@@ -98,9 +100,9 @@ function rebuild() {
 }
 
 // Latest activity, newest first. kinds: list of kinds; cc; country; playerId; before: sub_id cursor (older entries)
-function activityFeed({ kinds = null, cc = null, country = null, playerId = null, limit = 50, before = null } = {}) {
-  const where = ["s.status = 'approved'"];
-  const params = { limit };
+function activityFeed({ game = DEFAULT_GAME, kinds = null, cc = null, country = null, playerId = null, limit = 50, before = null } = {}) {
+  const where = ["s.status = 'approved'", inGame('s.track_id')];
+  const params = { limit, game };
   if (kinds && kinds.length) { where.push(`a.kind IN (${kinds.map((k, i) => `@k${i}`).join(', ')})`); kinds.forEach((k, i) => { params[`k${i}`] = k; }); }
   if (cc) { where.push('s.cc = @cc'); params.cc = cc; }
   if (country) { where.push('p.country = @country'); params.country = country; }
@@ -120,10 +122,10 @@ function activityFeed({ kinds = null, cc = null, country = null, playerId = null
 
 // Newest world, regional and national records for the home page, at most `perPlayer` of each player (one busy player
 // does not fill the list; the /activity page has them all)
-function latestRecords(limit = 8, perPlayer = 2) {
+function latestRecords(limit = 8, game = DEFAULT_GAME, perPlayer = 2) {
   const seen = new Map();
   const out = [];
-  for (const a of activityFeed({ kinds: ['wr', 'rr', 'nr'], limit: 200 })) {
+  for (const a of activityFeed({ game, kinds: ['wr', 'rr', 'nr'], limit: 200 })) {
     const n = seen.get(a.player_id) || 0;
     if (n >= perPlayer) continue;
     seen.set(a.player_id, n + 1);
@@ -134,9 +136,9 @@ function latestRecords(limit = 8, perPlayer = 2) {
 }
 
 // Counts of the last `days` days, for the head of the activity page
-function activityCounts(days = 30) {
+function activityCounts(days = 30, game = DEFAULT_GAME) {
   const rows = db.prepare(`SELECT a.kind, COUNT(*) AS n FROM activity a JOIN submissions s ON s.id = a.sub_id
-    WHERE s.status = 'approved' AND s.reviewed_at >= datetime('now', ?) GROUP BY a.kind`).all(`-${days} days`);
+    WHERE s.status = 'approved' AND ${inGame('s.track_id')} AND s.reviewed_at >= datetime('now', @since) GROUP BY a.kind`).all({ game, since: `-${days} days` });
   const out = { wr: 0, rr: 0, nr: 0, pb: 0, new: 0 };
   rows.forEach((r) => { out[r.kind] = r.n; });
   return out;

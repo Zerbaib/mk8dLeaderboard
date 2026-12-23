@@ -1,5 +1,5 @@
 // Search window (magnifier of the header, "/" key): players (server) and tracks (in the browser)
-import { R, tr, esc, url } from './context.js';
+import { R, meta, tr, esc, url } from './context.js';
 import { track } from './analytics.js';
 
 let box = null;
@@ -36,7 +36,7 @@ function search(q) {
   results(box._players || [], tracks, q); // tracks right away, players when the server answers
   timer = setTimeout(async () => {
     try {
-      const r = await fetch(`/api/players/search?q=${encodeURIComponent(q.trim())}`);
+      const r = await fetch(`/api/players/search?q=${encodeURIComponent(q.trim())}&game=${meta.game}`);
       const players = r.ok ? (await r.json()).slice(0, 8) : [];
       if (id !== seq || !box) return;
       box._players = players;

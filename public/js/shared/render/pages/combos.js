@@ -2,7 +2,7 @@
 import { esc } from '../core.js';
 
 export default function comboPages(ctx) {
-  const { tr, suffix, crumb, h, ccToggle, PART_KINDS, partIcon, partById, num, empty, plural } = ctx;
+  const { GAME, N_TRACKS, tr, suffix, crumb, h, ccToggle, PART_KINDS, partIcon, partById, num, empty, plural } = ctx;
 
   const SCOPES = [['all', tr('All times', 'Tous les temps')], ['top10', tr('Top 10 times', 'Temps du top 10')], ['wr', tr('Records', 'Records')]];
   const link = (route, change) => {
@@ -35,9 +35,9 @@ export default function comboPages(ctx) {
     const OF = { all: tr('of all times', 'de tous les temps'), top10: tr('of the top 10 times', 'des temps du top 10'), wr: tr('of the records', 'des records') };
     const top = s.combos[0];
     return {
-      title: tr(`Best Mario Kart 8 Deluxe ${cc}cc combos – most used in time trials${suffix}`, `Meilleurs combos Mario Kart 8 Deluxe en ${cc}cc – les plus utilisés en contre-la-montre${suffix}`),
-      description: tr(`The characters, karts, tires and gliders the fastest Mario Kart 8 Deluxe time trial players use in ${cc}cc, on all 96 tracks${top ? `: ${partById[top.character]?.name} on ${partById[top.body]?.name} is the most used combo` : ''}.`,
-        `Les personnages, karts, roues et ailes utilisés par les meilleurs joueurs contre-la-montre de Mario Kart 8 Deluxe en ${cc}cc, sur les 96 circuits${top ? ` : ${partById[top.character]?.name} sur ${partById[top.body]?.name} est le combo le plus utilisé` : ''}.`),
+      title: tr(`Best ${GAME.name} ${cc}cc combos – most used in time trials${suffix}`, `Meilleurs combos ${GAME.name} en ${cc}cc – les plus utilisés en contre-la-montre${suffix}`),
+      description: tr(`The characters, karts, tires and gliders the fastest ${GAME.name} time trial players use in ${cc}cc, on all ${N_TRACKS} tracks${top ? `: ${partById[top.character]?.name} on ${partById[top.body]?.name} is the most used combo` : ''}.`,
+        `Les personnages, karts, roues et ailes utilisés par les meilleurs joueurs contre-la-montre de ${GAME.name} en ${cc}cc, sur les ${N_TRACKS} circuits${top ? ` : ${partById[top.character]?.name} sur ${partById[top.body]?.name} est le combo le plus utilisé` : ''}.`),
       crumbs: [crumb('Combos', h('/combos'))],
       noindex: scope !== 'all',
       html: `

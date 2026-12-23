@@ -6,6 +6,10 @@
 // you moderate (e.g. your own r/mk8dxtimes): never post automatically in someone else's subreddit.
 const crypto = require('crypto');
 const store = require('../db');
+const { trackPath, gameName, gameOfTrack } = require('../game/tracks');
+const { DEFAULT_GAME } = require('../game/games');
+
+const HASHTAGS = { mk8dx: '#MK8DX #MarioKart8Deluxe #MarioKart', mk8: '#MK8 #MarioKart8 #MarioKart' };
 
 const env = (k) => (process.env[k] || '').trim();
 const PUBLIC_URL = env('PUBLIC_URL').replace(/\/$/, '');
@@ -28,21 +32,22 @@ const sec = (ms) => (ms / 1000).toFixed(3);
 function texts(sub, ranking) {
   const track = store.TRACK_BY_ID[sub.track_id];
   const name = `${track ? track.name : sub.track_id} ${sub.cc}cc`;
+  const game = gameName(sub.track_id);
   const time = store.formatTime(sub.time_ms);
-  const link = `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc`;
+  const link = `${PUBLIC_URL}${trackPath(sub.track_id, sub.cc)}`;
   const who = `${sub.player_name} ${flag(sub.country)}`.trim();
   const isRecord = ranking.rank === 1;
   const tied = ranking.tiedWith.length > 0;
   const prev = ranking.previousRecord;
   const beat = isRecord && !tied && prev && prev.time_ms > sub.time_ms ? ` (−${sec(prev.time_ms - sub.time_ms)}s)` : '';
   const headline = isRecord
-    ? (tied ? `🤝 ${who} ties the Mario Kart 8 Deluxe world record on ${name}: ${time}` : `🏆 New Mario Kart 8 Deluxe world record on ${name}: ${time}${beat} by ${who}`)
-    : `🔥 ${who} is now #${ranking.rank} on ${name} with ${time}`;
+    ? (tied ? `🤝 ${who} ties the ${game} world record on ${name}: ${time}` : `🏆 New ${game} world record on ${name}: ${time}${beat} by ${who}`)
+    : `🔥 ${who} is now #${ranking.rank} on ${name} (${game}) with ${time}`;
   return {
-    x: `${headline}\n\n${link}\n#MK8DX #MarioKart8Deluxe #MarioKart`,
+    x: `${headline}\n\n${link}\n${HASHTAGS[gameOfTrack(sub.track_id)]}`,
     redditTitle: isRecord
-      ? `${tied ? 'Tied record' : 'New record'}: ${name} – ${time} by ${sub.player_name}${beat}`
-      : `${sub.player_name} is now #${ranking.rank} on ${name} – ${time}`,
+      ? `${tied ? 'Tied record' : 'New record'}: ${name} (${game}) – ${time} by ${sub.player_name}${beat}`
+      : `${sub.player_name} is now #${ranking.rank} on ${name} (${game}) – ${time}`,
     link,
   };
 }
@@ -113,6 +118,8 @@ const history = () => { try { return JSON.parse(store.kvGet('social_log') || '[]
 // Called after an approval that changed the top 10 (same `ranking` as the Discord webhook). Never throws.
 async function announceRecord(sub, ranking) {
   if (!ranking || ranking.rank > MAX_RANK || !/^https:\/\//.test(PUBLIC_URL)) return;
+  // First time on an empty track of a new game: not posted as a "new world record" (same rule as the mkwrs.com import)
+  if (gameOfTrack(sub.track_id) !== DEFAULT_GAME && !ranking.previousRecord) return;
   const t = texts(sub, ranking);
   if (xEnabled()) {
     try { console.log(`[social] Posted on X: ${await postX(t.x)}`); remember('x', sub, true); } catch (e) { console.error(`[social] X post failed: ${e.message}`); remember('x', sub, false, e.message); }

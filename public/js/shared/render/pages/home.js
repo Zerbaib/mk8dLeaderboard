@@ -2,26 +2,26 @@
 import { esc, DISCORD_ICON, fmt } from '../core.js';
 
 export default function homePages(ctx) {
-  const { tr, SITE, num, L, h, lang, flag, playerLink, url, trackById, empty, ago, activityItem } = ctx;
+  const { GAME, N_TRACKS, tr, SITE, num, L, h, lang, flag, playerLink, url, trackById, empty, ago, activityItem } = ctx;
 
   function home(route, { recent, records = [], stats: s }) {
     return {
-      title: tr(`${SITE} – Mario Kart 8 Deluxe Time Trial Leaderboard & Records`, `${SITE} – Classement et records contre-la-montre Mario Kart 8 Deluxe`),
-      description: tr(`Mario Kart 8 Deluxe time trial leaderboard: world records and rankings in 150cc and 200cc on all 96 tracks. ${num(s.approved)} verified times from ${num(s.players)} players in ${num(s.countries)} countries.`,
-        `Classement contre-la-montre Mario Kart 8 Deluxe : records du monde et classements en 150cc et 200cc sur les 96 circuits. ${num(s.approved)} temps vérifiés de ${num(s.players)} joueurs dans ${num(s.countries)} pays.`),
+      title: tr(`${SITE} – ${GAME.name} Time Trial Leaderboard & Records`, `${SITE} – Classement et records contre-la-montre ${GAME.name}`),
+      description: tr(`${GAME.name} time trial leaderboard: world records and rankings in 150cc and 200cc on all ${N_TRACKS} tracks. ${num(s.approved)} verified times from ${num(s.players)} players in ${num(s.countries)} countries.`,
+        `Classement contre-la-montre ${GAME.name} : records du monde et classements en 150cc et 200cc sur les ${N_TRACKS} circuits. ${num(s.approved)} temps vérifiés de ${num(s.players)} joueurs dans ${num(s.countries)} pays.`),
       crumbs: [],
       jsonLd: [{
         '@context': 'https://schema.org', '@type': 'WebSite', name: SITE, url: `${L.siteUrl}${h('/')}`, inLanguage: lang,
-        description: tr('Community time trial leaderboard for Mario Kart 8 Deluxe (150cc and 200cc).', 'Classement communautaire contre-la-montre pour Mario Kart 8 Deluxe (150cc et 200cc).'),
+        description: tr(`Community time trial leaderboard for ${GAME.name} (150cc and 200cc).`, `Classement communautaire contre-la-montre pour ${GAME.name} (150cc et 200cc).`),
       }, {
-        '@context': 'https://schema.org', '@type': 'Organization', name: SITE, url: `${L.siteUrl}/`, logo: `${L.siteUrl}/logo.png`,
+        '@context': 'https://schema.org', '@type': 'Organization', name: L.siteName, url: `${L.siteUrl}/`, logo: `${L.siteUrl}/logo.png`,
       }],
       html: `
   <section class="hero">
     <div class="card hero-main">
-      <h1>${tr('The Mario Kart 8 Deluxe <span>time trial</span> leaderboard', 'Le classement <span>contre-la-montre</span> de Mario Kart 8 Deluxe')}</h1>
-      <p>${tr('Submit your best times in 150cc and 200cc on all 96 tracks. Every time is checked by our moderators before it shows up on the leaderboard.',
-  'Envoie tes meilleurs temps en 150cc et 200cc sur les 96 circuits. Chaque temps est vérifié par nos modérateurs avant d’apparaître au classement.')}</p>
+      <h1>${tr(`The ${GAME.name} <span>time trial</span> leaderboard`, `Le classement <span>contre-la-montre</span> de ${GAME.name}`)}</h1>
+      <p>${tr(`Submit your best times in 150cc and 200cc on all ${N_TRACKS} tracks. Every time is checked by our moderators before it shows up on the leaderboard.`,
+  `Envoie tes meilleurs temps en 150cc et 200cc sur les ${N_TRACKS} circuits. Chaque temps est vérifié par nos modérateurs avant d’apparaître au classement.`)}</p>
       <div class="toolbar">
         <a class="btn btn-primary" href="${h('/submit')}">${tr('Submit a time', 'Envoyer un temps')}</a>
         <a class="btn" href="${h('/tracks')}">${tr('Browse tracks', 'Voir les circuits')}</a>
@@ -58,14 +58,14 @@ export default function homePages(ctx) {
   </section>
   </div>
   <section class="about">
-    <h2 class="section-title">${tr('A Mario Kart 8 Deluxe leaderboard for every player', 'Un classement Mario Kart 8 Deluxe pour tous les joueurs')}</h2>
+    <h2 class="section-title">${tr(`A ${GAME.name} leaderboard for every player`, `Un classement ${GAME.name} pour tous les joueurs`)}</h2>
     <div class="about-grid">
       <div class="card card-pad">
-        <h3>${tr('All 96 tracks, 150cc and 200cc', 'Les 96 circuits, en 150cc et 200cc')}</h3>
-        <p>${tr(`Every Mario Kart 8 Deluxe track has its own time trial leaderboard in 150cc and 200cc, from Mario Kart Stadium to the
-          Booster Course Pass. See the <a href="${url.tracks(150)}">150cc world records</a> or the <a href="${url.tracks(200)}">200cc world records</a> on every track.`,
-  `Chaque circuit de Mario Kart 8 Deluxe a son propre classement contre-la-montre en 150cc et en 200cc, du Mario Kart Stadium au
-          Pass circuits additionnels. Découvre les <a href="${url.tracks(150)}">records du monde en 150cc</a> ou les <a href="${url.tracks(200)}">records en 200cc</a> sur chaque circuit.`)}</p>
+        <h3>${tr(`All ${N_TRACKS} tracks, 150cc and 200cc`, `Les ${N_TRACKS} circuits, en 150cc et 200cc`)}</h3>
+        <p>${tr(`Every ${GAME.name} track has its own time trial leaderboard in 150cc and 200cc, from Mario Kart Stadium to the
+          ${GAME.dlc}. See the <a href="${url.tracks(150)}">150cc world records</a> or the <a href="${url.tracks(200)}">200cc world records</a> on every track.`,
+  `Chaque circuit de ${GAME.name} a son propre classement contre-la-montre en 150cc et en 200cc, du Mario Kart Stadium au
+          ${GAME.dlcFr}. Découvre les <a href="${url.tracks(150)}">records du monde en 150cc</a> ou les <a href="${url.tracks(200)}">records en 200cc</a> sur chaque circuit.`)}</p>
       </div>
       <div class="card card-pad">
         <h3>${tr('Verified times', 'Des temps vérifiés')}</h3>
@@ -76,9 +76,9 @@ export default function homePages(ctx) {
       </div>
       <div class="card card-pad">
         <h3>${tr('Rankings by player, country and region', 'Classements par joueur, pays et région')}</h3>
-        <p>${tr(`Points reward both speed and the number of tracks played. Compare the best <a href="${h('/players')}">Mario Kart 8 Deluxe players</a>,
+        <p>${tr(`Points reward both speed and the number of tracks played. Compare the best <a href="${h('/players')}">${GAME.name} players</a>,
           <a href="${h('/countries')}">countries</a> and <a href="${h('/regions')}">regions</a> (Europe, the Americas, Asia…). <a href="${h('/points')}">How points work</a>.`,
-  `Les points récompensent la vitesse et le nombre de circuits joués. Compare les meilleurs <a href="${h('/players')}">joueurs de Mario Kart 8 Deluxe</a>,
+  `Les points récompensent la vitesse et le nombre de circuits joués. Compare les meilleurs <a href="${h('/players')}">joueurs de ${GAME.name}</a>,
           <a href="${h('/countries')}">pays</a> et <a href="${h('/regions')}">régions</a> (Europe, Amériques, Asie…). <a href="${h('/points')}">Comment marchent les points</a>.`)}</p>
       </div>
     </div>

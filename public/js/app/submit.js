@@ -6,7 +6,7 @@ import { track } from './analytics.js';
 
 function viewVerify(p) {
   const invite = p.discordInvite || meta.legal.discordInvite;
-  document.title = `${tr('Verify your submission', 'Vérifie ton envoi')} | ${meta.legal.siteName}`;
+  document.title = `${tr('Verify your submission', 'Vérifie ton envoi')} | ${R.SITE}`;
   $app.innerHTML = `
     <div class="page-head"><div><h1>${tr("Verify it's you", 'Vérifie que c’est toi')}</h1><p>${tr(`Your time <b>${esc(p.time)}</b> as <b>${esc(p.player)}</b> is saved. Confirm it with Discord to send it to the moderators.`,
       `Ton temps <b>${esc(p.time)}</b> au nom de <b>${esc(p.player)}</b> est enregistré. Confirme-le avec Discord pour l’envoyer aux modérateurs.`)}</p></div></div>
@@ -136,7 +136,7 @@ function bindLaps(form) {
     if (box.querySelectorAll('input').length === n) return;
     box.innerHTML = R.lapInputs(n);
   };
-  form.querySelector('input[name="track_id"]')?.addEventListener('change', (e) => setLaps(meta.tracks.find((t) => t.id === e.target.value)?.laps || 3));
+  form.querySelector('input[name="track_id"]')?.addEventListener('change', (e) => setLaps(R.trackById[e.target.value]?.laps || 3));
   box.addEventListener('input', check);
   form.time.addEventListener('blur', check);
   form.time.addEventListener('input', check);
@@ -227,9 +227,12 @@ async function showSubmit(route) {
   const pending = session.get('pendingVerify');
   if (pending && !route.fresh && !account) { viewVerify(pending); return; }
   const saved = (() => { try { return JSON.parse(localGet('player', '{}')); } catch { return {}; } })();
+  // The combo used in another game may have a part this one does not have
+  const complete = (combo) => R.PART_KINDS.every(([k]) => R.partById[combo?.[k]]);
+  if (saved.combo && !complete(saved.combo)) delete saved.combo;
   // Combo: the last one used in this browser, else (logged in, other device) the one of the latest time sent with a full combo
-  if (account && !(saved.combo && saved.combo.character)) {
-    const last = (me.submissions || []).find((x) => R.PART_KINDS.every(([k]) => x[k]));
+  if (account && !saved.combo) {
+    const last = (me.submissions || []).find(complete);
     if (last) saved.combo = Object.fromEntries(R.PART_KINDS.map(([k]) => [k, last[k]]));
   }
   // Link of a private leaderboard: its track and engine class are fixed while it is running
@@ -351,7 +354,7 @@ async function showSubmit(route) {
       }
       if (tab) tab.close();
       msg.innerHTML = `<div class="alert alert-ok">✅ ${tr(`Time <b>${esc(data.time)}</b> sent to the moderators (submission #${data.id}).
-        It will appear on the leaderboard once approved${account ? ': follow it on <a href="/account">your account page</a>' : ''}.`,
+        It will appear on the leaderboard once approved${account ? `: follow it on <a href="${h('/account')}">your account page</a>` : ''}.`,
         `Temps <b>${esc(data.time)}</b> envoyé aux modérateurs (envoi n°${data.id}).
         Il apparaîtra au classement une fois validé${account ? ` : suis-le sur <a href="${h('/account')}">ta page compte</a>` : ''}.`)}${data.privateCode
   ? ` <a href="${url.private(data.privateCode)}">${tr('Back to the private leaderboard', 'Retour au classement privé')} ›</a>` : ''}</div>`;

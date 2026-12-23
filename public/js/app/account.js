@@ -19,7 +19,7 @@ const STATUS = LANG === 'fr' ? { pending: '⏳ En attente', approved: '✅ Valid
 
 async function viewAccount(route) {
   await loadMe();
-  document.title = `${tr('My account', 'Mon compte')} | ${meta.legal.siteName}`;
+  document.title = `${tr('My account', 'Mon compte')} | ${R.SITE}`;
   const errorBox = route.error && LOGIN_ERRORS[route.error] ? `<div class="alert alert-err">${LOGIN_ERRORS[route.error]}</div>` : '';
   if (route.error) history.replaceState(null, '', h('/account'));
 
@@ -73,7 +73,8 @@ async function viewAccount(route) {
 
   const p = me.player;
   // Pending and rejected first (they need attention), then the latest approved times
-  const subs = me.submissions || [];
+  // (the times of the other games are on the account page of those games)
+  const subs = (me.submissions || []).filter((x) => R.trackById[x.track_id]);
   const toCheck = subs.filter((x) => x.status !== 'approved');
   const approved = subs.filter((x) => x.status === 'approved');
   const APPROVED_SHOWN = 10;

@@ -4,6 +4,7 @@ const paths = require('../config/paths');
 const fs = require('fs');
 const Database = require('better-sqlite3');
 const { COUNTRIES } = require('../game/countries');
+const { ALL_TRACKS } = require('../game/tracks');
 
 const DB_PATH = process.env.DB_PATH || path.join(paths.DATA, 'leaderboard.db');
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -46,6 +47,12 @@ CREATE INDEX IF NOT EXISTS idx_sub_player ON submissions (player_id, status);
 CREATE TABLE IF NOT EXISTS country_regions (
   code   TEXT PRIMARY KEY,
   region TEXT NOT NULL
+);
+
+-- Track -> game lookup (rebuilt at every start from src/game/tracks.js)
+CREATE TABLE IF NOT EXISTS track_games (
+  track_id TEXT PRIMARY KEY,
+  game     TEXT NOT NULL
 );
 `);
 
@@ -119,6 +126,9 @@ db.transaction(() => {
   db.prepare('DELETE FROM country_regions').run();
   const ins = db.prepare('INSERT INTO country_regions (code, region) VALUES (?, ?)');
   COUNTRIES.forEach((c) => ins.run(c.code, c.region));
+  db.prepare('DELETE FROM track_games').run();
+  const insTrack = db.prepare('INSERT INTO track_games (track_id, game) VALUES (?, ?)');
+  ALL_TRACKS.forEach((t) => insTrack.run(t.id, t.game));
 })();
 
 module.exports = { db, DB_PATH, addColumn };

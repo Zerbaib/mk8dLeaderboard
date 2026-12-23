@@ -2,6 +2,8 @@
 const crypto = require('crypto');
 const { db } = require('./connection');
 const { findPlayer, claimError } = require('./submissions');
+const PARTS = require('../game/parts');
+const { gameOfTrack, gameName } = require('../game/tracks');
 
 const SESSION_DAYS = 30;
 const RENAME_COOLDOWN_DAYS = 7;
@@ -73,9 +75,11 @@ function accountInfo(discordId) {
 function setSubmissionCombo(discordId, id, combo) {
   if (!Object.values(combo).every(Boolean)) return { error: 'Choose the full combo: character, body, tires and glider.' };
   const player = accountPlayer(discordId);
-  const own = db.prepare(`SELECT character, body, tires, glider FROM submissions
+  const own = db.prepare(`SELECT track_id, character, body, tires, glider FROM submissions
     WHERE id = ? AND (discord_id = ? OR (player_id IS NOT NULL AND player_id = ?))`).get(id, discordId, player ? player.id : -1);
   if (!own) return { status: 404, error: 'Submission not found.' };
+  const missing = Object.values(combo).find((part) => !PARTS.inGame(part, gameOfTrack(own.track_id)));
+  if (missing) return { error: `${PARTS.byId[missing]?.name || missing} is not in ${gameName(own.track_id)}.` };
   if (own.character && own.body && own.tires && own.glider) return { status: 409, error: 'The combo of this time is already set and cannot be changed.' };
   const r = db.prepare(`UPDATE submissions SET character = @character, body = @body, tires = @tires, glider = @glider
     WHERE id = @id AND (character IS NULL OR body IS NULL OR tires IS NULL OR glider IS NULL)`).run({ ...combo, id });

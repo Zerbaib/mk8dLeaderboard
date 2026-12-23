@@ -3,6 +3,9 @@
 const crypto = require('crypto');
 const store = require('../db');
 
+const { gameOfTrack } = require('../game/tracks');
+const { gamePath } = require('../game/games');
+
 const { db } = store;
 const MAX_DAYS = 30; // longest duration, and furthest start
 const MIN_MINUTES = 60; // shortest duration
@@ -47,6 +50,8 @@ function newCode() {
 
 const normCode = (code) => String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
 const byCode = (code) => db.prepare('SELECT * FROM private_boards WHERE code = ?').get(normCode(code));
+// Address of the page of a private leaderboard, in the game of its track
+const boardPath = (b) => `${gamePath(gameOfTrack(b.track_id))}/private/${b.code}`;
 const byId = (id) => db.prepare('SELECT * FROM private_boards WHERE id = ?').get(id);
 
 function status(b, at = now()) {
@@ -180,6 +185,6 @@ const justEnded = () => db.prepare('SELECT * FROM private_boards WHERE ends_at <
 const markNotified = (id) => db.prepare('UPDATE private_boards SET end_notified = 1 WHERE id = ?').run(id);
 
 module.exports = {
-  MAX_DAYS, normCode, byCode, byId, status, standings, leaderHistory, publicBoard, listMine, create, endNow, remove, removeAllOf,
+  MAX_DAYS, normCode, boardPath, byCode, byId, status, standings, leaderHistory, publicBoard, listMine, create, endNow, remove, removeAllOf,
   forSubmission, attach, justEnded, markNotified, fromSql,
 };

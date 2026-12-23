@@ -19,16 +19,17 @@ export const withQuery = (path, params) => {
   return q.length ? `${path}?${q.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')}` : path;
 };
 export const ccParam = (cc) => (Number(cc) === 200 ? 200 : undefined); // 150cc is the default, no parameter
-// P is the language prefix: '' for English, '/fr' for French
-export const makeUrl = (P) => ({
+// P is the start of the addresses: language then game ('', '/fr', '/mk8', '/fr/mk8').
+// trackPath(id): address of a track, without its engine class
+export const makeUrl = (P, trackPath) => ({
   home: () => P || '/',
   tracks: (cc) => withQuery(`${P}/tracks`, { cc: ccParam(cc) }),
-  track: (id, cc = 150, f = {}) => withQuery(`${P}/track/${id}/${Number(cc) === 200 ? 200 : 150}cc`, { country: f.country, region: f.region }),
+  track: (id, cc = 150, f = {}) => withQuery(`${trackPath(id)}/${Number(cc) === 200 ? 200 : 150}cc`, { country: f.country, region: f.region }),
   players: (cc, f = {}) => withQuery(`${P}/players`, { cc: ccParam(cc), country: f.country, region: f.region }),
   // Player pages use the name (lowercase): /player/zerbaib
   player: (name, cc) => withQuery(`${P}/player/${encodeURIComponent(String(name).toLowerCase())}`, { cc: ccParam(cc) }),
   countries: (cc) => withQuery(`${P}/countries`, { cc: ccParam(cc) }),
   regions: (cc) => withQuery(`${P}/regions`, { cc: ccParam(cc) }),
-  submit: (track, privateCode, event, cc) => withQuery(`${P}/submit`, { track, cc: [150, 200].includes(Number(cc)) ? Number(cc) : undefined, private: privateCode, event }),
+  submit: (track, privateCode, event, cc) => withQuery(`${P}/submit`, { track: track && trackPath(track).split('/').pop(), cc: [150, 200].includes(Number(cc)) ? Number(cc) : undefined, private: privateCode, event }),
   private: (code) => (code ? `${P}/private/${encodeURIComponent(code)}` : `${P}/private`),
 });

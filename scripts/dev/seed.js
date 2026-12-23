@@ -1,6 +1,6 @@
-// Fills the database with demo data: npm run seed
+// Fills the database with demo data (every open game): npm run seed
 const store = require('../../src/db');
-const { TRACKS } = require('../../src/game/tracks');
+const { TRACKS, ALL_TRACKS } = require('../../src/game/tracks');
 
 const PLAYERS = [
   ['Kiryu', 'FR', 'Île-de-France'], ['Nayla', 'FR', 'Occitanie'], ['Zerbaib', 'FR', 'Auvergne-Rhône-Alpes'],
@@ -16,7 +16,7 @@ const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return se
 const base = (t) => 95000 + (t.name.length * 2371) % 50000; // fake base time per track
 let n = 0;
 for (const cc of [150, 200]) {
-  for (const t of TRACKS) {
+  for (const t of ALL_TRACKS) {
     PLAYERS.forEach(([name, country], i) => {
       if (rnd() < 0.35) return;
       const skill = 1 + i * 0.006 + rnd() * 0.02;
