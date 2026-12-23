@@ -2,7 +2,7 @@
 import { esc } from '../core.js';
 
 export default function comboPages(ctx) {
-  const { GAME, N_TRACKS, tr, suffix, crumb, h, ccToggle, PART_KINDS, partIcon, partById, num, empty, plural } = ctx;
+  const { GAME, N_TRACKS, tr, suffix, crumb, h, ccToggle, PART_KINDS, ONE_KART, partIcon, partById, num, empty, plural } = ctx;
 
   const SCOPES = [['all', tr('All times', 'Tous les temps')], ['top10', tr('Top 10 times', 'Temps du top 10')], ['wr', tr('Records', 'Records')]];
   const link = (route, change) => {
@@ -15,7 +15,7 @@ export default function comboPages(ctx) {
   };
   const pct = (n, total) => (total ? Math.round((100 * n) / total) : 0);
   const KIND_TITLE = {
-    character: tr('Characters', 'Personnages'), body: tr('Bodies', 'Carrosseries'), tires: tr('Tires', 'Roues'), glider: tr('Gliders', 'Ailes'),
+    character: tr('Characters', 'Personnages'), body: ONE_KART ? 'Karts' : tr('Bodies', 'Carrosseries'), tires: tr('Tires', 'Roues'), glider: tr('Gliders', 'Ailes'),
   };
 
   // One kind of part: a bar per part, as a share of the times with a combo
@@ -36,14 +36,14 @@ export default function comboPages(ctx) {
     const top = s.combos[0];
     return {
       title: tr(`Best ${GAME.name} ${cc}cc combos – most used in time trials${suffix}`, `Meilleurs combos ${GAME.name} en ${cc}cc – les plus utilisés en contre-la-montre${suffix}`),
-      description: tr(`The characters, karts, tires and gliders the fastest ${GAME.name} time trial players use in ${cc}cc, on all ${N_TRACKS} tracks${top ? `: ${partById[top.character]?.name} on ${partById[top.body]?.name} is the most used combo` : ''}.`,
-        `Les personnages, karts, roues et ailes utilisés par les meilleurs joueurs contre-la-montre de ${GAME.name} en ${cc}cc, sur les ${N_TRACKS} circuits${top ? ` : ${partById[top.character]?.name} sur ${partById[top.body]?.name} est le combo le plus utilisé` : ''}.`),
+      description: tr(`The ${ONE_KART ? 'characters and karts' : 'characters, karts, tires and gliders'} the fastest ${GAME.name} time trial players use in ${cc}cc, on all ${N_TRACKS} tracks${top ? `: ${partById[top.character]?.name} on ${partById[top.body]?.name} is the most used combo` : ''}.`,
+        `Les ${ONE_KART ? 'personnages et karts' : 'personnages, karts, roues et ailes'} utilisés par les meilleurs joueurs contre-la-montre de ${GAME.name} en ${cc}cc, sur les ${N_TRACKS} circuits${top ? ` : ${partById[top.character]?.name} sur ${partById[top.body]?.name} est le combo le plus utilisé` : ''}.`),
       crumbs: [crumb('Combos', h('/combos'))],
       noindex: scope !== 'all',
       html: `
   <div class="page-head"><div><h1>${tr(`Most used ${cc}cc combos`, `Combos les plus utilisés en ${cc}cc`)}</h1>
-    <p>${tr('Which character, kart, tires and glider do the fastest players pick? Each player’s best time on each track counts once, when it was sent with its combo.',
-      'Quel personnage, kart, roues et aile choisissent les joueurs les plus rapides ? Le meilleur temps de chaque joueur sur chaque circuit compte une fois, quand il a été envoyé avec son combo.')}</p></div>
+    <p>${tr(`Which ${ONE_KART ? 'character and kart' : 'character, kart, tires and glider'} do the fastest players pick? Each player’s best time on each track counts once, when it was sent with its combo.`,
+      `${ONE_KART ? 'Quel personnage et quel kart' : 'Quel personnage, kart, roues et aile'} choisissent les joueurs les plus rapides ? Le meilleur temps de chaque joueur sur chaque circuit compte une fois, quand il a été envoyé avec son combo.`)}</p></div>
     <div class="toolbar">${ccToggle(cc, (c) => link(route, { cc: c }))}</div></div>
   <div class="chips">${SCOPES.map(([k, label]) => `<a class="chip ${scope === k ? 'on' : ''}" href="${link(route, { scope: k })}"${scope === k ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</div>
   ${s.withCombo ? `

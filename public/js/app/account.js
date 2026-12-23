@@ -174,7 +174,7 @@ async function viewAccount(route) {
       e.preventDefault();
       const body = { id: x.id, ...Object.fromEntries(R.PART_KINDS.map(([k]) => [k, editor.querySelector(`input[name="${k}"]`).value])) };
       const msg = editor.querySelector('.msg');
-      if (!R.PART_KINDS.every(([k]) => body[k])) { msg.innerHTML = `<div class="alert alert-err">${tr('Choose the full combo: character, body, tires and glider.', 'Choisis le combo complet : personnage, carrosserie, roues et aile.')}</div>`; return; }
+      if (!R.PART_KINDS.every(([k]) => body[k])) { msg.innerHTML = `<div class="alert alert-err">${tr(`Choose the full combo: ${R.comboText}.`, `Choisis le combo complet : ${R.comboText}.`)}</div>`; return; }
       try {
         const r = await fetch('/api/account/combo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const data = await r.json();

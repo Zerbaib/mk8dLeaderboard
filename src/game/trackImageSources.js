@@ -1,5 +1,5 @@
 // Course icon file names on the Super Mario Wiki (mariowiki.com): "MK8D <name> Course Icon Full.png" (288x162).
-// Mario Kart 7 has no such icons: the full name of a screenshot of each track is given instead (cropped to 288x162).
+// Mario Kart 7 and DS have no such icons: the full name of a screenshot of each track is given instead (cropped to 288x162).
 // Used by scripts/assets/download-track-images.js. Images © Nintendo.
 const DELUXE = {
   "mario-kart-stadium": "Mario Kart Stadium",
@@ -135,8 +135,44 @@ const MK7 = {
   "mk7-snes-rainbow-road": "SNES MK7 Rainbow Road.png",
 };
 
+const MKDS = {
+  "mkds-figure-8-circuit": "MKDS Figure-8 Circuit Intro.png",
+  "mkds-yoshi-falls": "Yoshi Falls.png",
+  "mkds-cheep-cheep-beach": "MKDS Cheep Cheep Beach Intro.png",
+  "mkds-luigis-mansion": "MKDS Luigi's Mansion Intro.png",
+  "mkds-desert-hills": "DesertHillds.png",
+  "mkds-delfino-square": "DelfinosquareDS.png",
+  "mkds-waluigi-pinball": "Waluigi Pinball.png",
+  "mkds-shroom-ridge": "Shroom Ridge.png",
+  "mkds-dk-pass": "DK Pass.png",
+  "mkds-tick-tock-clock": "MKDS Tick Tock Clock.png",
+  "mkds-mario-circuit": "MKDS Mario Circuit DS Intro.png",
+  "mkds-airship-fortress": "Airship Fortress MKDS preview.png",
+  "mkds-wario-stadium": "Wario Stadium MKDS preview.png",
+  "mkds-peach-gardens": "Peach GardensDS.png",
+  "mkds-bowser-castle": "Bowser Castle MKDS preview.png",
+  "mkds-rainbow-road": "MKDS Rainbow Road Intro.png",
+  "mkds-snes-mario-circuit-1": "MKDS Mario Circuit 1.png",
+  "mkds-n64-moo-moo-farm": "MKDS Moo Moo Farm Intro.png",
+  "mkds-gba-peach-circuit": "MKDS Peach Circuit Intro.png",
+  "mkds-gcn-luigi-circuit": "MKDS Luigi Circuit GCN Intro.png",
+  "mkds-snes-donut-plains-1": "MKDS Donut Plains 1.png",
+  "mkds-n64-frappe-snowland": "MKDS Frappe Snowland N64 Intro.png",
+  "mkds-gba-bowser-castle-2": "MKDS Bowser Castle 2 GBA Intro.png",
+  "mkds-gcn-baby-park": "MKDS Baby Park Intro.png",
+  "mkds-snes-koopa-beach-2": "MKDS Koopa Beach 2 SNES Intro.png",
+  "mkds-n64-choco-mountain": "MKDS Choco Mountain N64 Intro.png",
+  "mkds-gba-luigi-circuit": "MKDS Luigi Circuit GBA Intro.png",
+  "mkds-gcn-mushroom-bridge": "MKDS Mushroom Bridge GCN Intro.png",
+  "mkds-snes-choco-island-2": "MKDS Choco Island 2 Intro.png",
+  "mkds-n64-banshee-boardwalk": "MKDS Banshee Boardwalk N64 Intro.png",
+  "mkds-gba-sky-garden": "MKDS Sky Gardens Intro.png",
+  "mkds-gcn-yoshi-circuit": "MKDS Yoshi Circuit GCN Intro.png",
+};
+
 // { track id: file name on the wiki }
 module.exports = {
   ...Object.fromEntries(Object.entries(DELUXE).map(([id, name]) => [id, `MK8D ${name} Course Icon Full.png`])),
   ...MK7,
+  ...MKDS,
 };

@@ -70,19 +70,21 @@ function accountInfo(discordId) {
 }
 
 // Sets the combo of one of the account's own submissions
-// The combo of a time is complete (character, body, tires and glider) and can be added once, to a time without
+// The combo of a time is complete (every kind of part of its game: PARTS.kindsOf) and can be added once, to a time without
 // a complete combo: it cannot be changed afterwards
 function setSubmissionCombo(discordId, id, combo) {
-  if (!Object.values(combo).every(Boolean)) return { error: 'Choose the full combo: character, body, tires and glider.' };
   const player = accountPlayer(discordId);
   const own = db.prepare(`SELECT track_id, character, body, tires, glider FROM submissions
     WHERE id = ? AND (discord_id = ? OR (player_id IS NOT NULL AND player_id = ?))`).get(id, discordId, player ? player.id : -1);
   if (!own) return { status: 404, error: 'Submission not found.' };
-  const missing = Object.values(combo).find((part) => !PARTS.inGame(part, gameOfTrack(own.track_id)));
+  const game = gameOfTrack(own.track_id);
+  const kinds = PARTS.kindsOf(game);
+  if (!kinds.every((k) => combo[k])) return { error: `Choose the full combo: ${PARTS.comboText(game)}.` };
+  const missing = Object.values(combo).find((part) => part && !PARTS.inGame(part, game));
   if (missing) return { error: `${PARTS.byId[missing]?.name || missing} is not in ${gameName(own.track_id)}.` };
-  if (own.character && own.body && own.tires && own.glider) return { status: 409, error: 'The combo of this time is already set and cannot be changed.' };
+  if (kinds.every((k) => own[k])) return { status: 409, error: 'The combo of this time is already set and cannot be changed.' };
   const r = db.prepare(`UPDATE submissions SET character = @character, body = @body, tires = @tires, glider = @glider
-    WHERE id = @id AND (character IS NULL OR body IS NULL OR tires IS NULL OR glider IS NULL)`).run({ ...combo, id });
+    WHERE id = @id AND (${kinds.map((k) => `${k} IS NULL`).join(' OR ')})`).run({ ...combo, id });
   return r.changes ? { ok: true } : { status: 409, error: 'The combo of this time is already set and cannot be changed.' };
 }
 

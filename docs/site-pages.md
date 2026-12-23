@@ -78,6 +78,16 @@ Same rules as Mario Kart 8 (separate times, shared accounts, profiles and badges
 - Wuhu Loop, Maka Wuhu and Rainbow Road are one long lap in 3 sections: the lap splits are the 3 sections.
 - Images: `mk7-<track>` in `public/img/tracks/` and `c-mk7-<name>`... in `public/img/parts/`. Without them, the image of the same track or part of Deluxe is used when there is one, else a placeholder.
 
+### Mario Kart DS (`/mkds`, `/fr/mkds`)
+
+Same rules as the other games (separate times, shared accounts, profiles and badges), with what is special to the DS game:
+
+- **32 tracks**, in its own cups (`CUPS_MKDS` in `src/game/tracks.js`). The game has no paid content.
+- **150cc only**, like its time trials: no class switch on its pages, a 200cc time is refused.
+- **A combo is a character and a kart** (12 characters, 36 karts: `PARTS_MKDS` in `src/game/parts.js`), with ids like `c-mkds-mario`: no tires nor glider. Shy Guy is left out, he is only in DS Download Play matches.
+- GCN Baby Park has 5 laps (7 in Mario Kart 8), the other tracks 3.
+- Images: `mkds-<track>` in `public/img/tracks/` and `c-mkds-<name>`, `b-mkds-<name>` in `public/img/parts/`. Without them, same fallback as Mario Kart 7.
+
 ### Combos (`/combos`)
 
 Most used full combos (times, share, players, records, average points) and parts (characters, bodies, tires,

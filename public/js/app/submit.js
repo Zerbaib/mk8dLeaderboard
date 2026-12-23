@@ -108,7 +108,7 @@ function bindTimeKeypad(input) {
 }
 
 // ---------- Lap splits ----------
-// Lap fields follow the chosen track (7 laps on Baby Park) and show the sum next to the time
+// Lap fields follow the chosen track (7 laps on Baby Park, 5 in Mario Kart DS) and show the sum next to the time
 function bindLaps(form) {
   const box = form.querySelector('#laps');
   const hint = form.querySelector('#lapHint');
@@ -326,8 +326,8 @@ async function showSubmit(route) {
     const time = normalizeTime(fd.get('time'));
     form.time.value = time; fd.set('time', time);
     if (!/^\d{1,2}:[0-5]\d[.,]\d{3}$/.test(time)) return error(tr('Invalid time. Expected format: 1:45.123', 'Temps invalide. Format attendu : 1:45.123'));
-    const parts = ['character', 'body', 'tires', 'glider'].filter((k) => fd.get(k)).length;
-    if (parts && parts < 4) return error(tr('Choose the full combo (character, body, tires and glider), or none.', 'Choisis le combo complet (personnage, carrosserie, roues et aile), ou aucun.'));
+    const parts = R.PART_KINDS.filter(([k]) => fd.get(k)).length;
+    if (parts && parts < R.PART_KINDS.length) return error(tr(`Choose the full combo (${R.comboText}), or none.`, `Choisis le combo complet (${R.comboText}), ou aucun.`));
     if (!form.accept_terms.checked) return error(tr('You must accept the Terms of Use and the Privacy Policy.', 'Tu dois accepter les conditions d’utilisation et la politique de confidentialité.'));
     btn.disabled = true; btn.textContent = tr('Sending…', 'Envoi…');
     // Open the Discord invite in a new tab. The tab must be opened during the click (popup blockers),
@@ -339,7 +339,7 @@ async function showSubmit(route) {
       const data = await r.json();
       if (!r.ok) throw new Error(data.error);
       // The combo is remembered too: most players use the same one on many tracks
-      const combo = Object.fromEntries(['character', 'body', 'tires', 'glider'].map((k) => [k, fd.get(k) || '']));
+      const combo = Object.fromEntries(R.PART_KINDS.map(([k]) => [k, fd.get(k) || '']));
       localSet('player', JSON.stringify(account ? { ...saved, cc: Number(fd.get('cc')), combo }
         : { player_name: fd.get('player_name'), country: fd.get('country'), cc: Number(fd.get('cc')), combo }));
       track('submit_done', fd.get('track_id'));

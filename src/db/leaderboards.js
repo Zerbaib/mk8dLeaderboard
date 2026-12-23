@@ -1,6 +1,7 @@
 // Leaderboards, players, records and stats (best approved time per player, track and engine class)
 const { ALL_TRACKS } = require('../game/tracks');
 const { DEFAULT_GAME } = require('../game/games');
+const PARTS = require('../game/parts');
 const { db } = require('./connection');
 const { readSplits } = require('./time');
 
@@ -186,8 +187,8 @@ function timeInfo(id) {
 
 // Combos used site-wide: the best time of each player on each track (with a combo), all of them, the top 10 of
 // each track or the records only. Parts and full combos by number of times, with their records and average points.
-const COMBO_KINDS = ['character', 'body', 'tires', 'glider'];
 function comboStats({ cc, game = DEFAULT_GAME, scope = 'all' }) {
+  const kinds = PARTS.kindsOf(game);
   const where = ['cc = @cc', 'game = @game', 'character IS NOT NULL'];
   if (scope === 'top10') where.push('world_rank <= 10');
   if (scope === 'wr') where.push('world_rank = 1');
@@ -207,11 +208,11 @@ function comboStats({ cc, game = DEFAULT_GAME, scope = 'all' }) {
     return [...m.values()].sort((a, b) => b.count - a.count || b.records - a.records)
       .map((e) => ({ key: e.key, count: e.count, records: e.records, players: e.players.size, tracks: e.tracks.size, avg_points: Math.round(e.points / e.count) }));
   };
-  const parts = Object.fromEntries(COMBO_KINDS.map((k) => [k, tally((r) => r[k]).slice(0, 10)]));
-  const combos = tally((r) => COMBO_KINDS.map((k) => r[k]).join('|')).slice(0, 12)
-    .map((c) => ({ ...c, ...Object.fromEntries(COMBO_KINDS.map((k, i) => [k, c.key.split('|')[i]])) }));
+  const parts = Object.fromEntries(kinds.map((k) => [k, tally((r) => r[k]).slice(0, 10)]));
+  const combos = tally((r) => kinds.map((k) => r[k]).join('|')).slice(0, 12)
+    .map((c) => ({ ...c, ...Object.fromEntries(kinds.map((k, i) => [k, c.key.split('|')[i]])) }));
   return { cc, scope, withCombo: rows.length, total, players: new Set(rows.map((r) => r.player_id)).size,
-    distinct: new Set(rows.map((r) => COMBO_KINDS.map((k) => r[k]).join('|'))).size, parts, combos };
+    distinct: new Set(rows.map((r) => kinds.map((k) => r[k]).join('|'))).size, parts, combos };
 }
 
 // Player search (header search box): names starting with the text first, players with approved times only
