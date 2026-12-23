@@ -144,6 +144,7 @@ const deleteTx = db.transaction((discordId) => {
   if (player) db.prepare('DELETE FROM player_badges WHERE player_id = ?').run(player.id);
   db.prepare('DELETE FROM sessions WHERE discord_id = ?').run(discordId);
   db.prepare('DELETE FROM verification_codes WHERE discord_id = ?').run(discordId);
+  db.prepare('DELETE FROM dm_optin WHERE discord_id = ?').run(discordId);
   return { deleted: subs.length, files: subs.map((r) => r.proof_file).filter(Boolean) };
 });
 const deleteAccount = (discordId) => deleteTx(discordId);

@@ -303,6 +303,7 @@ function deletePlayer(id, admin) {
     if (p.discord_id) {
       try { db.prepare('DELETE FROM mkc_profiles WHERE discord_id = ?').run(p.discord_id); } catch { /* no MKC table */ }
       db.prepare('DELETE FROM manual_roles WHERE discord_id = ?').run(p.discord_id);
+      db.prepare('DELETE FROM dm_optin WHERE discord_id = ?').run(p.discord_id);
     }
     activity.rebuild();
   })();

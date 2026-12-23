@@ -89,7 +89,7 @@ export default function legalPages(ctx) {
     <thead><tr><th>Purpose</th><th>Legal basis</th></tr></thead>
     <tbody>
       <tr><td>Reviewing your submission and publishing it on the leaderboards</td><td>Performance of the service you request by accepting the Terms of Use (Art. 6(1)(b) GDPR)</td></tr>
-      <tr><td>Checking that you own your player name (Discord verification) and sending you notifications by Discord direct message (review status, overtaken in a top 10)</td><td>Performance of the service you request (Art. 6(1)(b) GDPR) and our legitimate interest in preventing impersonation (Art. 6(1)(f) GDPR)</td></tr>
+      <tr><td>Checking that you own your player name (Discord verification) and sending you notifications by Discord direct message (time approved and, if you turn them on, time received or rejected, overtaken in a top 10)</td><td>Performance of the service you request (Art. 6(1)(b) GDPR) and our legitimate interest in preventing impersonation (Art. 6(1)(f) GDPR)</td></tr>
       <tr><td>Showing a link to your public MKCentral profile and team on your player page, and pre-filling your player name and country when you create your account</td><td>Our legitimate interest in connecting the Site with the competitive community (Art. 6(1)(f) GDPR)</td></tr>
       <tr><td>Showing the server booster and supporter badges on your player page</td><td>Our legitimate interest in thanking the people who support the Site (Art. 6(1)(f) GDPR)</td></tr>
       <tr><td>Measuring the audience of the Site without cookies, and following the activity of our Discord server, to improve them</td><td>Our legitimate interest in understanding how the Site and the community are used (Art. 6(1)(f) GDPR). You can object at any time: turn on Do Not Track / Global Privacy Control in your browser, or contact us for the Discord counts</td></tr>
@@ -101,7 +101,7 @@ export default function legalPages(ctx) {
   <p>If your Discord account is linked to a public MKCentral profile, your player page also shows a link to it, with your MKCentral name and team.</p>
   <h2>5. Who receives your data</h2>
   <ul>
-    <li><b>Moderators</b>: each submission is sent, with the Discord account that confirmed it, to a private channel of our Discord server, where volunteer moderators review it. Our Discord bot also sends you direct messages: your verification code, confirmation that your time is waiting for review, the result of the review, and a notice when someone overtakes or ties you in the top 10 of a track. Discord is operated by Discord Inc. (United States); data transferred to it is covered by the EU-US Data Privacy Framework and/or the European Commission's Standard Contractual Clauses. See <a href="https://discord.com/privacy" target="_blank" rel="noopener">Discord's privacy policy</a>.</li>
+    <li><b>Moderators</b>: each submission is sent, with the Discord account that confirmed it, to a private channel of our Discord server, where volunteer moderators review it. Our Discord bot also sends you a direct message when your time is approved, when you win a contest (your winning code) and when a private leaderboard you created ends. Other messages are off by default and only sent if you turn them on with its <code>/dm</code> command (you can turn them off again at any time): your verification code, confirmation that your time is waiting for review, the rejection of a time, and a notice when someone overtakes or ties you in the top 10 of a track. Discord is operated by Discord Inc. (United States); data transferred to it is covered by the EU-US Data Privacy Framework and/or the European Commission's Standard Contractual Clauses. See <a href="https://discord.com/privacy" target="_blank" rel="noopener">Discord's privacy policy</a>.</li>
     <li><b>MKCentral</b> (mkcentral.com): to find your public MKCentral profile, the Site sends your Discord user ID to the public MKCentral registry, and nothing else. If you have no visible profile there, nothing is shown.</li>
     <li><b>Our hosting provider</b>: ${v(L.hostName)}, which stores the Site and its database.</li>
   </ul>
@@ -114,6 +114,7 @@ export default function legalPages(ctx) {
     <li><b>Verification codes</b>: valid for 10 minutes, then deleted.</li>
     <li><b>Link between your player name and your Discord account</b>: kept as long as your player profile exists.</li>
     <li><b>Account</b>: kept until you delete it from your account page, which immediately deletes your profile, all your times and your proof files.</li>
+    <li><b>Choice to receive the bot's optional direct messages</b>: kept until you turn them off or delete your account.</li>
     <li><b>Login sessions</b>: 30 days, or until you log out.</li>
     <li><b>Audience measurement</b>: 13 months. The daily key used to count visitors is deleted after one day.</li>
     <li><b>Discord server activity</b>: counts per member 90 days; totals for the whole server kept.</li>

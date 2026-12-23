@@ -16,7 +16,7 @@ function viewVerify(p) {
           <p class="muted">${tr('A new tab opened with the invitation. Already a member? Skip this step.', 'Un nouvel onglet s’est ouvert avec l’invitation. Déjà membre ? Passe cette étape.')}</p>
           ${invite ? `<a class="btn btn-discord" href="${esc(invite)}" target="_blank" rel="noopener">${DISCORD_ICON}${tr('Join the Discord', 'Rejoindre le Discord')}</a>` : ''}</div></li>
         <li><span class="step-n">2</span><div><b>${tr('Type <code>/verif</code> in any channel', 'Tape <code>/verif</code> dans n’importe quel salon')}</b>
-          <p class="muted">${tr('The bot sends you a 6-digit code by private message (valid 10 minutes).', 'Le bot t’envoie un code à 6 chiffres en message privé (valable 10 minutes).')}</p></div></li>
+          <p class="muted">${tr('The bot gives you a 6-digit code that only you can see (valid 10 minutes).', 'Le bot te donne un code à 6 chiffres que toi seul peux voir (valable 10 minutes).')}</p></div></li>
         <li><span class="step-n">3</span><div><b>${tr('Enter the code here', 'Entre le code ici')}</b>
           <form id="vform" class="code-row" novalidate>
             <input id="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" aria-label="${tr('6-digit code', 'Code à 6 chiffres')}">
@@ -47,8 +47,8 @@ function viewVerify(p) {
       localSet('discordJoined', '1');
       $app.querySelector('.verify').innerHTML = `
         <div class="alert alert-ok">✅ ${tr(`Verified as <b>@${esc(data.discordName)}</b>. Your time <b>${esc(p.time)}</b> has been sent to the moderators.
-          You'll get a Discord DM when it's reviewed.`, `Vérifié en tant que <b>@${esc(data.discordName)}</b>. Ton temps <b>${esc(p.time)}</b> a été envoyé aux modérateurs.
-          Tu recevras un message privé Discord une fois qu’il sera vérifié.`)}</div>
+          You'll get a Discord DM when it's approved. To also be told if it's rejected, type <code>/dm mode:On</code> on our server.`, `Vérifié en tant que <b>@${esc(data.discordName)}</b>. Ton temps <b>${esc(p.time)}</b> a été envoyé aux modérateurs.
+          Tu recevras un message privé Discord quand il sera validé. Pour être aussi prévenu s’il est refusé, tape <code>/dm mode:On</code> sur notre serveur.`)}</div>
         <a class="btn btn-primary" href="${h('/submit')}?new=1">${tr('Submit another time', 'Envoyer un autre temps')}</a>`;
     } catch (err) {
       msg.innerHTML = `<div class="alert alert-err">${esc(err.message)}</div>`;

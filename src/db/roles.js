@@ -1,4 +1,4 @@
-// Discord roles: who should have which role, roles given by hand, small key/value store
+// Discord roles: who should have which role, roles given by hand, private messages turned on, small key/value store
 const { db } = require('./connection');
 const { TOP } = require('./submissions');
 const { BEST_CTE } = require('./leaderboards');
@@ -105,4 +105,12 @@ const setPerkHolders = db.transaction((perk, holders) => {
   for (const [id, since] of holders) ins.run(id, perk, since || known.get(id) || now);
 });
 
-module.exports = { kvGet, kvSet, roleHolders, addManualRole, removeManualRole, listManualRoles, perksOf, setPerk, setPerkHolders };
+// ---------- Private messages of the bot (/dm) ----------
+// Off by default: only the accounts in dm_optin get the optional ones (see src/discord/review.js)
+const wantsDm = (discordId) => Boolean(discordId && db.prepare('SELECT 1 FROM dm_optin WHERE discord_id = ?').get(discordId));
+function setDm(discordId, on) {
+  if (on) db.prepare('INSERT INTO dm_optin (discord_id) VALUES (?) ON CONFLICT(discord_id) DO NOTHING').run(discordId);
+  else db.prepare('DELETE FROM dm_optin WHERE discord_id = ?').run(discordId);
+}
+
+module.exports = { wantsDm, setDm, kvGet, kvSet, roleHolders, addManualRole, removeManualRole, listManualRoles, perksOf, setPerk, setPerkHolders };

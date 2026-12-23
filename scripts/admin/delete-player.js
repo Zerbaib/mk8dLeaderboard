@@ -20,6 +20,7 @@ db.transaction(() => {
   if (player) db.prepare('DELETE FROM players WHERE id = ?').run(player.id);
   if (player) db.prepare('DELETE FROM player_badges WHERE player_id = ?').run(player.id);
   if (player?.discord_id) db.prepare('DELETE FROM mkc_profiles WHERE discord_id = ?').run(player.discord_id);
+  if (player?.discord_id) db.prepare('DELETE FROM dm_optin WHERE discord_id = ?').run(player.discord_id);
 })();
 const uploads = paths.UPLOADS;
 subs.filter((s) => s.proof_file).forEach((s) => fs.rmSync(path.join(uploads, path.basename(s.proof_file)), { force: true }));
