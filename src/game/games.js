@@ -4,8 +4,11 @@
 //   url    address of that game's leaderboard; null = not open yet (shown as "Coming soon", not clickable)
 // CURRENT is the game this site is about.
 const GAMES = [
-  { id: 'mk8dx', name: 'Mario Kart 8 Deluxe', short: 'MK8DX', tag: '8DX', url: '/' },
   { id: 'mkworld', name: 'Mario Kart World', short: 'MKWorld', tag: 'World', url: null },
+  { id: 'mk8dx', name: 'Mario Kart 8 Deluxe', short: 'MK8DX', tag: '8DX', url: '/' },
+  { id: 'mk7', name: 'Mario Kart 7', short: 'MK7', tag: '7', url: null },
+  { id: 'mkds', name: 'Mario Kart DS', short: 'MKDS', tag: 'DS', url: null },
+  { id: 'mkwii', name: 'Mario Kart Wii', short: 'MKWii', tag: 'Wii', url: null },
 ];
 const CURRENT = GAMES.find((g) => g.id === 'mk8dx');
 
