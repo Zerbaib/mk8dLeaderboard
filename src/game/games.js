@@ -8,11 +8,12 @@
 //                times are never mixed (the addresses use the id without the prefix: /mk8/track/water-park/150cc)
 //   dlc          name of the paid tracks (dlcPill: short name, next to their cups); missing = the game has none, then
 //                range / rangeFr say where its tracks start and end in the texts
-//   ccs          engine classes of its time trials (Mario Kart 7, DS and Wii have 150cc only: no class switch on their pages)
-//   bikes        true = its vehicles in one piece are karts and bikes: the texts say "vehicle" instead of "kart"
+//   ccs          engine classes of its time trials (Mario Kart World, 7, DS and Wii have 150cc only: no class switch on their pages)
+//   bikes        true = its vehicles in one piece are karts and bikes (and more in World): the texts say "vehicle" instead of "kart"
 // A game with an url is open: its tracks are in tracks.js, its combo parts in parts.js.
 const GAMES = [
-  { id: 'mkworld', name: 'Mario Kart World', short: 'MKWorld', tag: 'World', url: null },
+  { id: 'mkworld', name: 'Mario Kart World', short: 'MKWorld', tag: 'World', url: '/mkworld', brand: 'MKWorld', site: 'MKWorld Times', trackPrefix: 'mkworld-', ccs: [150], bikes: true,
+    range: 'from Mario Bros. Circuit to Rainbow Road, with the 18 tracks added by the free updates', rangeFr: 'du Circuit Mario Bros. à la Route Arc-en-ciel, avec les 18 circuits ajoutés par les mises à jour gratuites' },
   { id: 'mk8dx', name: 'Mario Kart 8 Deluxe', short: 'MK8DX', tag: '8DX', url: '/', brand: 'MK8DX', site: null, trackPrefix: '', ccs: [150, 200],
     dlc: 'Booster Course Pass', dlcFr: 'Pass circuits additionnels', dlcPill: 'Booster Pass' },
   { id: 'mk8', name: 'Mario Kart 8', short: 'MK8', tag: '8', url: '/mk8', brand: 'MK8', site: 'MK8 Times', trackPrefix: 'mk8-', ccs: [150, 200],

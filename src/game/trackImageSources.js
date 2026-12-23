@@ -1,5 +1,6 @@
 // Course icon file names on the Super Mario Wiki (mariowiki.com): "MK8D <name> Course Icon Full.png" (288x162).
 // Mario Kart 7, DS and Wii have no such icons: the full name of a screenshot of each track is given instead (cropped to 288x162).
+// Mario Kart World has icons too, with names of all sorts: their full names are given.
 // Used by scripts/assets/download-track-images.js. Images © Nintendo.
 const DELUXE = {
   "mario-kart-stadium": "Mario Kart Stadium",
@@ -205,10 +206,63 @@ const MKWII = {
   "mkwii-n64-bowsers-castle": "N64BowserCastle-MKWii.png",
 };
 
+// In-game course icons (825x465)
+const MKWORLD = {
+  "mkworld-mario-bros-circuit": "MKWd Mario Bros Circuit Icon.png",
+  "mkworld-crown-city": "MKWd Crown City Icon.png",
+  "mkworld-whistlestop-summit": "MKWd Whistlestop Summit Icon.png",
+  "mkworld-dk-spaceport": "MKWd DK Spaceport Icon.png",
+  "mkworld-desert-hills": "MKWd Desert Hills Icon.png",
+  "mkworld-shy-guy-bazaar": "MKWd Shy Guy Bazaar Icon.png",
+  "mkworld-wario-stadium": "MKWd Wario Stadium Icon.png",
+  "mkworld-airship-fortress": "MKWd Airship Fortress Icon.png",
+  "mkworld-dk-pass": "MKWd DK Pass Icon.png",
+  "mkworld-starview-peak": "MKWd Starview Peak Icon.png",
+  "mkworld-sky-high-sundae": "MKWd Sky-High Sundae Icon.png",
+  "mkworld-wario-shipyard": "MKWd Wario Shipyard Icon.png",
+  "mkworld-koopa-troopa-beach": "MKWd Koopa Troopa Beach Icon.png",
+  "mkworld-faraway-oasis": "MKWd Faraway Oasis Icon.png",
+  "mkworld-peach-stadium": "MKWorld Peach Stadium icon 2.png",
+  "mkworld-peach-beach": "MKWd Peach Beach Icon.png",
+  "mkworld-salty-salty-speedway": "MKWd Salty Salty Speedway Icon.png",
+  "mkworld-dino-dino-jungle": "Dino Dino Jungle Mario Kart World.png",
+  "mkworld-great-block-ruins": "MKWorld Question Ruins icon.png",
+  "mkworld-cheep-cheep-falls": "MKWorld Cheep Cheep Falls icon.png",
+  "mkworld-dandelion-depths": "MKWorld Dandelion Depths icon.png",
+  "mkworld-boo-cinema": "MKWorld Boo Cinema icon.png",
+  "mkworld-dry-bones-burnout": "MKWorld Dry Bones Burnout icon.png",
+  "mkworld-moo-moo-meadows": "MKWorld Moo Moo Meadows icon.png",
+  "mkworld-choco-mountain": "MKWorld Choco Mountain icon.png",
+  "mkworld-toads-factory": "MKWorld Toads Factory icon.png",
+  "mkworld-bowsers-castle": "MKWorld Bowsers Castle icon.png",
+  "mkworld-acorn-heights": "MKWd Acorn Heights Icon.png",
+  "mkworld-mario-circuit": "MKWorld Mario Circuit icon.png",
+  "mkworld-rainbow-road": "MKWorld Rainbow Road icon.png",
+  "mkworld-snes-mario-circuit-1": "MKWorld SNES Mario Circuit 1 Icon.png",
+  "mkworld-snes-mario-circuit-2": "MKWorld SNES Mario Circuit 2 Icon.png",
+  "mkworld-snes-mario-circuit-3": "MKWorld SNES Mario Circuit 3 Icon.png",
+  "mkworld-snes-ghost-valley-1": "MKWorld SNES Ghost Valley 1 Icon.png",
+  "mkworld-snes-ghost-valley-2": "MKWorld SNES Ghost Valley 2 Icon.png",
+  "mkworld-snes-ghost-valley-3": "MKWorld SNES Ghost Valley 3 Icon.png",
+  "mkworld-snes-choco-island-1": "MKWorld SNES Choco Island 1 Icon.png",
+  "mkworld-snes-choco-island-2": "MKWorld SNES Choco Island 2 Icon.png",
+  "mkworld-snes-koopa-beach-1": "MKWorld SNES Koopa Beach 1 Icon.png",
+  "mkworld-snes-vanilla-lake-1": "MKWorld SNES Vanilla Lake 1 Icon.png",
+  "mkworld-mario-bros-circuit-2": "MKWorld Mario Bros. Circuit 2 Icon.png",
+  "mkworld-desert-hills-2": "MKWorld Desert Hills 2 Icon.png",
+  "mkworld-shy-guy-bazaar-2": "MKWorld Shy Guy Bazaar 2 Icon.png",
+  "mkworld-wario-stadium-2": "MKWorld Wario Stadium 2 Icon.png",
+  "mkworld-airship-fortress-2": "MKWorld Airship Fortress 2 Icon.png",
+  "mkworld-dk-pass-2": "MKWorld DK Pass 2 Icon.png",
+  "mkworld-koopa-troopa-beach-2": "MKWorld Koopa Troopa Beach 2 Icon.png",
+  "mkworld-salty-salty-speedway-2": "MKWorld Salty Salty Speedway 2 Icon.png",
+};
+
 // { track id: file name on the wiki }
 module.exports = {
   ...Object.fromEntries(Object.entries(DELUXE).map(([id, name]) => [id, `MK8D ${name} Course Icon Full.png`])),
   ...MK7,
   ...MKDS,
   ...MKWII,
+  ...MKWORLD,
 };

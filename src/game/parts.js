@@ -1,6 +1,6 @@
 // Combo parts of Mario Kart 8 Deluxe, and which of them Mario Kart 8 (Wii U) has (NOT_IN_MK8) (time trials: colour variants of a character share the same stats, so only one entry each).
 // file = image name on the Super Mario Wiki (mariowiki.com), used by scripts/assets/download-part-images.js. Images © Nintendo.
-// Mario Kart 7, Mario Kart DS and Mario Kart Wii have their own lists (other parts, icons and French names): ids like c-mk7-mario.
+// Mario Kart 7, Mario Kart DS, Mario Kart Wii and Mario Kart World have their own lists (other parts, icons and French names): ids like c-mk7-mario.
 const { GAME_BY_ID } = require('./games');
 
 const list = (kind, rows, game = '') => rows.map(([name, file, nameFr, size]) => ({
@@ -281,7 +281,64 @@ const PARTS_MKWII = {
     ['Spear', 'Spear (Waluigi) Model.png', 'Torpille', 'L'], ['Phantom', 'Phantom (Waluigi) Model.png', 'Propulsor', 'L'],
   ], 'mkwii'),
 };
-const OWN_PARTS = { mk7: PARTS_MK7, mkds: PARTS_MKDS, mkwii: PARTS_MKWII }; // games with their own lists; the others use the ones of Deluxe
+// Mario Kart World: a vehicle (kart, bike, trike or snow vehicle) is one piece too, and any character drives any of them. The
+// outfits of a character have the same stats: one entry.
+const PARTS_MKWORLD = {
+  character: list('c', [
+    ['Mario', 'Mario (MKWorld mugshot).png'], ['Luigi', 'Luigi (MKWorld mugshot).png'],
+    ['Peach', 'Princess Peach (MKWorld mugshot).png'], ['Yoshi', 'Yoshi (MKWorld mugshot).png'], ['Toad', 'Toad (MKWorld mugshot).png'],
+    ['Koopa Troopa', 'Koopa Troopa (MKWorld mugshot).png', 'Koopa'], ['Bowser', 'Bowser (MKWorld mugshot).png'],
+    ['Wario', 'Wario (MKWorld mugshot).png'], ['Waluigi', 'Waluigi (MKWorld mugshot).png'],
+    ['Pauline', 'Pauline (MKWorld mugshot).png'], ['Baby Mario', 'Baby Mario (MKWorld mugshot).png', 'Bébé Mario'],
+    ['Baby Luigi', 'Baby Luigi (MKWorld mugshot).png', 'Bébé Luigi'], ['Baby Peach', 'Baby Peach (MKWorld mugshot).png', 'Bébé Peach'],
+    ['Baby Daisy', 'Baby Daisy (MKWorld mugshot).png', 'Bébé Daisy'], ['Toadette', 'Toadette (MKWorld mugshot).png'],
+    ['Baby Rosalina', 'Baby Rosalina (MKWorld mugshot).png', 'Bébé Harmonie'], ['Shy Guy', 'Shy Guy (MKWorld mugshot).png', 'Maskass'],
+    ['Nabbit', 'Nabbit (MKWorld mugshot).png', 'Carottin'], ['Piranha Plant', 'Piranha Plant (MKWorld mugshot).png', 'Plante Piranha'],
+    ['Hammer Bro', 'Hammer Bro (MKWorld mugshot).png', 'Frère Marto'], ['Monty Mole', 'Monty Mole (MKWorld mugshot).png', 'Topi Taupe'],
+    ['Goomba', 'Goomba (MKWorld mugshot).png'], ['Sidestepper', 'Sidestepper (MKWorld mugshot).png', 'Zarbipas'],
+    ['Cheep Cheep', 'Cheep Cheep (MKWorld mugshot).png'], ['Dry Bones', 'Dry Bones (MKWorld mugshot).png', 'Skelerex'],
+    ['Wiggler', 'Wiggler (MKWorld mugshot).png'], ['Pokey', 'Pokey (MKWorld mugshot).png'],
+    ['Cow', 'Cow (MKWorld mugshot).png', 'Vache'], ['Stingby', 'Stingby (MKWorld mugshot).png', 'Butitine'],
+    ['Snowman', 'Snowman (MKWorld mugshot).png', 'Bonhomme de neige'], ['Penguin', 'Penguin (MKWorld mugshot).png', 'Pingouin'],
+    ['Para-Biddybud', 'Para-Biddybud (MKWorld mugshot).png', 'Paracoccinelly'], ['Daisy', 'Daisy (MKWorld mugshot).png'],
+    ['Rosalina', 'Rosalina (MKWorld mugshot).png', 'Harmonie'], ['Lakitu', 'Lakitu (MKWorld mugshot).png'],
+    ['Bowser Jr.', 'Bowser Jr (MKWorld mugshot).png'], ['Birdo', 'Birdo (MKWorld mugshot).png'],
+    ['King Boo', 'King Boo (MKWorld mugshot).png', 'Roi Boo'], ['Donkey Kong', 'Donkey Kong (MKWorld mugshot).png'],
+    ['Spike', 'Spike (MKWorld mugshot).png'], ['Cataquack', 'Cataquack (MKWorld mugshot).png', 'Catacouac'],
+    ['Pianta', 'Pianta (MKWorld mugshot).png'], ['Rocky Wrench', 'Rocky Wrench (MKWorld mugshot).png', 'Torti Taupe'],
+    ['Conkdor', 'Conkdor (MKWorld mugshot).png', 'Pico Condor'], ['Peepa', 'Peepa (MKWorld mugshot).png', 'Paltrak'],
+    ['Swoop', 'Swoop (MKWorld mugshot).png', 'Swooper'], ['Fish Bone', 'Fish Bone (MKWorld mugshot).png', 'Ossec'],
+    ['Coin Coffer', 'Coin Coffer (MKWorld mugshot).png', 'Crapognon'], ['Dolphin', 'Dolphin (MKWorld mugshot).png', 'Dauphin'],
+    ["Chargin' Chuck", 'Chargin Chuck (MKWorld mugshot).png', 'Bill Dozer'],
+  ], 'mkworld'),
+  body: list('b', [
+    ['Standard Kart', 'MKWorld Kart Standard Kart.png', 'Kart standard'], ['Rally Kart', 'MKWorld Kart Rally Kart.png', 'Kart rallye'],
+    ['Plushbuggy', 'MKWorld Kart Plushbuggy.png', 'Rétro-ruban'], ['Baby Blooper', 'MKWorld Kart Baby Blooper.png', "P'tit Bloups"],
+    ['Zoom Buggy', 'MKWorld Kart Zoom Buggy.png', 'Cara-buggy'], ["Chargin' Truck", 'MKWorld Kart Chargin Truck.png', 'Buggy Dozer'],
+    ['Hot Rod', 'MKWorld Kart Hot Rod.png', 'Coupé fleur'], ['Ribbit Revster', 'MKWorld Kart Ribbit Revster.png', 'Turbo-rainette'],
+    ['Roadster Royale', 'MKWorld Kart Roadster Royale.png', 'Cabriolet royal'], ['B Dasher', 'MKWorld Kart B Dasher.png', 'Intrépide'],
+    ['Biddybuggy', 'MKWorld Kart Biddybuggy.png', 'Paracoccinelly'],
+    ['Bowser Bruiser', 'MKWorld Kart Bowser Bruiser.png', 'Buggy Bowser'],
+    ['Tiny Titan', 'MKWorld Kart Tiny Titan.png', 'Mini-monstre'], ['Reel Racer', 'MKWorld Kart Reel Racer.png', 'Festivalière'],
+    ['Bumble V', 'MKWorld Kart Bumble V.png', 'Butineuse'], ['Carpet Flyer', 'MKWorld Kart Carpet Flyer.png', 'Tapis filant'],
+    ['Cloud 9', 'MKWorld Kart Cloud 9.png', 'Kartocumulus'], ['Big Horn', 'MKWorld Kart Big Horn.png', 'Turbison'],
+    ["Li'l Dumpy", "MKWorld Kart Li'l Dumpy.png", 'Récréabenne'], ['Pipe Frame', 'MKWorld Kart Pipe Frame.png', 'Rétro'],
+    ['Billdozer', 'MKWorld Kart Billdozer.png', 'Bolide Bill'], ['Standard Bike', 'MKWorld Bike Standard Bike.png', 'Moto standard'],
+    ['Rally Bike', 'MKWorld Bike Rally Bike.png', 'Moto rallye'], ['Cute Scoot', 'MKWorld Bike Cute Scoot.png', 'Scooter pop'],
+    ['Mach Rocket', 'MKWorld Bike Mach Rocket.png', 'Supersonique'], ['Hyper Pipe', 'MKWorld Bike Hyper Pipe.png', 'Cyclotuyau'],
+    ['Tune Thumper', 'MKWorld Bike Tune Thumper.png', 'Moto-K7'], ['W-Twin Chopper', 'MKWorld Bike W-Twin Chopper.png', 'Chopper W'],
+    ['Fin Twin', 'MKWorld Bike Fin Twin.png', 'Koïnobolide'], ['R.O.B. H.O.G.', 'MKWorld Bike ROB HOG Famicom.png', 'Moto R.O.B.'],
+    ['Dolphin Dasher', 'MKWorld Bike Dolphin Dasher.png', 'Dauphine'], ['Loco Moto', 'MKWorld Bike Loco Moto.png', 'Cyclovapeur'],
+    ['Funky Dorrie', 'MKWorld Trike Funky Dorrie.png', 'Amphi-Dorrie'],
+    ['Junkyard Hog', 'MKWorld Trike Junkyard Hog.png', 'Explomotrice'],
+    ['Lobster Roller', 'MKWorld Trike Lobster Roller.png', "Langous'trike"],
+    ['Blastronaut III', 'MKWorld Trike Blastronaut III.png', 'Torpitrike'],
+    ['Mecha Trike', 'MKWorld Trike Mecha Trike.png', 'Automatrike'], ['Rallygator', 'MKWorld Trike Rallygator.png', 'Crocotrike'],
+    ['Dread Sled', 'MKWorld Mobile Dread Sled.png', 'Pyroglisseur'],
+    ['Stellar Sled', 'MKWorld Mobile Stellar Sled.png', 'Astroglisseur'],
+  ], 'mkworld'),
+};
+const OWN_PARTS = { mk7: PARTS_MK7, mkds: PARTS_MKDS, mkwii: PARTS_MKWII, mkworld: PARTS_MKWORLD }; // games with their own lists; the others use the ones of Deluxe
 // Icon used while a part of these games has none of its own: the same part in Mario Kart 8 Deluxe
 // (the Paraglider of Mario Kart 7 is another one, from Zelda)
 for (const [kind, parts] of Object.values(OWN_PARTS).flatMap(Object.entries)) {
@@ -298,7 +355,7 @@ const byId = Object.fromEntries(ALL.map((p) => [p.id, p]));
 // A known part, that this game has
 const inGame = (id, game) => Boolean(byId[id]) && (ownerOf[id] || null) === (OWN_PARTS[game] ? game : null) && !(game === 'mk8' && NOT_IN_MK8.has(id));
 const partsOf = (game) => Object.fromEntries(Object.entries(OWN_PARTS[game] || PARTS).map(([kind, list]) => [kind, list.filter((p) => inGame(p.id, game))]));
-// Kinds of parts of a full combo in a game: ['character', 'body', 'tires', 'glider'], or ['character', 'body'] (Mario Kart DS and Wii)
+// Kinds of parts of a full combo in a game: ['character', 'body', 'tires', 'glider'], or ['character', 'body'] (Mario Kart DS, Wii and World)
 const kindsOf = (game) => Object.keys(OWN_PARTS[game] || PARTS);
 // The same in words, for the error messages
 const comboText = (game) => (kindsOf(game).length === 4 ? 'character, body, tires and glider' : `character and ${GAME_BY_ID[game]?.bikes ? 'vehicle' : 'kart'}`);

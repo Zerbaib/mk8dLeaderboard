@@ -98,6 +98,18 @@ Same rules as the other games (separate times, shared accounts, profiles and bad
 - **Sizes**: a character only drives the 12 vehicles of its size (small, medium, large). The form only offers those, and a combo of two sizes is refused. A Mii can be of any size, so it can have any vehicle; its outfits A and B are one entry.
 - Images: `mkwii-<track>` in `public/img/tracks/` and `c-mkwii-<name>`, `b-mkwii-<name>` in `public/img/parts/`. Without them, same fallback as Mario Kart 7.
 
+### Mario Kart World (`/mkworld`, `/fr/mkworld`)
+
+Same rules as the other games (separate times, shared accounts, profiles and badges), with what is special to the Switch 2 game:
+
+- **48 tracks** (`CUPS_MKWORLD` in `src/game/tracks.js`): the 30 of its 8 cups, then the 18 its free updates added to the time trials, in two groups that are not cups: "SNES Tracks" (10, version 1.8.0) and "New Routes" (8, "Mario Bros. Circuit 2"..., version 1.9.0). The updates are free: no "DLC Pass" mark.
+- Crown City and Peach Stadium are each in two cups of the game but have one time trial: listed once, so the Shell and Special Cups have 3 tracks here.
+- **150cc only**, like its time trials: no class switch on its pages, a 200cc time is refused.
+- **Laps** (`LAPS_MKWORLD`): 3, but 5 on the SNES tracks, Koopa Troopa Beach, Koopa Troopa Beach 2 and Airship Fortress 2, 6 sections on DK Spaceport and 4 on Rainbow Road.
+- **A combo is a character and a vehicle** (50 characters, 40 vehicles: `PARTS_MKWORLD` in `src/game/parts.js`), with ids like `c-mkworld-mario`. Any character drives any vehicle. The outfits have the same stats: one entry per character.
+- French names are the ones of this version of the game when they changed ("Galion de Wario", `FR_MKWORLD`).
+- Images: `mkworld-<track>` in `public/img/tracks/` and `c-mkworld-<name>`, `b-mkworld-<name>` in `public/img/parts/`. Without them, the SNES tracks and Sky-High Sundae use the image of Deluxe when there is one, the others a placeholder.
+
 ### App on the home screen
 
 The site can be installed like an app: it opens full screen, with its own icon.

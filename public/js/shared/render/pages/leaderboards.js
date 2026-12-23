@@ -6,7 +6,7 @@ export default function leaderboardPages(ctx) {
     countryOptions, regionSelect, rank, playerLink, shareBtn, ordinal, comboCell, num, proofCell, empty,
     progressChart, shortDate, secs, ago, hasCombo, PART_KINDS, ONE_KART, VEHICLE, partIcon, partById, h, regionName, recordsPill,
     countryByCode, splitsLine, bestLapsOf, proofPlayer, proofHref, embedOf, splitsOf, splitsTable } = ctx;
-  const dlc = tr(GAME.dlc, GAME.dlcFr); // "Booster Course Pass", "DLC Pass" (none in Mario Kart 7, DS and Wii)
+  const dlc = tr(GAME.dlc, GAME.dlcFr); // "Booster Course Pass", "DLC Pass" (none in Mario Kart World, 7, DS and Wii)
   const HOST = (() => { try { return new URL(L.siteUrl).hostname; } catch { return ''; } })();
 
   function tracks(route, { records }) {

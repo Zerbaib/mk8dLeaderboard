@@ -124,6 +124,9 @@ a { color: inherit; }
   .topbar .btn-submit { padding: 8px 10px; }
   .nav-toggle, .account-link, .account-link.logged { width: 34px; height: 34px; }
 }
+/* "MKWorld" is the longest name: no seasonal emoji next to it on most phones, smaller on the narrowest ones */
+@media (max-width: 411px) { [data-theme] .brand[href$="/mkworld"] b::after { content: none; } }
+@media (max-width: 343px) { .brand[href$="/mkworld"] { font-size: 13px; } }
 .footer { padding: 32px 16px 40px; color: var(--muted); font-size: 13px; text-align: center; }
 .footer p { margin: 4px 0; }
 .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; margin-bottom: 14px; }

@@ -348,3 +348,83 @@ Run `npm run download-track-images` to download all of them automatically, or pu
 - `mkwii-ds-peach-gardens` — DS Peach Gardens
 - `mkwii-gcn-dk-mountain` — GCN DK Mountain
 - `mkwii-n64-bowsers-castle` — N64 Bowser's Castle
+
+## Mario Kart World
+
+### Mushroom Cup
+
+- `mkworld-mario-bros-circuit` — Mario Bros. Circuit
+- `mkworld-crown-city` — Crown City
+- `mkworld-whistlestop-summit` — Whistlestop Summit
+- `mkworld-dk-spaceport` — DK Spaceport
+
+### Flower Cup
+
+- `mkworld-desert-hills` — Desert Hills
+- `mkworld-shy-guy-bazaar` — Shy Guy Bazaar
+- `mkworld-wario-stadium` — Wario Stadium
+- `mkworld-airship-fortress` — Airship Fortress
+
+### Star Cup
+
+- `mkworld-dk-pass` — DK Pass
+- `mkworld-starview-peak` — Starview Peak
+- `mkworld-sky-high-sundae` — Sky-High Sundae
+- `mkworld-wario-shipyard` — Wario Shipyard
+
+### Shell Cup
+
+- `mkworld-koopa-troopa-beach` — Koopa Troopa Beach
+- `mkworld-faraway-oasis` — Faraway Oasis
+- `mkworld-peach-stadium` — Peach Stadium
+
+### Banana Cup
+
+- `mkworld-peach-beach` — Peach Beach
+- `mkworld-salty-salty-speedway` — Salty Salty Speedway
+- `mkworld-dino-dino-jungle` — Dino Dino Jungle
+- `mkworld-great-block-ruins` — Great ? Block Ruins
+
+### Leaf Cup
+
+- `mkworld-cheep-cheep-falls` — Cheep Cheep Falls
+- `mkworld-dandelion-depths` — Dandelion Depths
+- `mkworld-boo-cinema` — Boo Cinema
+- `mkworld-dry-bones-burnout` — Dry Bones Burnout
+
+### Lightning Cup
+
+- `mkworld-moo-moo-meadows` — Moo Moo Meadows
+- `mkworld-choco-mountain` — Choco Mountain
+- `mkworld-toads-factory` — Toad's Factory
+- `mkworld-bowsers-castle` — Bowser's Castle
+
+### Special Cup
+
+- `mkworld-acorn-heights` — Acorn Heights
+- `mkworld-mario-circuit` — Mario Circuit
+- `mkworld-rainbow-road` — Rainbow Road
+
+### SNES Tracks
+
+- `mkworld-snes-mario-circuit-1` — SNES Mario Circuit 1
+- `mkworld-snes-mario-circuit-2` — SNES Mario Circuit 2
+- `mkworld-snes-mario-circuit-3` — SNES Mario Circuit 3
+- `mkworld-snes-ghost-valley-1` — SNES Ghost Valley 1
+- `mkworld-snes-ghost-valley-2` — SNES Ghost Valley 2
+- `mkworld-snes-ghost-valley-3` — SNES Ghost Valley 3
+- `mkworld-snes-choco-island-1` — SNES Choco Island 1
+- `mkworld-snes-choco-island-2` — SNES Choco Island 2
+- `mkworld-snes-koopa-beach-1` — SNES Koopa Beach 1
+- `mkworld-snes-vanilla-lake-1` — SNES Vanilla Lake 1
+
+### New Routes
+
+- `mkworld-mario-bros-circuit-2` — Mario Bros. Circuit 2
+- `mkworld-desert-hills-2` — Desert Hills 2
+- `mkworld-shy-guy-bazaar-2` — Shy Guy Bazaar 2
+- `mkworld-wario-stadium-2` — Wario Stadium 2
+- `mkworld-airship-fortress-2` — Airship Fortress 2
+- `mkworld-dk-pass-2` — DK Pass 2
+- `mkworld-koopa-troopa-beach-2` — Koopa Troopa Beach 2
+- `mkworld-salty-salty-speedway-2` — Salty Salty Speedway 2
