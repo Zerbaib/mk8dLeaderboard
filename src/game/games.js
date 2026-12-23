@@ -6,6 +6,7 @@
 const GAMES = [
   { id: 'mkworld', name: 'Mario Kart World', short: 'MKWorld', tag: 'World', url: null },
   { id: 'mk8dx', name: 'Mario Kart 8 Deluxe', short: 'MK8DX', tag: '8DX', url: '/' },
+  { id: 'mk8', name: 'Mario Kart 8', short: 'MK8', tag: '8', url: null },
   { id: 'mk7', name: 'Mario Kart 7', short: 'MK7', tag: '7', url: null },
   { id: 'mkds', name: 'Mario Kart DS', short: 'MKDS', tag: 'DS', url: null },
   { id: 'mkwii', name: 'Mario Kart Wii', short: 'MKWii', tag: 'Wii', url: null },
