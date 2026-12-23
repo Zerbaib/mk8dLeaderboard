@@ -41,10 +41,10 @@ site. **Send the report now** on `/admin` posts it at once. `DISCORD_WEEKLY_REPO
 | Step | What happens |
 |---|---|
 | Submit | Time saved, **not** sent to moderators yet; the invite opens in a new tab |
-| `/verif` | 6-digit code by DM, valid 10 min |
+| `/verif` | 6-digit code in a reply only the player sees (by DM if they turned them on), valid 10 min |
 | Enter the code | The name is linked to the Discord account; the time goes to the review channel |
-| Review | DM to the player: approved (with rank) or rejected (with reason) |
-| Overtaken | DM to every top 10 player passed by an approved time |
+| Review | DM to the player: approved (with rank), or rejected (with reason, if turned on) |
+| Overtaken | DM (if turned on) to every top 10 player passed by an approved time |
 
 - One Discord account = one player name. Names imported from mkwrs.com are linked by a moderator with `/link`,
   unless MKCentral proves it is them ([details](accounts.md#world-record-holders-linked-by-mkcentral)).
@@ -52,11 +52,23 @@ site. **Send the report now** on `/admin` posts it at once. `DISCORD_WEEKLY_REPO
 - Unverified submissions are deleted after 24 h.
 - Logged-in players (see [Accounts](accounts.md#accounts-login-with-discord)) skip this step.
 
+### Private messages
+
+| Message | Sent |
+|---|---|
+| Time approved, winning code of a contest (and its copy to the admins), podium of a private leaderboard | Always |
+| `/verif` code, time waiting for review, time rejected, passed or tied in a top 10 | Only if the player turned them on (**off by default**) |
+
+Each player turns the optional ones on or off for themselves with `/dm` (table `dm_optin`). Turning them on sends a
+first message, so the player knows at once if their DMs are closed. In the code, optional messages go through
+`notify()` and the others through `dm()` (`src/discord/review.js`).
+
 ### Commands
 
 | Command | Default permission | Role |
 |---|---|---|
 | `/verif` | everyone | Get a verification code |
+| `/dm [mode]` | everyone | Turn the optional [private messages](#private-messages) of the bot on or off for yourself (off by default); without `mode`, shows the current setting |
 | `/profil [user] [player]` | everyone | Public card of a player (yourself by default): points, ranking, records, top 10 tracks, top 5 times by points (podium emojis), 150cc ⇄ 200cc button for 5 minutes, usable only by the author of the command |
 | `/link player user` | Manage Messages | Link a player name to a member |
 | `/sync-roles` | Manage Roles | Recompute the roles now |

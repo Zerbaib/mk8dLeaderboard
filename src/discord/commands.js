@@ -17,7 +17,11 @@ const canManageRoles = (interaction) => interaction.memberPermissions?.has(Permi
 
 const COMMANDS = [
   new SlashCommandBuilder().setName('verif')
-    .setDescription('Get a 6-digit code by DM to verify your time submission on the website'),
+    .setDescription('Get a 6-digit code to verify your time submission on the website'),
+  new SlashCommandBuilder().setName('dm')
+    .setDescription('Turn the optional private messages of the bot on or off (off by default)')
+    .addStringOption((o) => o.setName('mode').setDescription('On or off (empty: show your current setting)')
+      .addChoices({ name: 'On', value: 'on' }, { name: 'Off', value: 'off' })),
   new SlashCommandBuilder().setName('sync-roles')
     .setDescription('Moderators: update the leaderboard roles (WR, former WR, top 10, verified) now')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles),
@@ -76,12 +80,41 @@ async function handleCommand(interaction) {
       color: E.COLORS.info,
       description: `# \`${result.code}\`\nEnter it on the website within **${result.minutes} minutes** to confirm your submission. Never share this code.${note || ''}`,
     });
-    if (await dm(user.id, codeCard())) {
+    if (!store.wantsDm(user.id)) {
+      // Optional private messages off (default): the code in a reply only this user sees
+      await ephemeral(codeCard());
+    } else if (await dm(user.id, codeCard())) {
       await ephemeral('📩 I sent you a 6-digit code by DM. Enter it on the website.');
     } else {
       // DMs closed: show the code only to this user
       await ephemeral(codeCard("\n\n_(I couldn't DM you: your direct messages are closed for this server.)_"));
     }
+    return;
+  }
+
+  if (interaction.commandName === 'dm') {
+    const { user } = interaction;
+    const mode = interaction.options.getString('mode');
+    if (!mode) {
+      await ephemeral(store.wantsDm(user.id)
+        ? '🔔 Optional private messages are **on**. Use `/dm mode:Off` to stop them.'
+        : '🔕 Optional private messages are **off**. Use `/dm mode:On` to be told when a time is received or rejected, or when someone passes you.');
+      return;
+    }
+    store.setDm(user.id, mode === 'on');
+    if (mode === 'off') {
+      await ephemeral('🔕 Optional private messages are now **off**. You still get a DM when a time is approved, when you win a contest and when your private leaderboard ends.');
+      return;
+    }
+    // A first message, to know at once if the DMs of this user are closed
+    const sent = await dm(user.id, E.card({
+      title: '🔔 Optional private messages turned on',
+      color: E.COLORS.success,
+      description: "You'll also get a message here when your times are received or rejected, and when someone passes or ties you "
+        + `in the top ${store.TOP} of a track. \`/verif\` codes come here too.\n\nUse \`/dm mode:Off\` on the server to stop them.`,
+    }));
+    await ephemeral(sent ? '✅ Optional private messages are now **on**: I just sent you one.'
+      : '⚠️ Optional private messages are now **on**, but I can\'t write to you: allow direct messages from this server in its privacy settings.');
     return;
   }
 

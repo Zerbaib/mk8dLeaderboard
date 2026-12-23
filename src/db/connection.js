@@ -121,6 +121,11 @@ db.exec(`CREATE TABLE IF NOT EXISTS discord_perks (
   since      TEXT NOT NULL,
   PRIMARY KEY (discord_id, perk)
 )`);
+// Members who turned on the optional private messages of the bot (/dm): nobody by default
+db.exec(`CREATE TABLE IF NOT EXISTS dm_optin (
+  discord_id TEXT PRIMARY KEY,
+  since      TEXT NOT NULL DEFAULT (datetime('now'))
+)`);
 
 db.transaction(() => {
   db.prepare('DELETE FROM country_regions').run();

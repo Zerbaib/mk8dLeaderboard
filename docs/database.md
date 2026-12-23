@@ -14,6 +14,7 @@ SQLite, WAL mode. Tables are created and migrated at startup.
 | `verification_codes` | `/verif` codes |
 | `country_regions` | Country → region |
 | `manual_roles` | Roles given by hand (with `/manual-role` or on Discord); their badges show on the site |
+| `dm_optin` | Discord accounts that turned on the optional private messages of the bot (`/dm`) |
 | `kv` | Small settings (auto contest mode, last role sync, last update reported, last announcements and posts…) |
 | `admin_log` | Reviews (Discord buttons included) and changes made on the admin page: who, what, on which time / player |
 | `events`, `event_snapshots`, `event_winners`, `invite_joins` | Contests (`events.game`: the game they are played on) |

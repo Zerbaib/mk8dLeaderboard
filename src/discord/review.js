@@ -68,7 +68,8 @@ function buildButtons(sub, disabled = false) {
   );
 }
 
-// Sends a direct message to a player (always as an embed); returns false if their DMs are closed
+// Sends a direct message to a player (always as an embed); returns false if their DMs are closed.
+// Sent whatever the /dm setting: time approved, contest winning code, end of a private leaderboard. The others use notify().
 async function dm(discordId, content) {
   if (!bot.ready || !discordId) return false;
   try {
@@ -80,6 +81,11 @@ async function dm(discordId, content) {
   }
 }
 
+// Optional direct message (time received, rejected, passed or tied): only to the players who turned them on with /dm (off by default)
+async function notify(discordId, content) {
+  return store.wantsDm(discordId) ? dm(discordId, content) : false;
+}
+
 // Tells the top 10 players overtaken (or tied) by a new time
 function notifyOvertaken(sub, ranking) {
   const track = store.TRACK_BY_ID[sub.track_id];
@@ -88,7 +94,7 @@ function notifyOvertaken(sub, ranking) {
   const time = store.formatTime(sub.time_ms);
   const link = `${PUBLIC_URL}${trackPath(sub.track_id, sub.cc)}`;
   const thumbnail = E.trackImage(sub.track_id);
-  const send = (id, title, color, description) => dm(id, E.card({
+  const send = (id, title, color, description) => notify(id, E.card({
     title, color, description: `${description}\n\n[See the leaderboard](${link})`, url: link, thumbnail, timestamp: true,
   }));
   const blue = E.em('blueShell'); const red = E.em('redShell');
@@ -118,7 +124,7 @@ function notifyOvertaken(sub, ranking) {
 
 // Confirms to the player that their verified submission is waiting for a moderator
 function notifyPending(sub) {
-  return dm(sub.discord_id, E.card({
+  return notify(sub.discord_id, E.card({
     title: '⏳ Time waiting for review',
     color: E.COLORS.warn,
     description: `Your time on **${trackLabel(sub)}** is verified and waiting for a moderator.\nYou'll get a DM as soon as it's reviewed.`,
@@ -164,4 +170,4 @@ async function refreshMessage(interaction, sub) {
   await interaction.update({ embeds: [embed], components: [] });
 }
 
-module.exports = { dm, notifyOvertaken, trackLabel, canModerate, refreshMessage, buildEmbed, buildButtons, notifyPending, notifySubmission };
+module.exports = { dm, notify, notifyOvertaken, trackLabel, canModerate, refreshMessage, buildEmbed, buildButtons, notifyPending, notifySubmission };

@@ -6,7 +6,7 @@ const social = require('../integrations/social');
 const E = require('./embeds');
 const { trackPath } = require('../game/tracks');
 const { bot, CHANNEL_ID, PUBLIC_URL } = require('./bot');
-const { dm, notifyOvertaken, trackLabel, buildEmbed, buildButtons } = require('./review');
+const { dm, notify, notifyOvertaken, trackLabel, buildEmbed, buildButtons } = require('./review');
 const { syncMember } = require('./roles');
 
 // result of store.approveSubmission(): { sub, ranking, activity }
@@ -39,7 +39,7 @@ function afterApproval({ sub, ranking, activity }) {
 }
 
 function afterRejection(sub) {
-  dm(sub.discord_id, E.card({
+  notify(sub.discord_id, E.card({
     title: '❌ Time rejected',
     color: E.COLORS.error,
     description: `Your time on **${trackLabel(sub)}** was rejected.`,
