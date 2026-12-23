@@ -15,7 +15,7 @@ src/
     env.js              PORT and PUBLIC_URL from .env
     legal.js            Legal information shown on the site (.env)
     theme.js            Site colours read from public/css (for the generated images), seasonal themes
-  game/                 Mario Kart data: tracks (en + fr), combo parts, countries and regions, track image sources
+  game/                 Mario Kart data: tracks (en + fr), games of the game switch, combo parts, countries and regions, track image sources
   db/                   SQLite: connection (schema, migrations), time, submissions, leaderboards, activity, accounts,
                         roles, admin (stats), adminTools (admin page tools + admin log)
   routes/               Express routes: static files, leaderboards, images, contests, private leaderboards,
@@ -39,7 +39,7 @@ public/
   js/app/               Browser: main (start), nav, router, submit, account, share, cookies, admin (+ adminTools, adminGrowth: tabs; charts),
                         analytics (visitor statistics),
                         badges,
-                        time (time window), search, tables (sorting, filters)
+                        time (time window), search, games (game window), tables (sorting, filters)
   css/                  theme.css (colours), themes/ (seasonal), base, components, pages
   img/                  badges, logos, tracks and parts (the last two: not in git, see Images)
   favicon.png, logo.png, og-image.png

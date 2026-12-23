@@ -52,6 +52,11 @@ in purple), in the time window and in the moderators' Discord message.
 - **Filters**: text field above the tables (player, country, track), and on track pages "with a video / lap splits /
   combo".
 
+### Game switch
+
+The game button next to the logo (in the menu on phones) opens a window with the Mario Kart games. The list is
+`src/game/games.js`: a game with `url: null` is shown as "Coming soon"; give it the address of its leaderboard to open it.
+
 ### Combos (`/combos`)
 
 Most used full combos (times, share, players, records, average points) and parts (characters, bodies, tires,

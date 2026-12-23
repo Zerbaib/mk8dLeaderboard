@@ -47,6 +47,16 @@ for (const lang of ['', '/fr']) {
   }
 }
 
+for (const [path, label] of [['/', 'Change game'], ['/fr', 'Changer de jeu']]) {
+  test(`GET ${path} has the game switch and its list of games`, async () => {
+    const html = await (await get(path)).text();
+    assert.equal(html.match(/<button[^>]*data-games[^>]*>/g).length, 2); // top bar + phone menu
+    assert.ok(html.includes(`aria-label="${label} (Mario Kart 8 Deluxe)"`));
+    const meta = JSON.parse(html.match(/<script id="site-meta"[^>]*>(.*?)<\/script>/s)[1]);
+    assert.ok(meta.games.some((g) => g.id === meta.game && g.url));
+  });
+}
+
 test('the track page shows the approved time', async () => {
   const html = await (await get(`/track/${TRACK}/150cc`)).text();
   assert.match(html, /Alice/);

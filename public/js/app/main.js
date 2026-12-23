@@ -9,6 +9,7 @@ import { showCookieBanner } from './cookies.js';
 import './badges.js'; // badge bubbles
 import './search.js'; // search window
 import './time.js'; // time window
+import './games.js'; // game window
 import { pageview } from './analytics.js'; // visitor statistics (no cookie)
 // The admin page is only for the admins: its code (admin, adminTools, adminGrowth, charts) is loaded when it is opened
 const viewAdmin = () => import('./admin.js').then((m) => m.viewAdmin());

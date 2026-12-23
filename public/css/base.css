@@ -46,11 +46,14 @@ a { color: inherit; }
 .account-link:hover, .account-link.active { color: var(--text); background: var(--card); }
 .account-link.logged { color: var(--text); padding: 4px 12px 4px 4px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 .account-link img { width: 28px; height: 28px; border-radius: 50%; flex: none; }
-.account-ico, .nav-lang { display: none; }
+.account-ico, .nav-lang, .nav-game { display: none; }
 .lang-link { margin-left: auto; text-decoration: none; font-weight: 700; font-size: 13px; letter-spacing: .04em; color: var(--muted);
   padding: 5px 9px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); }
 .lang-link:hover { color: var(--text); background: var(--card); }
 .lang-link + .account-link { margin-left: 0; }
+.game-btn { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; cursor: pointer; white-space: nowrap;
+  font: 700 13px var(--font); letter-spacing: .04em; color: var(--muted); padding: 5px 9px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.game-btn:hover { color: var(--text); background: var(--card); }
 .btn-submit .short { display: none; }
 /* Menu button (three bars), only on phones and tablets */
 .nav-toggle { display: none; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; cursor: pointer;
@@ -61,6 +64,13 @@ a { color: inherit; }
 .nav-toggle[aria-expanded="true"] span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
 .nav-toggle[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
 .nav-toggle[aria-expanded="true"] span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+/* Links on one line: tight enough for the longest case (French, admin link, long player name) */
+@media (min-width: 1341px) {
+  .topbar { gap: 10px; }
+  .nav { gap: 2px; }
+  .nav a { padding: 8px 9px; }
+  .account-link { max-width: 138px; }
+}
 /* Up to 1340px the links don't fit on one line (French + admin): they go into the menu */
 @media (max-width: 1340px) {
   .topbar { gap: 10px; }
@@ -81,6 +91,11 @@ a { color: inherit; }
   .topbar .btn-submit { margin-left: 0; padding: 8px 14px; }
   .account-link { padding: 6px 10px; }
   .account-link span { max-width: 90px; }
+}
+/* Not enough room for the game button: it moves into the menu */
+@media (max-width: 700px) {
+  .game-btn { display: none; }
+  .nav .nav-game { display: block; padding: 12px 14px; border: 0; background: none; text-align: left; cursor: pointer; font: 600 15px/1.5 var(--font); color: var(--muted); }
 }
 /* Phones: the account is a round icon (avatar, or a person), the language switch moves into the menu */
 @media (max-width: 560px) {

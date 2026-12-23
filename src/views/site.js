@@ -5,10 +5,12 @@ const PARTS = require('../game/parts');
 const LEGAL = require('../config/legal');
 const createPages = require('./pages');
 const { TRACKS, CUPS, CUPS_FR } = require('../game/tracks');
+const { GAMES, CURRENT } = require('../game/games');
 const { COUNTRIES, REGIONS } = require('../game/countries');
 
 // ---------- Metadata ----------
 const META = { tracks: TRACKS.map((t) => ({ ...t })), cups: CUPS, cupsFr: CUPS_FR, countries: COUNTRIES, regions: REGIONS, legal: LEGAL,
+  games: GAMES, game: CURRENT.id,
   parts: Object.fromEntries(Object.entries(PARTS.PARTS).map(([k, list]) => [k, list.map(({ id, name, nameFr }) => ({ id, name, nameFr }))])) };
 // Track images (public/img/tracks): scanned at start and every 2 minutes, so new images appear without a restart
 const scanTrackImages = () => {
