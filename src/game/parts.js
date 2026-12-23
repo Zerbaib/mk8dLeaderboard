@@ -1,6 +1,6 @@
 // Combo parts of Mario Kart 8 Deluxe, and which of them Mario Kart 8 (Wii U) has (NOT_IN_MK8) (time trials: colour variants of a character share the same stats, so only one entry each).
 // file = image name on the Super Mario Wiki (mariowiki.com), used by scripts/assets/download-part-images.js. Images © Nintendo.
-// Mario Kart 7 has its own lists (other parts, icons and French names): ids like c-mk7-mario.
+// Mario Kart 7 and Mario Kart DS have their own lists (other parts, icons and French names): ids like c-mk7-mario.
 const list = (kind, rows, game = '') => rows.map(([name, file, nameFr]) => ({
   id: `${kind}-${game ? `${game}-` : ''}${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`, name, file, ...(nameFr ? { nameFr } : {}),
 }));
@@ -207,9 +207,42 @@ const PARTS_MK7 = {
     ['Swooper', 'MK7Swooper.png'], ['Beast Glider', 'MK7Beast Glider.png', 'Aile bestiale'], ['Gold Glider', 'MK7Gold Glider.png', 'Or'],
   ], 'mk7'),
 };
-// Icon used while a part of Mario Kart 7 has none of its own: the same part in Mario Kart 8 Deluxe
-// (its Paraglider is another one, from Zelda)
-for (const [kind, parts] of Object.entries(PARTS_MK7)) {
+// Mario Kart DS: a kart is one piece, without tires nor glider to choose. Every character can drive the 36 karts once
+// they are unlocked (listed here by owner). Shy Guy is left out: multiplayer only (DS Download Play), no time trials.
+const PARTS_MKDS = {
+  character: list('c', [
+    ['Mario', 'Mario MKDS record icon.png'], ['Luigi', 'Luigi MKDS record icon.png'],
+    ['Peach', 'Peach MKDS record icon.png'], ['Yoshi', 'Yoshi MKDS record icon.png'],
+    ['Toad', 'Toad MKDS record icon.png'], ['Donkey Kong', 'DK MKDS record icon.png'],
+    ['Wario', 'Wario MKDS record icon.png'], ['Bowser', 'Bowser MKDS record icon.png'],
+    ['Daisy', 'Daisy MKDS record icon.png'], ['Dry Bones', 'Dry Bones MKDS record icon.png', 'Skelerex'],
+    ['Waluigi', 'Waluigi MKDS record icon.png'], ['R.O.B.', 'ROB MKDS record icon.png'],
+  ], 'mkds'),
+  body: list('b', [
+    ['Standard MR', 'MKDS Standard Kart MR Model.png', 'MR Standard'], ['B Dasher', 'MKDS B Dasher Model.png', 'Intrépide'],
+    ['Shooting Star', 'MKDS Shooting Star Model.png', 'Étoile Filante'], ['Standard LG', 'MKDS Standard Kart LG Model.png', 'LG Standard'],
+    ['Poltergust 4000', 'MKDS Poltergust 4000 Model.png', 'Ectoblast 4000'], ['Streamliner', 'MKDS Streamliner Model.png', 'Bolide'],
+    ['Standard PC', 'MKDS Standard Kart PC Model.png', 'PC Standard'], ['Royale', 'MKDS Royale Model.png'],
+    ['Light Tripper', 'MKDS Light Tripper Model.png', 'Élégante'], ['Standard YS', 'MKDS Standard Kart YS Model.png', 'YS Standard'],
+    ['Egg 1', 'MKDS Egg 1 Model.png', 'Œuf 1'], ['Cucumber', 'MKDS Cucumber Model.png', 'Végétale'],
+    ['Standard TD', 'MKDS Standard Kart TD Model.png', 'TD Standard'], ['Mushmellow', 'MKDS Mushmellow Model.png', 'Champmignon'],
+    ['4-Wheel Cradle', 'MKDS 4-Wheel Cradle Model.png', '4 x 4'], ['Standard DK', 'MKDS Standard Kart DK Model.png', 'DK Standard'],
+    ['Rambi Rider', 'MKDS Rambi Rider Model.png', 'Rambi mobile'], ['Wildlife', 'MKDS Wildlife Model.png', 'Explorateur'],
+    ['Standard WR', 'MKDS Standard Kart WR Model.png', 'WR Standard'], ['Brute', 'MKDS Brute Model.png'],
+    ['Dragonfly', 'MKDS Dragonfly Model.png', 'Dragonito'], ['Standard BW', 'MKDS Standard Kart BW Model.png', 'BW Standard'],
+    ['Tyrant', 'MKDS Tyrant Model.png', 'Tyran'], ['Hurricane', 'MKDS Hurricane Model.png', 'Ouragan'],
+    ['Standard DS', 'MKDS Standard Kart DS Model.png', 'DS Standard'], ['Power Flower', 'MKDS Power Flower Model.png', 'Hippy'],
+    ['Light Dancer', 'MKDS Light Dancer Model.png', 'Discomobile'], ['Standard DB', 'MKDS Standard Kart DB Model.png', 'SR Standard'],
+    ['Banisher', 'MKDS Banisher Model.png', 'Outre Trombe'], ['Dry Bomber', 'MKDS Dry Bomber Model.png', 'Tank'],
+    ['Standard WL', 'MKDS Standard Kart WL Model.png', 'WL Standard'], ['Gold Mantis', 'MKDS Gold Mantis Model.png', 'Mante Pelleteuse'],
+    ['Zipper', 'MKDS Zipper Model.png', 'Chopper'], ['Standard RB', 'MKDS Standard Kart RB Model.png', 'RB Standard'],
+    ['ROB-BLS', 'MKDS ROB-BLS Model.png', 'R.O.B. Mobile'], ['ROB-LGS', 'MKDS ROB-LGS Model.png', 'Mecha R.O.B.'],
+  ], 'mkds'),
+};
+const OWN_PARTS = { mk7: PARTS_MK7, mkds: PARTS_MKDS }; // games with their own lists; the others use the ones of Deluxe
+// Icon used while a part of these games has none of its own: the same part in Mario Kart 8 Deluxe
+// (the Paraglider of Mario Kart 7 is another one, from Zelda)
+for (const [kind, parts] of Object.values(OWN_PARTS).flatMap(Object.entries)) {
   for (const p of parts) {
     p.nameFr ||= p.name;
     const same = PARTS[kind].find((x) => x.name === p.name);
@@ -217,11 +250,14 @@ for (const [kind, parts] of Object.entries(PARTS_MK7)) {
   }
 }
 
-const OWN_PARTS = { mk7: PARTS_MK7 }; // games with their own lists; the others use the ones of Deluxe
 const ALL = [PARTS, ...Object.values(OWN_PARTS)].flatMap((parts) => Object.values(parts).flat());
 const ownerOf = Object.fromEntries(Object.entries(OWN_PARTS).flatMap(([game, parts]) => Object.values(parts).flat().map((p) => [p.id, game])));
 const byId = Object.fromEntries(ALL.map((p) => [p.id, p]));
 // A known part, that this game has
 const inGame = (id, game) => Boolean(byId[id]) && (ownerOf[id] || null) === (OWN_PARTS[game] ? game : null) && !(game === 'mk8' && NOT_IN_MK8.has(id));
 const partsOf = (game) => Object.fromEntries(Object.entries(OWN_PARTS[game] || PARTS).map(([kind, list]) => [kind, list.filter((p) => inGame(p.id, game))]));
-module.exports = { PARTS, OWN_PARTS, ALL, byId, inGame, partsOf };
+// Kinds of parts of a full combo in a game: ['character', 'body', 'tires', 'glider'], or ['character', 'body'] (Mario Kart DS)
+const kindsOf = (game) => Object.keys(OWN_PARTS[game] || PARTS);
+// The same in words, for the error messages
+const comboText = (game) => (kindsOf(game).length === 4 ? 'character, body, tires and glider' : 'character and kart');
+module.exports = { PARTS, OWN_PARTS, ALL, byId, inGame, partsOf, kindsOf, comboText };

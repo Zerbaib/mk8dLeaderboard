@@ -17,7 +17,7 @@ export default function legalPages(ctx) {
 
   const terms = () => legalPage('Terms of Use', `Terms of Use of ${SITE}, the Mario Kart 8 Deluxe time trial leaderboard.`, '/terms', `
   <h2>1. Purpose</h2>
-  <p>These Terms of Use govern access to and use of <b>${esc(L.siteName)}</b> (${esc(L.siteUrl)}), a free, unofficial, community-run leaderboard for Mario Kart 8 Deluxe, Mario Kart 8 (Wii U) and Mario Kart 7 (Nintendo 3DS) time trials (the "Site"), published by ${v(L.owner)} (the "Publisher").</p>
+  <p>These Terms of Use govern access to and use of <b>${esc(L.siteName)}</b> (${esc(L.siteUrl)}), a free, unofficial, community-run leaderboard for Mario Kart 8 Deluxe, Mario Kart 8 (Wii U), Mario Kart 7 (Nintendo 3DS) and Mario Kart DS (Nintendo DS) time trials (the "Site"), published by ${v(L.owner)} (the "Publisher").</p>
   <h2>2. Acceptance</h2>
   <p>By browsing the Site you agree to these Terms. Submitting a time requires you to explicitly accept them together with the <a href="/privacy">Privacy Policy</a>. If you do not agree, please do not use the Site.</p>
   <h2>3. Access to the Site</h2>
@@ -26,7 +26,7 @@ export default function legalPages(ctx) {
   <h2>4. Submitting times</h2>
   <p>When you submit a time, you confirm that:</p>
   <ul>
-    <li>the time was set by you, personally, on an unmodified copy of the game, on its original console: Mario Kart 8 Deluxe on a Nintendo Switch console, Mario Kart 8 on a Wii U console, Mario Kart 7 on a console of the Nintendo 3DS family;</li>
+    <li>the time was set by you, personally, on an unmodified copy of the game, on its original console: Mario Kart 8 Deluxe on a Nintendo Switch console, Mario Kart 8 on a Wii U console, Mario Kart 7 on a console of the Nintendo 3DS family, Mario Kart DS on a console of the Nintendo DS or 3DS family;</li>
     <li>no cheat, hacked save, modified game file, emulator speed-up, macro or any other unfair tool was used;</li>
     <li>the proof you provide is genuine, unedited and shows the submitted time;</li>
     <li>you have the right to share the proof (e.g. you made the video or screenshot yourself) and it does not infringe anyone else's rights.</li>
@@ -47,7 +47,7 @@ export default function legalPages(ctx) {
   </ul>
   <p>Any breach may lead to the removal of your times and a ban from submitting.</p>
   <h2>8. Intellectual property</h2>
-  <p>Mario Kart, Nintendo Switch, Wii U, Nintendo 3DS and the names of tracks and cups are trademarks of Nintendo. The Site is a fan project, is not affiliated with, endorsed or sponsored by Nintendo${L.trackImages || L.partImages
+  <p>Mario Kart, Nintendo Switch, Wii U, Nintendo 3DS, Nintendo DS and the names of tracks and cups are trademarks of Nintendo. The Site is a fan project, is not affiliated with, endorsed or sponsored by Nintendo${L.trackImages || L.partImages
   ? '. Track preview images and combo icons (characters, vehicle parts) come from Mario Kart 8 Deluxe, © Nintendo, and are shown only to help identify the tracks and combos; they will be removed on request of the rights holder'
   : ', and does not use any game assets'}. All other elements of the Site (design, code, texts) belong to the Publisher, unless stated otherwise.</p>
   <h2>9. Liability</h2>
@@ -138,13 +138,13 @@ export default function legalPages(ctx) {
   <h2>Hosting</h2>
   <p><b>${v(L.hostName)}</b><br>${v(L.hostAddress)}</p>
   <h2>Nature of the site</h2>
-  <p>${esc(L.siteName)} is a free, non-commercial, fan-made community leaderboard. It is not affiliated with, endorsed or sponsored by Nintendo. Mario Kart, Nintendo Switch, Wii U and Nintendo 3DS are trademarks of Nintendo. Track and cup names${L.trackImages || L.partImages ? ', the track preview screenshots and the combo icons (© Nintendo),' : ''} are used only to identify the leaderboards and combos.</p>
+  <p>${esc(L.siteName)} is a free, non-commercial, fan-made community leaderboard. It is not affiliated with, endorsed or sponsored by Nintendo. Mario Kart, Nintendo Switch, Wii U, Nintendo 3DS and Nintendo DS are trademarks of Nintendo. Track and cup names${L.trackImages || L.partImages ? ', the track preview screenshots and the combo icons (© Nintendo),' : ''} are used only to identify the leaderboards and combos.</p>
   <h2>User content</h2>
   <p>Times and proofs are submitted by players and reviewed by volunteer moderators before publication. To report content that you believe is unlawful or infringes your rights, contact ${mail(L.contactEmail)} with the link to the page concerned and the reason for your request; it will be handled promptly.</p>
   <h2>Credits</h2>
   <p>World record data: <a href="https://mkwrs.com/mk8dx/" target="_blank" rel="noopener">mkwrs.com</a>.</p>${L.trackImages ? `
-  <p>Track images: in-game course icons of Mario Kart 8 Deluxe and screenshots of Mario Kart 7, © Nintendo, obtained from the <a href="https://www.mariowiki.com" target="_blank" rel="noopener">Super Mario Wiki</a>.</p>` : ''}${L.partImages ? `
-  <p>Combo icons (characters, bodies, tires, gliders): Mario Kart 8 Deluxe and Mario Kart 7 artwork, © Nintendo, obtained from the <a href="https://www.mariowiki.com" target="_blank" rel="noopener">Super Mario Wiki</a>.</p>` : ''}
+  <p>Track images: in-game course icons of Mario Kart 8 Deluxe and screenshots of Mario Kart 7 and Mario Kart DS, © Nintendo, obtained from the <a href="https://www.mariowiki.com" target="_blank" rel="noopener">Super Mario Wiki</a>.</p>` : ''}${L.partImages ? `
+  <p>Combo icons (characters, bodies, tires, gliders): Mario Kart 8 Deluxe, Mario Kart 7 and Mario Kart DS artwork, © Nintendo, obtained from the <a href="https://www.mariowiki.com" target="_blank" rel="noopener">Super Mario Wiki</a>.</p>` : ''}
   <p>Flags: <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noopener">flag-icons</a> (MIT licence). Fonts: Inter and Russo One (SIL Open Font License).</p>
   <p>See also the <a href="/terms">Terms of Use</a> and the <a href="/privacy">Privacy Policy</a>.</p>`, 'Mentions légales');
   const pointsEn = () => legalPage('How points work', `How the ${GAME.name} leaderboard points are calculated: 1,000 points for a record, proportional to the record time otherwise.`, '/points', `

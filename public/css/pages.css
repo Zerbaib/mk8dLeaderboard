@@ -306,6 +306,8 @@ table.admin-rows tbody tr:hover td, table.admin-rows tbody tr:focus-visible td {
 .part-grid .tp-empty { grid-column: 1 / -1; }
 .combo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
 @media (max-width: 720px) { .combo-grid { grid-template-columns: repeat(2, 1fr); } }
+/* Mario Kart DS: character and kart only */
+.combo-pickers:has(> :nth-child(2):last-child), .combo-grid:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, 1fr); }
 .combo-stat { display: flex; gap: 10px; align-items: center; padding: 12px; }
 .combo-stat > span { display: flex; flex-direction: column; min-width: 0; }
 .combo-pickers .part-picker:nth-child(even) .tp-panel { left: auto; right: 0; }

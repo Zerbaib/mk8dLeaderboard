@@ -232,3 +232,61 @@ Run `npm run download-track-images` to download all of them automatically, or pu
 - `mk7-gcn-dino-dino-jungle` — GCN Dino Dino Jungle
 - `mk7-ds-airship-fortress` — DS Airship Fortress
 - `mk7-snes-rainbow-road` — SNES Rainbow Road
+
+## Mario Kart DS
+
+### Mushroom Cup
+
+- `mkds-figure-8-circuit` — Figure-8 Circuit
+- `mkds-yoshi-falls` — Yoshi Falls
+- `mkds-cheep-cheep-beach` — Cheep Cheep Beach
+- `mkds-luigis-mansion` — Luigi's Mansion
+
+### Flower Cup
+
+- `mkds-desert-hills` — Desert Hills
+- `mkds-delfino-square` — Delfino Square
+- `mkds-waluigi-pinball` — Waluigi Pinball
+- `mkds-shroom-ridge` — Shroom Ridge
+
+### Star Cup
+
+- `mkds-dk-pass` — DK Pass
+- `mkds-tick-tock-clock` — Tick-Tock Clock
+- `mkds-mario-circuit` — Mario Circuit
+- `mkds-airship-fortress` — Airship Fortress
+
+### Special Cup
+
+- `mkds-wario-stadium` — Wario Stadium
+- `mkds-peach-gardens` — Peach Gardens
+- `mkds-bowser-castle` — Bowser Castle
+- `mkds-rainbow-road` — Rainbow Road
+
+### Shell Cup
+
+- `mkds-snes-mario-circuit-1` — SNES Mario Circuit 1
+- `mkds-n64-moo-moo-farm` — N64 Moo Moo Farm
+- `mkds-gba-peach-circuit` — GBA Peach Circuit
+- `mkds-gcn-luigi-circuit` — GCN Luigi Circuit
+
+### Banana Cup
+
+- `mkds-snes-donut-plains-1` — SNES Donut Plains 1
+- `mkds-n64-frappe-snowland` — N64 Frappe Snowland
+- `mkds-gba-bowser-castle-2` — GBA Bowser Castle 2
+- `mkds-gcn-baby-park` — GCN Baby Park
+
+### Leaf Cup
+
+- `mkds-snes-koopa-beach-2` — SNES Koopa Beach 2
+- `mkds-n64-choco-mountain` — N64 Choco Mountain
+- `mkds-gba-luigi-circuit` — GBA Luigi Circuit
+- `mkds-gcn-mushroom-bridge` — GCN Mushroom Bridge
+
+### Lightning Cup
+
+- `mkds-snes-choco-island-2` — SNES Choco Island 2
+- `mkds-n64-banshee-boardwalk` — N64 Banshee Boardwalk
+- `mkds-gba-sky-garden` — GBA Sky Garden
+- `mkds-gcn-yoshi-circuit` — GCN Yoshi Circuit

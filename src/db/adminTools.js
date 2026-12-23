@@ -102,10 +102,10 @@ function editSub(id, body, admin) {
   }
   Object.assign(next, combo);
   const parts = ['character', 'body', 'tires', 'glider'].map((f) => (f in next ? next[f] : s[f]));
-  if (parts.some(Boolean) && !parts.every(Boolean)) return { error: 'Choose the full combo (character, body, tires and glider), or none.' };
   const trackId = next.track_id || s.track_id;
   const missing = parts.find((id) => id && !PARTS.inGame(id, gameOfTrack(trackId)));
   if (missing) return { error: `${PARTS.byId[missing]?.name || missing} is not in ${GAME_BY_ID[gameOfTrack(trackId)].name}.` };
+  if (parts.some(Boolean) && parts.filter(Boolean).length < PARTS.kindsOf(gameOfTrack(trackId)).length) return { error: `Choose the full combo (${PARTS.comboText(gameOfTrack(trackId))}), or none.` };
   const ccs = ccsOfTrack(trackId);
   if (!ccs.includes(next.cc || s.cc)) return { error: `The class is ${ccs.map((c) => `${c}cc`).join(' or ')}.` };
   const timeMs = next.time_ms || s.time_ms;

@@ -73,8 +73,12 @@ export function createContext(meta, lang = 'en') {
   const trackImage = (t, cls = 'track-img') => (t.image
     ? `<span class="${cls}"><img src="${esc(t.image)}" alt="" loading="lazy" decoding="async"></span>`
     : `<span class="${cls} track-ph" style="--c:${cupColor(t)}" aria-hidden="true"><b>${esc(initials(t.name))}</b></span>`);
-  // ---------- Combos (character, body, tires, glider) ----------
-  const PART_KINDS = [['character', tr('Character', 'Personnage')], ['body', tr('Body', 'Carrosserie')], ['tires', tr('Tires', 'Roues')], ['glider', tr('Glider', 'Aile')]];
+  // ---------- Combos (character, body, tires, glider; character and kart in Mario Kart DS) ----------
+  const ONE_KART = !meta.parts.tires; // karts in one piece
+  const PART_KINDS = [['character', tr('Character', 'Personnage')], ['body', ONE_KART ? 'Kart' : tr('Body', 'Carrosserie')], ['tires', tr('Tires', 'Roues')], ['glider', tr('Glider', 'Aile')]]
+    .filter(([k]) => meta.parts[k]);
+  // The parts of a full combo, for the texts
+  const comboText = ONE_KART ? tr('character and kart', 'personnage et kart') : tr('character, body, tires and glider', 'personnage, carrosserie, roues et aile');
   // Combo parts with their names in the page's language; the search accepts both languages
   const PARTS = Object.fromEntries(Object.entries(meta.parts || {}).map(([k, list]) => [k, list.map((p) => ({
     ...p, name: fr ? p.nameFr || p.name : p.name, search: `${p.name} ${p.nameFr || ''}`.toLowerCase(),
@@ -253,7 +257,7 @@ export function createContext(meta, lang = 'en') {
 
   return { GAMES: meta.games.filter((g) => g.url), GAME, N_TRACKS, CCS, ccList, trackRange, urlInGame, LP, lang, fr, tr, LOCALE, P, h, url, num, ordinal, longDate, plural, L, countryByCode, TRACKS, CUPS, trackById,
     trackName, searchName, regionById, frNames, countryName, REGION_FR, regionName, flag, rank, playerLink, proofHref,
-    SHARE_ICON, shareBtn, proofCell, cupColor, initials, trackImage, PART_KINDS, PARTS, partById, partIcon, hasCombo,
+    SHARE_ICON, shareBtn, proofCell, cupColor, initials, trackImage, PART_KINDS, ONE_KART, comboText, PARTS, partById, partIcon, hasCombo,
     comboCell, recordsPill, empty, sqlDate, shortDate, shortDateTime, secs, ago, agoText, fullDate, progressChart, ccToggle, sortedCountries,
     countryOptions, regionSelect, parseRoute, privateCode, parseParts, canonicalPath, fromLegacyHash, SITE, suffix,
     crumb };

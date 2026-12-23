@@ -1,5 +1,5 @@
 // The tracks of each game: Mario Kart 8 Deluxe (96: base game + Booster Course Pass), Mario Kart 8 on Wii U
-// (the 48 of the first 12 cups: base game + its two DLC packs) and Mario Kart 7 (32, its own cups).
+// (the 48 of the first 12 cups: base game + its two DLC packs), Mario Kart 7 and Mario Kart DS (32 each, their own cups).
 const { OPEN_GAMES, GAME_BY_ID, DEFAULT_GAME, ccsOf, gamePath } = require('./games');
 
 const CUPS = [
@@ -39,6 +39,18 @@ const CUPS_MK7 = [
   ['Banana Cup', ['N64 Koopa Beach', 'SNES Mario Circuit 2', 'Wii Coconut Mall', 'DS Waluigi Pinball']],
   ['Leaf Cup', ['N64 Kalimari Desert', 'DS DK Pass', 'GCN Daisy Cruiser', 'Wii Maple Treeway']],
   ['Lightning Cup', ['Wii Koopa Cape', 'GCN Dino Dino Jungle', 'DS Airship Fortress', 'SNES Rainbow Road']],
+];
+
+// Mario Kart DS: its new tracks have no console before their name either ("DS ..." in the later games)
+const CUPS_MKDS = [
+  ['Mushroom Cup', ['Figure-8 Circuit', 'Yoshi Falls', 'Cheep Cheep Beach', "Luigi's Mansion"]],
+  ['Flower Cup', ['Desert Hills', 'Delfino Square', 'Waluigi Pinball', 'Shroom Ridge']],
+  ['Star Cup', ['DK Pass', 'Tick-Tock Clock', 'Mario Circuit', 'Airship Fortress']],
+  ['Special Cup', ['Wario Stadium', 'Peach Gardens', 'Bowser Castle', 'Rainbow Road']],
+  ['Shell Cup', ['SNES Mario Circuit 1', 'N64 Moo Moo Farm', 'GBA Peach Circuit', 'GCN Luigi Circuit']],
+  ['Banana Cup', ['SNES Donut Plains 1', 'N64 Frappe Snowland', 'GBA Bowser Castle 2', 'GCN Baby Park']],
+  ['Leaf Cup', ['SNES Koopa Beach 2', 'N64 Choco Mountain', 'GBA Luigi Circuit', 'GCN Mushroom Bridge']],
+  ['Lightning Cup', ['SNES Choco Island 2', 'N64 Banshee Boardwalk', 'GBA Sky Garden', 'GCN Yoshi Circuit']],
 ];
 
 // French names, as shown in the French version of the game (source: Super Mario Wiki, "names in other languages")
@@ -185,6 +197,33 @@ const FR = {
   "DS DK Pass": "DS Alpes DK",
   "GCN Dino Dino Jungle": "GCN Jungle Dino Dino",
   "DS Airship Fortress": "DS Bateau volant",
+  // Mario Kart DS
+  "Figure-8 Circuit": "Circuit en 8",
+  "Yoshi Falls": "Cascades Yoshi",
+  "Cheep Cheep Beach": "Plage Cheep Cheep",
+  "Luigi's Mansion": "Manoir de Luigi",
+  "Desert Hills": "Désert du Soleil",
+  "Delfino Square": "Quartier Delfino",
+  "Waluigi Pinball": "Flipper Waluigi",
+  "Shroom Ridge": "Corniche Champignon",
+  "DK Pass": "Alpes DK",
+  "Tick-Tock Clock": "Horloge Tic-Tac",
+  "Airship Fortress": "Bateau volant",
+  "Wario Stadium": "Stade Wario",
+  "Peach Gardens": "Jardin Peach",
+  "Bowser Castle": "Château de Bowser",
+  "SNES Mario Circuit 1": "SNES Circuit Mario 1",
+  "N64 Moo Moo Farm": "N64 Ferme Meuh Meuh",
+  "GBA Peach Circuit": "GBA Circuit Peach",
+  "GCN Luigi Circuit": "GCN Circuit Luigi",
+  "SNES Donut Plains 1": "SNES Plaine Donut 1",
+  "N64 Frappe Snowland": "N64 Route Glagla",
+  "GBA Bowser Castle 2": "GBA Château de Bowser 2",
+  "SNES Koopa Beach 2": "SNES Plage Koopa 2",
+  "GBA Luigi Circuit": "GBA Circuit Luigi",
+  "GCN Mushroom Bridge": "GCN Pont Champignon",
+  "SNES Choco Island 2": "SNES Île Choco 2",
+  "N64 Banshee Boardwalk": "N64 Ponton Lugubre",
 };
 
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -193,20 +232,23 @@ const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 // Cups of each game, and the first one that is not in the base game
 const GAME_CUPS = {
   mk8dx: { list: CUPS, dlcFrom: 12 }, mk8: { list: CUPS.slice(0, 12), dlcFrom: 8 }, mk7: { list: CUPS_MK7, dlcFrom: Infinity },
+  mkds: { list: CUPS_MKDS, dlcFrom: Infinity },
 };
 // Image used while a track has none of its own (src/images/trackImages.js): the same track in Mario Kart 8 Deluxe.
-// "Rainbow Road" is another track in Mario Kart 7: the one of Deluxe is "3DS Rainbow Road".
+// "Rainbow Road" is another track in Mario Kart 7 and DS: the one of 7 is "3DS Rainbow Road" in Deluxe.
 const CONSOLE = /^(SNES|N64|GBA|GCN|DS|Wii) /;
-const sharedImage = (game, name) => slug(game === 'mk7' && !CONSOLE.test(name) ? `3DS ${name}` : name);
+const NEW_IN = { mk7: '3DS', mkds: 'DS' };
+const sharedImage = (game, name) => slug(NEW_IN[game] && !CONSOLE.test(name) ? `${NEW_IN[game]} ${name}` : name);
+const BABY_PARK_LAPS = { mkds: 5 }; // 7 in the other games
 
 // { mk8dx: { tracks, cups, cupsFr }, mk8: ... }
 const BY_GAME = Object.fromEntries(OPEN_GAMES.map((g) => {
   const { list, dlcFrom } = GAME_CUPS[g.id];
   const tracks = list.flatMap(([cup, names], cupIndex) => names.map((name) => ({
-    // Laps shown on the time trial results screen (lap splits): 7 on Baby Park, 3 elsewhere (the 3 sections of the
+    // Laps shown on the time trial results screen (lap splits): 7 on Baby Park (5 in Mario Kart DS), 3 elsewhere (the 3 sections of the
     // Mario Kart 7 tracks made of one long lap count as laps)
     id: g.trackPrefix + slug(name), slug: slug(name), game: g.id, name, nameFr: FR[name] || name, cup, cupFr: FR[cup] || cup, cupIndex, sharedImage: sharedImage(g.id, name),
-    dlc: cupIndex >= dlcFrom, laps: name === 'GCN Baby Park' ? 7 : 3,
+    dlc: cupIndex >= dlcFrom, laps: name === 'GCN Baby Park' ? BABY_PARK_LAPS[g.id] || 7 : 3,
   })));
   return [g.id, { tracks, cups: list.map(([c]) => c), cupsFr: list.map(([c]) => FR[c] || c) }];
 }));
@@ -216,7 +258,7 @@ const TRACKS = BY_GAME[DEFAULT_GAME].tracks;
 const ALL_TRACKS = Object.values(BY_GAME).flatMap((g) => g.tracks);
 const TRACK_BY_ID = Object.fromEntries(ALL_TRACKS.map((t) => [t.id, t]));
 
-// Game of a track id: 'mk8dx', 'mk8', 'mk7' (the default game for an unknown track), and its full name
+// Game of a track id: 'mk8dx', 'mk8', 'mk7', 'mkds' (the default game for an unknown track), and its full name
 const gameOfTrack = (id) => TRACK_BY_ID[id]?.game || DEFAULT_GAME;
 const gameName = (trackId) => GAME_BY_ID[gameOfTrack(trackId)].name;
 // Address of a leaderboard: /track/water-park/150cc, /mk8/track/water-park/150cc

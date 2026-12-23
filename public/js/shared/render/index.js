@@ -23,7 +23,7 @@ export function createRenderer(meta, lang = 'en') {
   for (const pages of PAGE_FILES) Object.assign(ctx, pages(ctx));
   const {
     tr, h, L, crumb, trackById, trackName, parseRoute, canonicalPath, fromLegacyHash, url, regionName, countryName, countryOptions,
-    flag, comboCell, partPicker, trackPicker, PART_KINDS, shareBtn, SHARE_ICON, agoText,
+    flag, comboCell, partPicker, trackPicker, PART_KINDS, comboText, shareBtn, SHARE_ICON, agoText,
     home, tracks, track, players, player, countries, regions, submit, terms, privacy, legal, points, account, admin, events, event,
     eventRules, notfound, privateBoard, privateHome, activity, combos,
   } = ctx;
