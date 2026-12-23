@@ -177,11 +177,17 @@ module.exports = async function createPages(meta) {
     const q = resolved.search || '';
     const switchHref = (route.view === 'notfound' ? (other === 'fr' ? '/fr' : '/') : paths[other].split('?')[0]) + q;
     const langLink = `<a class="lang-link" id="langSwitch" href="${esc(switchHref)}" hreflang="${other}" lang="${other}" title="${other === 'fr' ? 'Version française' : 'English version'}" aria-label="${other === 'fr' ? 'Version française' : 'English version'}">${other.toUpperCase()}</a>`;
+    // Game switch: opens the window of public/js/app/games.js (in the bar, and in the menu on phones)
+    const game = meta.games.find((g) => g.id === meta.game);
+    const gameLabel = lang === 'fr' ? 'Changer de jeu' : 'Change game';
+    const gameButton = (cls, text) => `<button class="${cls}" type="button" data-games aria-haspopup="dialog" title="${gameLabel}" aria-label="${gameLabel} (${esc(game.name)})">${text}</button>`;
     // Theme of the moment (seasonal themes): attribute on <html> + mobile browser bar colour
     const themeName = theme.name();
     return TEMPLATES[lang]
       .replace('<html ', () => (themeName === 'default' ? '<html ' : `<html data-theme="${themeName}" `))
       .replace(/(<meta name="theme-color" content=")[^"]*/, (m, start) => start + theme.colors().bg)
+      .replace('<!--GAME-->', () => gameButton('game-btn', `${esc(game.short)}<span aria-hidden="true">▾</span>`))
+      .replace('<!--GAME_MENU-->', () => gameButton('nav-game', `🎮 ${gameLabel}`))
       .replace('<!--LANG-->', () => langLink)
       .replace('<!--LANG_FOOTER-->', () => `<a class="lang-footer" href="${esc(switchHref)}" hreflang="${other}" lang="${other}">${other === 'fr' ? 'Version française' : 'English version'}</a>`)
       .replace('<!--HEAD-->', () => head)
