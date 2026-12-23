@@ -2,7 +2,7 @@
 import { LANG, tr, meta, h, $app, R, esc, url, session, postJson } from './context.js';
 import { loadMe, me } from './nav.js';
 import { navigate } from './router.js';
-import { bindTrackPicker } from './submit.js';
+import { bindCombo, bindTrackPicker } from './submit.js';
 
 const LOGIN_ERRORS = LANG === 'fr' ? {
   cancelled: 'Connexion annulée.',
@@ -168,7 +168,7 @@ async function viewAccount(route) {
       <p class="hint">${tr('Once saved, the combo of this time can no longer be changed.', 'Une fois enregistré, le combo de ce temps ne pourra plus être modifié.')}</p>
       <div class="inline-form"><button class="btn btn-primary" type="submit">${tr('Save the combo', 'Enregistrer le combo')}</button><button class="btn" type="button" data-cancel>${tr('Cancel', 'Annuler')}</button></div></form></td>`;
     row.after(editor);
-    editor.querySelectorAll('.part-picker').forEach(bindTrackPicker);
+    bindCombo(editor);
     editor.querySelector('[data-cancel]').addEventListener('click', () => editor.remove());
     editor.querySelector('form').addEventListener('submit', async (e) => {
       e.preventDefault();

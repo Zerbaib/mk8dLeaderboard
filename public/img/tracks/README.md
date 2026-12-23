@@ -290,3 +290,61 @@ Run `npm run download-track-images` to download all of them automatically, or pu
 - `mkds-n64-banshee-boardwalk` — N64 Banshee Boardwalk
 - `mkds-gba-sky-garden` — GBA Sky Garden
 - `mkds-gcn-yoshi-circuit` — GCN Yoshi Circuit
+
+## Mario Kart Wii
+
+### Mushroom Cup
+
+- `mkwii-luigi-circuit` — Luigi Circuit
+- `mkwii-moo-moo-meadows` — Moo Moo Meadows
+- `mkwii-mushroom-gorge` — Mushroom Gorge
+- `mkwii-toads-factory` — Toad's Factory
+
+### Flower Cup
+
+- `mkwii-mario-circuit` — Mario Circuit
+- `mkwii-coconut-mall` — Coconut Mall
+- `mkwii-dk-summit` — DK Summit
+- `mkwii-warios-gold-mine` — Wario's Gold Mine
+
+### Star Cup
+
+- `mkwii-daisy-circuit` — Daisy Circuit
+- `mkwii-koopa-cape` — Koopa Cape
+- `mkwii-maple-treeway` — Maple Treeway
+- `mkwii-grumble-volcano` — Grumble Volcano
+
+### Special Cup
+
+- `mkwii-dry-dry-ruins` — Dry Dry Ruins
+- `mkwii-moonview-highway` — Moonview Highway
+- `mkwii-bowsers-castle` — Bowser's Castle
+- `mkwii-rainbow-road` — Rainbow Road
+
+### Shell Cup
+
+- `mkwii-gcn-peach-beach` — GCN Peach Beach
+- `mkwii-ds-yoshi-falls` — DS Yoshi Falls
+- `mkwii-snes-ghost-valley-2` — SNES Ghost Valley 2
+- `mkwii-n64-mario-raceway` — N64 Mario Raceway
+
+### Banana Cup
+
+- `mkwii-n64-sherbet-land` — N64 Sherbet Land
+- `mkwii-gba-shy-guy-beach` — GBA Shy Guy Beach
+- `mkwii-ds-delfino-square` — DS Delfino Square
+- `mkwii-gcn-waluigi-stadium` — GCN Waluigi Stadium
+
+### Leaf Cup
+
+- `mkwii-ds-desert-hills` — DS Desert Hills
+- `mkwii-gba-bowser-castle-3` — GBA Bowser Castle 3
+- `mkwii-n64-dks-jungle-parkway` — N64 DK's Jungle Parkway
+- `mkwii-gcn-mario-circuit` — GCN Mario Circuit
+
+### Lightning Cup
+
+- `mkwii-snes-mario-circuit-3` — SNES Mario Circuit 3
+- `mkwii-ds-peach-gardens` — DS Peach Gardens
+- `mkwii-gcn-dk-mountain` — GCN DK Mountain
+- `mkwii-n64-bowsers-castle` — N64 Bowser's Castle

@@ -12,8 +12,8 @@
 .seg-short { display: none; }
 /* Phones: short names of the games (MK8DX) */
 @media (max-width: 620px) {
-  .game-seg { display: flex; overflow-x: auto; }
-  .game-seg a { flex: 1; padding: 7px 8px; text-align: center; }
+  .game-seg { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 20px; }
+  .game-seg a { padding: 7px 8px; text-align: center; }
   .seg-long { display: none; } .seg-short { display: inline; }
   .game-seg + .stats .stat { padding: 14px 10px; }
 }
@@ -295,8 +295,8 @@ table.admin-rows tbody tr:hover td, table.admin-rows tbody tr:focus-visible td {
 .part-lg { width: 40px; height: 40px; }
 .part-ph { display: inline-grid; place-items: center; border-radius: 6px; background: var(--card-2); color: var(--muted); font-size: 11px; font-weight: 700; }
 .combo { display: inline-flex; gap: 2px; align-items: center; white-space: nowrap; }
-.combo-pickers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-@media (max-width: 720px) { .combo-pickers { grid-template-columns: repeat(2, 1fr); } }
+.combo-pickers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 720px) { .combo-pickers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .part-picker .tp-current { gap: 6px; min-width: 0; }
 .part-picker .tp-current span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .part-picker .tp-panel { min-width: min(340px, 90vw); }
@@ -304,10 +304,11 @@ table.admin-rows tbody tr:hover td, table.admin-rows tbody tr:focus-visible td {
 .part-grid .tp-option { flex-direction: column; text-align: center; gap: 4px; padding: 8px 4px; font-size: 12px; line-height: 1.2; }
 .part-grid .tp-none { grid-column: 1 / -1; flex-direction: row; justify-content: center; }
 .part-grid .tp-empty { grid-column: 1 / -1; }
-.combo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
-@media (max-width: 720px) { .combo-grid { grid-template-columns: repeat(2, 1fr); } }
-/* Mario Kart DS: character and kart only */
-.combo-pickers:has(> :nth-child(2):last-child), .combo-grid:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, 1fr); }
+.combo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+@media (max-width: 720px) { .combo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Mario Kart DS and Wii: character and kart (or vehicle) only */
+.combo-pickers:has(> :nth-child(2):last-child), .combo-grid:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 480px) { .combo-pickers:has(> :nth-child(2):last-child) { grid-template-columns: minmax(0, 1fr); } }
 .combo-stat { display: flex; gap: 10px; align-items: center; padding: 12px; }
 .combo-stat > span { display: flex; flex-direction: column; min-width: 0; }
 .combo-pickers .part-picker:nth-child(even) .tp-panel { left: auto; right: 0; }

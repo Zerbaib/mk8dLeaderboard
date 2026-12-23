@@ -4,9 +4,9 @@ import { CUP_COLORS, esc, fmt, gap, REGION_ICONS } from '../core.js';
 export default function leaderboardPages(ctx) {
   const { GAME, CCS, trackRange, N_TRACKS, CUPS, TRACKS, tr, suffix, crumb, url, ccToggle, searchName, trackImage, flag, trackById, countryName, L,
     countryOptions, regionSelect, rank, playerLink, shareBtn, ordinal, comboCell, num, proofCell, empty,
-    progressChart, shortDate, secs, ago, hasCombo, PART_KINDS, ONE_KART, partIcon, partById, h, regionName, recordsPill,
+    progressChart, shortDate, secs, ago, hasCombo, PART_KINDS, ONE_KART, VEHICLE, partIcon, partById, h, regionName, recordsPill,
     countryByCode, splitsLine, bestLapsOf, proofPlayer, proofHref, embedOf, splitsOf, splitsTable } = ctx;
-  const dlc = tr(GAME.dlc, GAME.dlcFr); // "Booster Course Pass", "DLC Pass" (none in Mario Kart 7 and DS)
+  const dlc = tr(GAME.dlc, GAME.dlcFr); // "Booster Course Pass", "DLC Pass" (none in Mario Kart 7, DS and Wii)
   const HOST = (() => { try { return new URL(L.siteUrl).hostname; } catch { return ''; } })();
 
   function tracks(route, { records }) {
@@ -115,7 +115,7 @@ export default function leaderboardPages(ctx) {
     const top = rows.slice(0, 10).filter(hasCombo);
     if (!top.length) return '';
     const count = (k) => { const c = {}; top.forEach((r) => { if (r[k]) c[r[k]] = (c[r[k]] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0]; };
-    const MOST = { character: 'Personnage le plus utilisé', body: ONE_KART ? 'Kart le plus utilisé' : 'Carrosserie la plus utilisée', tires: 'Roues les plus utilisées', glider: 'Aile la plus utilisée' };
+    const MOST = { character: 'Personnage le plus utilisé', body: ONE_KART ? `${VEHICLE[0].toUpperCase()}${VEHICLE.slice(1)} le plus utilisé` : 'Carrosserie la plus utilisée', tires: 'Roues les plus utilisées', glider: 'Aile la plus utilisée' };
     return `<h2 class="section-title">${tr(`Best combo for ${esc(t.name)} ${cc}cc`, `Meilleur combo sur ${esc(t.name)} ${cc}cc`)} <span class="muted small">${tr('(top 10)', '(top 10)')}</span> <a class="section-link" href="${h(cc === 200 ? '/combos?cc=200' : '/combos')}">${tr('All tracks →', 'Tous les circuits →')}</a></h2>
   <div class="combo-grid">${PART_KINDS.map(([k, label]) => { const best = count(k); return best ? `<div class="card combo-stat">${partIcon(best[0], 'part part-lg')}
       <span><span class="muted small">${tr(`Most used ${label.toLowerCase()}`, MOST[k])}</span><b>${esc(partById[best[0]]?.name)}</b><span class="muted small">${tr(`${best[1]} of ${top.length} player${top.length > 1 ? 's' : ''} in the top 10`, `${best[1]} joueur${best[1] > 1 ? 's' : ''} sur ${top.length} du top 10`)}</span></span></div>` : ''; }).join('')}</div>`;

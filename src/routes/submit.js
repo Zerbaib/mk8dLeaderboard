@@ -64,7 +64,7 @@ router.post('/api/submissions', (req, res) => {
     const timeMs = store.parseTime(b.time);
     const proofUrl = clean(b.proof_url, 500) || null;
     const comment = clean(b.comment, 500) || null;
-    // Optional combo, but complete if given (character, body, tires and glider; character and kart in Mario Kart DS): each part must be a known id of the right kind
+    // Optional combo, but complete if given (character, body, tires and glider; character and kart or vehicle in Mario Kart DS and Wii): each part must be a known id of the right kind
     const combo = {};
     for (const [field, prefix] of [['character', 'c'], ['body', 'b'], ['tires', 't'], ['glider', 'g']]) {
       const id = clean(b[field], 40);
@@ -78,6 +78,7 @@ router.post('/api/submissions', (req, res) => {
     const missing = Object.values(combo).find((id) => id && !PARTS.inGame(id, track.game));
     if (missing) return fail(400, `${PARTS.byId[missing].name} is not in ${GAME_BY_ID[track.game].name}.`);
     if (Object.values(combo).some(Boolean) && !PARTS.kindsOf(track.game).every((k) => combo[k])) return fail(400, `Choose the full combo (${PARTS.comboText(track.game)}), or none.`);
+    if (PARTS.sizeError(combo)) return fail(400, PARTS.sizeError(combo));
     if (!ccsOf(track.game).includes(cc)) return fail(400, `Invalid engine class (${ccsOf(track.game).map((c) => `${c}cc`).join(' or ')}).`);
     // Time sent through the link of a private leaderboard: it must be running, on the same track and class
     let board = null;

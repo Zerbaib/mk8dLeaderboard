@@ -3,7 +3,7 @@ import { esc, DISCORD_ICON } from '../core.js';
 
 export default function submitPages(ctx) {
   const { GAME, CCS, ccList, trackById, trackImage, tr, CUPS, TRACKS, searchName, PARTS, partById, partIcon, url, h, eventTitle, utc,
-    flag, countryName, countryOptions, suffix, crumb, PART_KINDS, ONE_KART } = ctx;
+    flag, countryName, countryOptions, suffix, crumb, PART_KINDS, ONE_KART, VEHICLE } = ctx;
 
   // The form is rendered on the server too; the browser fills in the saved player name and handles it (js/app/submit.js)
   // Track picker with thumbnails (the browser makes it interactive)
@@ -30,7 +30,7 @@ export default function submitPages(ctx) {
   function partPicker(kind, label, selected) {
     const list = PARTS[kind] || [];
     const sel = partById[selected];
-    const opt = (p) => `<li class="tp-option" role="option" id="pp-${p.id}" data-id="${p.id}" data-name="${esc(p.search)}" aria-selected="${p.id === selected}" tabindex="-1">
+    const opt = (p) => `<li class="tp-option" role="option" id="pp-${p.id}" data-id="${p.id}" data-name="${esc(p.search)}"${p.size ? ` data-size="${p.size}"` : ''} aria-selected="${p.id === selected}" tabindex="-1">
             ${partIcon(p.id, 'part part-lg')}<span>${esc(p.name)}</span></li>`;
     return `<div class="track-picker part-picker" data-kind="${kind}">
       <input type="hidden" name="${kind}" value="${sel ? sel.id : ''}">
@@ -111,7 +111,7 @@ export default function submitPages(ctx) {
     <div class="field"><label>Combo <span class="muted">(${tr('optional', 'facultatif')})</span></label>
       <div class="combo-pickers">${PART_KINDS.map(([k, label]) => partPicker(k, label, saved.combo?.[k])).join('')}</div>
       ${saved.combo && saved.combo.character ? `<div class="hint">♻️ ${tr('Pre-filled with your last combo.', 'Prérempli avec ton dernier combo.')}</div>` : ''}
-      <div class="hint">${ONE_KART ? tr('Character and kart, or none.', 'Le personnage et le kart, ou aucun.') : tr('All 4 parts, or none.', 'Les 4 pièces, ou aucune.')} ${tr('Shown next to your time and used for the "best combos" of each track. It cannot be changed once the time is sent.', 'Affiché à côté de ton temps et utilisé pour les « meilleurs combos » de chaque circuit. Il ne pourra plus être modifié une fois le temps envoyé.')}</div></div>
+      <div class="hint">${ONE_KART ? tr(`Character and ${VEHICLE}, or none.`, `Le personnage et le ${VEHICLE}, ou aucun.`) : tr('All 4 parts, or none.', 'Les 4 pièces, ou aucune.')} ${tr('Shown next to your time and used for the "best combos" of each track. It cannot be changed once the time is sent.', 'Affiché à côté de ton temps et utilisé pour les « meilleurs combos » de chaque circuit. Il ne pourra plus être modifié une fois le temps envoyé.')}</div></div>
     <div class="field"><label for="comment">${tr('Comment', 'Commentaire')} <span class="muted">(${tr('optional', 'facultatif')})</span></label><textarea id="comment" name="comment" rows="2" maxlength="500" placeholder="${tr('Useful info for the moderators…', 'Infos utiles pour les modérateurs…')}"></textarea></div>
     <div class="notice">${tr('Once approved, your <b>player name, country, time and proof</b> are shown publicly on this site.', 'Une fois validés, ton <b>pseudo, ton pays, ton temps et ta preuve</b> sont affichés publiquement sur ce site.')} ${account
   ? tr('Your submission is sent to our moderators through Discord, with your Discord account.', 'Ton envoi est transmis à nos modérateurs via Discord, avec ton compte Discord.')

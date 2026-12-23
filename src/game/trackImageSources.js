@@ -1,5 +1,5 @@
 // Course icon file names on the Super Mario Wiki (mariowiki.com): "MK8D <name> Course Icon Full.png" (288x162).
-// Mario Kart 7 and DS have no such icons: the full name of a screenshot of each track is given instead (cropped to 288x162).
+// Mario Kart 7, DS and Wii have no such icons: the full name of a screenshot of each track is given instead (cropped to 288x162).
 // Used by scripts/assets/download-track-images.js. Images © Nintendo.
 const DELUXE = {
   "mario-kart-stadium": "Mario Kart Stadium",
@@ -170,9 +170,45 @@ const MKDS = {
   "mkds-gcn-yoshi-circuit": "MKDS Yoshi Circuit GCN Intro.png",
 };
 
+const MKWII = {
+  "mkwii-luigi-circuit": "Luigi Circuit MKWii.png",
+  "mkwii-moo-moo-meadows": "Moo Moo Meadows MKWii.png",
+  "mkwii-mushroom-gorge": "Mushroom Gorge MKWii.png",
+  "mkwii-toads-factory": "Toad's Factory MKWii.png",
+  "mkwii-mario-circuit": "MarioCircuit MKWii.png",
+  "mkwii-coconut-mall": "Coconut Mall MKWii.png",
+  "mkwii-dk-summit": "DK Summit MKWii.png",
+  "mkwii-warios-gold-mine": "MKW Wario's Gold Mine Course Overview.png",
+  "mkwii-daisy-circuit": "Daisy circuit1.png",
+  "mkwii-koopa-cape": "MKW Koopa Cape.png",
+  "mkwii-maple-treeway": "MKW Maple Treeway Overlook.png",
+  "mkwii-grumble-volcano": "Grumble Volcano.png",
+  "mkwii-dry-dry-ruins": "Dry Dry Ruins.png",
+  "mkwii-moonview-highway": "Moonviewhighway.png",
+  "mkwii-bowsers-castle": "BowsersCastleMKW.png",
+  "mkwii-rainbow-road": "MKW Rainbow Road Overview.png",
+  "mkwii-gcn-peach-beach": "Peach Beach MKWii.png",
+  "mkwii-ds-yoshi-falls": "Yoshi Falls MKWii.png",
+  "mkwii-snes-ghost-valley-2": "Ghost Valley 2 MKWii.png",
+  "mkwii-n64-mario-raceway": "Mario Raceway 64 MKWii.png",
+  "mkwii-n64-sherbet-land": "Sherbet Land N64 MKWii.png",
+  "mkwii-gba-shy-guy-beach": "Shy Guy Beach MKWii.png",
+  "mkwii-ds-delfino-square": "Delfino Square MKWii.png",
+  "mkwii-gcn-waluigi-stadium": "Waluigi Stadium MKWii.png",
+  "mkwii-ds-desert-hills": "Desert Hills.png",
+  "mkwii-gba-bowser-castle-3": "MKW GBA Bowser Castle 3 Intro.png",
+  "mkwii-n64-dks-jungle-parkway": "DK's Jungle Parkway.png",
+  "mkwii-gcn-mario-circuit": "MKWii GCNMario.png",
+  "mkwii-snes-mario-circuit-3": "MKW SNES Mario Circuit 3 Overview.png",
+  "mkwii-ds-peach-gardens": "MKWii Peach Gardens.png",
+  "mkwii-gcn-dk-mountain": "DK Mountain.png",
+  "mkwii-n64-bowsers-castle": "N64BowserCastle-MKWii.png",
+};
+
 // { track id: file name on the wiki }
 module.exports = {
   ...Object.fromEntries(Object.entries(DELUXE).map(([id, name]) => [id, `MK8D ${name} Course Icon Full.png`])),
   ...MK7,
   ...MKDS,
+  ...MKWII,
 };
