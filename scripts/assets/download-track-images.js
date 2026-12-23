@@ -1,5 +1,5 @@
 // Downloads the track preview images (288x162: the 96 in-game course icons of Mario Kart 8 Deluxe, 32 screenshots of
-// Mario Kart 7 and 32 of Mario Kart DS) from the Super Mario Wiki
+// Mario Kart 7, 32 of Mario Kart DS and 32 of Mario Kart Wii) from the Super Mario Wiki
 // into public/img/tracks/, where the site picks them up automatically.
 //
 //   npm run download-track-images            download the missing images
@@ -21,7 +21,7 @@ const fileTitle = (name) => `File:${name}`;
 // Optional: converts the PNG files to WebP (about 5x lighter) when the "sharp" package is installed
 let sharp = null;
 try { sharp = require('sharp'); } catch { /* keep PNG */ }
-// Mario Kart 7 and DS screenshots are cropped to the shape of the icons (only the top screen when both are in the picture)
+// Mario Kart 7, DS and Wii screenshots are cropped to the shape of the icons (only the top screen when both are in the picture)
 async function crop(image) {
   const { width, height } = await sharp(image).metadata();
   const top = height > width ? await sharp(image).extract({ left: 0, top: 0, width, height: Math.floor(height / 2) }).toBuffer() : image;
@@ -30,7 +30,7 @@ async function crop(image) {
 async function save(id, png) {
   fs.readdirSync(DIR).filter((f) => f.toLowerCase().startsWith(`${id}.`) && !f.endsWith('.md'))
     .forEach((f) => fs.unlinkSync(path.join(DIR, f)));
-  if (sharp) fs.writeFileSync(path.join(DIR, `${id}.webp`), await sharp(/^mk(7|ds)-/.test(id) ? await crop(png) : png).webp({ quality: 82 }).toBuffer());
+  if (sharp) fs.writeFileSync(path.join(DIR, `${id}.webp`), await sharp(/^mk(7|ds|wii)-/.test(id) ? await crop(png) : png).webp({ quality: 82 }).toBuffer());
   else fs.writeFileSync(path.join(DIR, `${id}.png`), png);
 }
 

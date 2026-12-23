@@ -82,6 +82,7 @@ function setSubmissionCombo(discordId, id, combo) {
   if (!kinds.every((k) => combo[k])) return { error: `Choose the full combo: ${PARTS.comboText(game)}.` };
   const missing = Object.values(combo).find((part) => part && !PARTS.inGame(part, game));
   if (missing) return { error: `${PARTS.byId[missing]?.name || missing} is not in ${gameName(own.track_id)}.` };
+  if (PARTS.sizeError(combo)) return { error: PARTS.sizeError(combo) };
   if (kinds.every((k) => own[k])) return { status: 409, error: 'The combo of this time is already set and cannot be changed.' };
   const r = db.prepare(`UPDATE submissions SET character = @character, body = @body, tires = @tires, glider = @glider
     WHERE id = @id AND (${kinds.map((k) => `${k} IS NULL`).join(' OR ')})`).run({ ...combo, id });

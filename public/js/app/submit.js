@@ -162,6 +162,8 @@ function bindTrackPicker(root) {
   const cups = [...root.querySelectorAll('.tp-cup')];
   const emptyRow = root.querySelector('.tp-empty');
   let active = -1;
+  // Mario Kart Wii: only the vehicles of the size of the chosen character (root.dataset.size, set by bindCombo)
+  const fits = (o) => !root.dataset.size || !o.dataset.size || o.dataset.size === root.dataset.size;
   const visible = () => options.filter((o) => !o.hidden);
 
   const setActive = (i) => {
@@ -175,7 +177,7 @@ function bindTrackPicker(root) {
   };
   const filter = () => {
     const q = search.value.trim().toLowerCase();
-    options.forEach((o) => { o.hidden = Boolean(q) && !o.dataset.name.includes(q); });
+    options.forEach((o) => { o.hidden = (Boolean(q) && !o.dataset.name.includes(q)) || !fits(o); });
     // Hide cup titles with no visible track
     cups.forEach((c) => {
       let el = c.nextElementSibling; let any = false;
@@ -217,6 +219,26 @@ function bindTrackPicker(root) {
   });
   options.forEach((o) => o.addEventListener('click', () => choose(o)));
   document.addEventListener('click', (e) => { if (!panel.hidden && !root.contains(e.target)) close(false); });
+}
+
+// The pickers of a combo. In Mario Kart Wii the character sets the size of the vehicles: one of another size is cleared
+function bindCombo(root) {
+  root.querySelectorAll('.part-picker').forEach(bindTrackPicker);
+  const character = root.querySelector('input[name="character"]');
+  const body = root.querySelector('input[name="body"]');
+  if (!character || !body) return;
+  const picker = body.closest('.part-picker');
+  const update = () => {
+    const size = R.partById[character.value]?.size || '';
+    picker.dataset.size = size;
+    const chosen = R.partById[body.value]?.size;
+    if (!size || !chosen || chosen === size) return;
+    body.value = '';
+    picker.querySelectorAll('.tp-option').forEach((o) => o.setAttribute('aria-selected', String(!o.dataset.id)));
+    picker.querySelector('.tp-current').innerHTML = `<span class="muted">${esc(picker.querySelector('.tp-button').getAttribute('aria-label'))}</span>`;
+  };
+  character.addEventListener('change', update);
+  update();
 }
 
 // ---------- Submission form ----------
@@ -276,7 +298,7 @@ async function showSubmit(route) {
   }
 
   if (form.querySelector('#trackPicker')) bindTrackPicker(form.querySelector('#trackPicker'));
-  form.querySelectorAll('.part-picker').forEach(bindTrackPicker);
+  bindCombo(form);
   bindTimeKeypad(form.querySelector('#time'));
   bindLaps(form);
 
@@ -367,4 +389,4 @@ async function showSubmit(route) {
   });
 }
 
-export { showSubmit, bindTrackPicker };
+export { showSubmit, bindTrackPicker, bindCombo };

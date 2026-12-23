@@ -1,8 +1,10 @@
 // Combo parts of Mario Kart 8 Deluxe, and which of them Mario Kart 8 (Wii U) has (NOT_IN_MK8) (time trials: colour variants of a character share the same stats, so only one entry each).
 // file = image name on the Super Mario Wiki (mariowiki.com), used by scripts/assets/download-part-images.js. Images © Nintendo.
-// Mario Kart 7 and Mario Kart DS have their own lists (other parts, icons and French names): ids like c-mk7-mario.
-const list = (kind, rows, game = '') => rows.map(([name, file, nameFr]) => ({
-  id: `${kind}-${game ? `${game}-` : ''}${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`, name, file, ...(nameFr ? { nameFr } : {}),
+// Mario Kart 7, Mario Kart DS and Mario Kart Wii have their own lists (other parts, icons and French names): ids like c-mk7-mario.
+const { GAME_BY_ID } = require('./games');
+
+const list = (kind, rows, game = '') => rows.map(([name, file, nameFr, size]) => ({
+  id: `${kind}-${game ? `${game}-` : ''}${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`, name, file, ...(nameFr ? { nameFr } : {}), ...(size ? { size } : {}),
 }));
 
 const characters = list('c', [
@@ -239,7 +241,47 @@ const PARTS_MKDS = {
     ['ROB-BLS', 'MKDS ROB-BLS Model.png', 'R.O.B. Mobile'], ['ROB-LGS', 'MKDS ROB-LGS Model.png', 'Mecha R.O.B.'],
   ], 'mkds'),
 };
-const OWN_PARTS = { mk7: PARTS_MK7, mkds: PARTS_MKDS }; // games with their own lists; the others use the ones of Deluxe
+// Mario Kart Wii: a vehicle (kart or bike) is one piece too. Characters and vehicles have a size (S, M, L): a character
+// only drives the 12 vehicles of its size (6 karts, then 6 bikes). A Mii is of the size of the player's Mii: any vehicle.
+// Its outfits A and B have the same stats: one entry.
+const PARTS_MKWII = {
+  character: list('c', [
+    ['Baby Mario', 'BabyMarioMKW.png', 'Bébé Mario', 'S'], ['Baby Luigi', 'BabyLuigiMKW.png', 'Bébé Luigi', 'S'],
+    ['Baby Peach', 'BabyPeachMKW.png', 'Bébé Peach', 'S'], ['Baby Daisy', 'BabyDaisyMKW.png', 'Bébé Daisy', 'S'],
+    ['Toad', 'ToadMKW.png', null, 'S'], ['Toadette', 'ToadetteMKWIIMug.png', null, 'S'],
+    ['Koopa Troopa', 'KoopaTroopa-MKWii-Icon.png', 'Koopa', 'S'], ['Dry Bones', 'MK Wii Dry Bones icon.png', 'Skelerex', 'S'],
+    ['Mario', 'MarioMKW.png', null, 'M'], ['Luigi', 'LuigiMKW.png', null, 'M'],
+    ['Peach', 'PeachMKW.png', null, 'M'], ['Daisy', 'DaisyMKW.png', null, 'M'],
+    ['Yoshi', 'MKW Yoshi Icon.png', null, 'M'], ['Birdo', 'BirdoMKW.png', null, 'M'],
+    ['Diddy Kong', 'DiddyKongMKW.png', null, 'M'], ['Bowser Jr.', 'Bowser Jr MK Wii icon.png', null, 'M'],
+    ['Wario', 'WarioMKW.png', null, 'L'], ['Waluigi', 'WaluigiMKW.png', null, 'L'],
+    ['Donkey Kong', 'DonkeyKongMKW.png', null, 'L'], ['Bowser', 'BowserMKW.png', null, 'L'],
+    ['King Boo', 'KingBooMKW.png', 'Roi Boo', 'L'], ['Rosalina', 'RosalinaMKW.png', 'Harmonie', 'L'],
+    ['Funky Kong', 'MK Wii Funky Kong icon.png', null, 'L'], ['Dry Bowser', 'MK Wii Dry Bowser.png', 'Bowser Skelet', 'L'],
+    ['Mii', 'MKW Mii Outfit A select icon.png'],
+  ], 'mkwii'),
+  body: list('b', [
+    ['Standard Kart S', 'Standard Kart S (Toad) Model.png', 'Kart Léger', 'S'], ['Booster Seat', 'Booster Seat (Baby Mario) Model.png', 'Auto-pousse', 'S'],
+    ['Mini Beast', 'Mini Beast (Baby Mario) Model.png', 'Doryphare', 'S'], ['Cheep Charger', 'Cheep Charger (Baby Mario) Model.png', 'Cheepmobile', 'S'],
+    ['Tiny Titan', 'Tiny Titan (Baby Mario) Model.png', 'Mini-monstre', 'S'], ['Blue Falcon', 'Blue Falcon (Baby Mario) Model.png', null, 'S'],
+    ['Standard Bike S', 'Standard Bike S (Toad) Model.png', 'Moto Léger', 'S'], ['Bullet Bike', 'Bullet Bike (Baby Mario) Model.png', 'Bill Bécane', 'S'],
+    ['Bit Bike', 'Bit Bike (Baby Mario) Model.png', 'Mini-mob', 'S'], ['Quacker', 'Quacker (Baby Mario) Model.png', 'Coin-coin', 'S'],
+    ['Magikruiser', 'Magikruiser (Baby Mario) Model.png', 'Kamekroiseur', 'S'], ['Jet Bubble', 'Jet Bubble (Baby Mario) Model.png', 'Jet Capsule', 'S'],
+    ['Standard Kart M', 'Standard Kart M (Mario) Model.png', 'Kart Moyen', 'M'], ['Classic Dragster', 'Classic Dragster (Mario) Model.png', 'Nostalgia', 'M'],
+    ['Wild Wing', 'Wild Wing (Mario) Model.png', 'Cabriolaile', 'M'], ['Super Blooper', 'Super Blooper (Mario) Model.png', 'Super Bloups', 'M'],
+    ['Daytripper', 'Daytripper (Peach) Model.png', 'Carrosse Royal', 'M'], ['Sprinter', 'Sprinter (Mario) Model.png', 'Intrépide II', 'M'],
+    ['Standard Bike M', 'Standard Bike M (Mario) Model.png', 'Moto Moyen', 'M'], ['Mach Bike', 'Mach Bike (Mario) Model.png', 'Moto Mach', 'M'],
+    ['Sugarscoot', 'Sugarscoot (Peach) Model.png', 'Étincelle', 'M'], ['Zip Zip', 'Zip Zip (Mario) Model.png', 'Cyclo Vroum', 'M'],
+    ['Sneakster', 'Sneakster (Mario) Model.png', 'Nitrocyclette', 'M'], ['Dolphin Dasher', 'Dolphin Dasher (Mario) Model.png', 'Dauphine', 'M'],
+    ['Standard Kart L', 'Standard Kart L (Bowser) Model.png', 'Kart Lourd', 'L'], ['Offroader', 'Offroader (Bowser) Model.png', 'Buggy Brute', 'L'],
+    ['Flame Flyer', 'Flame Flyer (Bowser) Model.png', 'Crache-feu', 'L'], ['Piranha Prowler', 'Piranha Prowler (Bowser) Model.png', 'Kart Piranha', 'L'],
+    ['Jetsetter', 'Jetsetter (Wario) Model.png', 'Bolide Stellaire', 'L'], ['Honeycoupe', 'Honeycoupe (Donkey Kong) Model.png', 'Turbo Flash', 'L'],
+    ['Standard Bike L', 'Standard Bike L (Wario) Model.png', 'Moto Lourd', 'L'], ['Flame Runner', 'Flame Runner (Bowser) Model.png', 'Bécane Bowser', 'L'],
+    ['Wario Bike', 'Wario Bike (Wario) Model.png', 'Wario Custom', 'L'], ['Shooting Star', 'Shooting Star (Waluigi) Model.png', 'Scoot Comète', 'L'],
+    ['Spear', 'Spear (Waluigi) Model.png', 'Torpille', 'L'], ['Phantom', 'Phantom (Waluigi) Model.png', 'Propulsor', 'L'],
+  ], 'mkwii'),
+};
+const OWN_PARTS = { mk7: PARTS_MK7, mkds: PARTS_MKDS, mkwii: PARTS_MKWII }; // games with their own lists; the others use the ones of Deluxe
 // Icon used while a part of these games has none of its own: the same part in Mario Kart 8 Deluxe
 // (the Paraglider of Mario Kart 7 is another one, from Zelda)
 for (const [kind, parts] of Object.values(OWN_PARTS).flatMap(Object.entries)) {
@@ -256,8 +298,13 @@ const byId = Object.fromEntries(ALL.map((p) => [p.id, p]));
 // A known part, that this game has
 const inGame = (id, game) => Boolean(byId[id]) && (ownerOf[id] || null) === (OWN_PARTS[game] ? game : null) && !(game === 'mk8' && NOT_IN_MK8.has(id));
 const partsOf = (game) => Object.fromEntries(Object.entries(OWN_PARTS[game] || PARTS).map(([kind, list]) => [kind, list.filter((p) => inGame(p.id, game))]));
-// Kinds of parts of a full combo in a game: ['character', 'body', 'tires', 'glider'], or ['character', 'body'] (Mario Kart DS)
+// Kinds of parts of a full combo in a game: ['character', 'body', 'tires', 'glider'], or ['character', 'body'] (Mario Kart DS and Wii)
 const kindsOf = (game) => Object.keys(OWN_PARTS[game] || PARTS);
 // The same in words, for the error messages
-const comboText = (game) => (kindsOf(game).length === 4 ? 'character, body, tires and glider' : 'character and kart');
-module.exports = { PARTS, OWN_PARTS, ALL, byId, inGame, partsOf, kindsOf, comboText };
+const comboText = (game) => (kindsOf(game).length === 4 ? 'character, body, tires and glider' : `character and ${GAME_BY_ID[game]?.bikes ? 'vehicle' : 'kart'}`);
+// Mario Kart Wii: why this character cannot drive this vehicle (another size), or null
+const sizeError = ({ character, body }) => {
+  const [c, b] = [byId[character], byId[body]];
+  return c?.size && b?.size && c.size !== b.size ? `${c.name} cannot drive this vehicle: ${b.name}.` : null;
+};
+module.exports = { PARTS, OWN_PARTS, ALL, byId, inGame, partsOf, kindsOf, comboText, sizeError };

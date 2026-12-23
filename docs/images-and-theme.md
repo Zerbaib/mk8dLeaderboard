@@ -6,8 +6,8 @@ Track and part images, generated images, colours and seasonal themes. Back to th
 
 | Image | Source | Details |
 |---|---|---|
-| Track images | `npm run download-track-images` | 96 icons of Mario Kart 8 Deluxe and 32 screenshots each of Mario Kart 7 and Mario Kart DS from the Super Mario Wiki → `public/img/tracks/` (WebP, ~2 MB) |
-| Combo parts | `npm run download-part-images` | 228 icons (51 of them for Mario Kart 7, 48 for Mario Kart DS) → `public/img/parts/` (WebP, ~850 KB) |
+| Track images | `npm run download-track-images` | 96 icons of Mario Kart 8 Deluxe and 32 screenshots each of Mario Kart 7, Mario Kart DS and Mario Kart Wii from the Super Mario Wiki → `public/img/tracks/` (WebP, ~2 MB) |
+| Combo parts | `npm run download-part-images` | 289 icons (51 of them for Mario Kart 7, 48 for Mario Kart DS, 61 for Mario Kart Wii) → `public/img/parts/` (WebP, ~850 KB) |
 | Page previews | `src/images/og.js` → `/og/<page>.png` | 1200×630, made on the fly, cached 1 day |
 | Share images | `src/images/share.js` → `/share/<id>.png?format=post\|story&lang=en\|fr` | 1080×1350 or 1080×1920 |
 | Track of the Week posters | `src/images/totwPoster.js` → staff channel | 1080×1350, English + French, see [Contests](contests.md#contests-event) |

@@ -88,6 +88,16 @@ Same rules as the other games (separate times, shared accounts, profiles and bad
 - GCN Baby Park has 5 laps (7 in Mario Kart 8), the other tracks 3.
 - Images: `mkds-<track>` in `public/img/tracks/` and `c-mkds-<name>`, `b-mkds-<name>` in `public/img/parts/`. Without them, same fallback as Mario Kart 7.
 
+### Mario Kart Wii (`/mkwii`, `/fr/mkwii`)
+
+Same rules as the other games (separate times, shared accounts, profiles and badges), with what is special to the Wii game:
+
+- **32 tracks**, in its own cups (`CUPS_MKWII` in `src/game/tracks.js`), 3 laps each. The game has no paid content.
+- **150cc only**, like its time trials: no class switch on its pages, a 200cc time is refused.
+- **A combo is a character and a vehicle** (25 characters, 18 karts and 18 bikes: `PARTS_MKWII` in `src/game/parts.js`), with ids like `c-mkwii-mario`: no tires nor glider. `bikes` in `src/game/games.js` makes the texts say "vehicle" instead of "kart".
+- **Sizes**: a character only drives the 12 vehicles of its size (small, medium, large). The form only offers those, and a combo of two sizes is refused. A Mii can be of any size, so it can have any vehicle; its outfits A and B are one entry.
+- Images: `mkwii-<track>` in `public/img/tracks/` and `c-mkwii-<name>`, `b-mkwii-<name>` in `public/img/parts/`. Without them, same fallback as Mario Kart 7.
+
 ### Combos (`/combos`)
 
 Most used full combos (times, share, players, records, average points) and parts (characters, bodies, tires,

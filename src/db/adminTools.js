@@ -106,6 +106,8 @@ function editSub(id, body, admin) {
   const missing = parts.find((id) => id && !PARTS.inGame(id, gameOfTrack(trackId)));
   if (missing) return { error: `${PARTS.byId[missing]?.name || missing} is not in ${GAME_BY_ID[gameOfTrack(trackId)].name}.` };
   if (parts.some(Boolean) && parts.filter(Boolean).length < PARTS.kindsOf(gameOfTrack(trackId)).length) return { error: `Choose the full combo (${PARTS.comboText(gameOfTrack(trackId))}), or none.` };
+  const wrongSize = PARTS.sizeError({ character: parts[0], body: parts[1] });
+  if (wrongSize) return { error: wrongSize };
   const ccs = ccsOfTrack(trackId);
   if (!ccs.includes(next.cc || s.cc)) return { error: `The class is ${ccs.map((c) => `${c}cc`).join(' or ')}.` };
   const timeMs = next.time_ms || s.time_ms;
