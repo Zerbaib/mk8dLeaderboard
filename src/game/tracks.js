@@ -1,6 +1,6 @@
 // The tracks of each game: Mario Kart 8 Deluxe (96: base game + Booster Course Pass), Mario Kart 8 on Wii U
 // (the 48 of the first 12 cups: base game + its two DLC packs), Mario Kart 7, Mario Kart DS and Mario Kart Wii
-// (32 each, their own cups).
+// (32 each, their own cups), Mario Kart World (30 in its cups + the 18 its free updates added to the time trials).
 const { OPEN_GAMES, GAME_BY_ID, DEFAULT_GAME, ccsOf, gamePath } = require('./games');
 
 const CUPS = [
@@ -64,6 +64,24 @@ const CUPS_MKWII = [
   ['Banana Cup', ['N64 Sherbet Land', 'GBA Shy Guy Beach', 'DS Delfino Square', 'GCN Waluigi Stadium']],
   ['Leaf Cup', ['DS Desert Hills', 'GBA Bowser Castle 3', "N64 DK's Jungle Parkway", 'GCN Mario Circuit']],
   ['Lightning Cup', ['SNES Mario Circuit 3', 'DS Peach Gardens', 'GCN DK Mountain', "N64 Bowser's Castle"]],
+];
+
+// Mario Kart World: no console before the names of its returning tracks. Crown City is in two of its cups, and so is Peach
+// Stadium, but each has only one time trial: listed in the first of the two. The last two groups are not cups: tracks added
+// to the time trials by versions 1.8.0 (SNES) and 1.9.0 (other routes on tracks of the game), for free.
+const CUPS_MKWORLD = [
+  ['Mushroom Cup', ['Mario Bros. Circuit', 'Crown City', 'Whistlestop Summit', 'DK Spaceport']],
+  ['Flower Cup', ['Desert Hills', 'Shy Guy Bazaar', 'Wario Stadium', 'Airship Fortress']],
+  ['Star Cup', ['DK Pass', 'Starview Peak', 'Sky-High Sundae', 'Wario Shipyard']],
+  ['Shell Cup', ['Koopa Troopa Beach', 'Faraway Oasis', 'Peach Stadium']],
+  ['Banana Cup', ['Peach Beach', 'Salty Salty Speedway', 'Dino Dino Jungle', 'Great ? Block Ruins']],
+  ['Leaf Cup', ['Cheep Cheep Falls', 'Dandelion Depths', 'Boo Cinema', 'Dry Bones Burnout']],
+  ['Lightning Cup', ['Moo Moo Meadows', 'Choco Mountain', "Toad's Factory", "Bowser's Castle"]],
+  ['Special Cup', ['Acorn Heights', 'Mario Circuit', 'Rainbow Road']],
+  ['SNES Tracks', ['SNES Mario Circuit 1', 'SNES Mario Circuit 2', 'SNES Mario Circuit 3', 'SNES Ghost Valley 1', 'SNES Ghost Valley 2',
+    'SNES Ghost Valley 3', 'SNES Choco Island 1', 'SNES Choco Island 2', 'SNES Koopa Beach 1', 'SNES Vanilla Lake 1']],
+  ['New Routes', ['Mario Bros. Circuit 2', 'Desert Hills 2', 'Shy Guy Bazaar 2', 'Wario Stadium 2', 'Airship Fortress 2', 'DK Pass 2',
+    'Koopa Troopa Beach 2', 'Salty Salty Speedway 2']],
 ];
 
 // French names, as shown in the French version of the game (source: Super Mario Wiki, "names in other languages")
@@ -263,6 +281,44 @@ const FR = {
   "N64 DK's Jungle Parkway": "N64 Jungle DK",
   "GCN Mario Circuit": "GCN Circuit Mario",
   "N64 Bowser's Castle": "N64 Château de Bowser",
+  // Mario Kart World
+  "SNES Tracks": "Circuits SNES",
+  "New Routes": "Nouveaux tracés",
+  "Mario Bros. Circuit": "Circuit Mario Bros.",
+  "Crown City": "Trophéopolis",
+  "Whistlestop Summit": "Mont Tchou Tchou",
+  "DK Spaceport": "Spatioport DK",
+  "Starview Peak": "Pic de l'observatoire",
+  "Koopa Troopa Beach": "Plage Koopa",
+  "Faraway Oasis": "Savane sauvage",
+  "Peach Stadium": "Stade Peach",
+  "Peach Beach": "Plage Peach",
+  "Salty Salty Speedway": "Cité Fleur-de-sel",
+  "Dino Dino Jungle": "Jungle Dino Dino",
+  "Great ? Block Ruins": "Bloc ? antique",
+  "Cheep Cheep Falls": "Chutes Cheep Cheep",
+  "Dandelion Depths": "Gouffre Pissenlit",
+  "Boo Cinema": "Cinéma Boo",
+  "Dry Bones Burnout": "Fournaise osseuse",
+  "Choco Mountain": "Montagne Choco",
+  "Acorn Heights": "Chemin du chêne",
+  "SNES Ghost Valley 1": "SNES Vallée fantôme 1",
+  "SNES Ghost Valley 3": "SNES Vallée fantôme 3",
+  "SNES Choco Island 1": "SNES Île Choco 1",
+  "SNES Koopa Beach 1": "SNES Plage Koopa 1",
+  "SNES Vanilla Lake 1": "SNES Lac Vanille 1",
+};
+// Names that are not the same in the French version of Mario Kart World as in the older games
+const FR_MKWORLD = {
+  "Sky-High Sundae": "Cité Sorbet",
+  "Wario Shipyard": "Galion de Wario",
+  "SNES Ghost Valley 2": "SNES Vallée fantôme 2",
+};
+// "Desert Hills 2" (Mario Kart World) is the French name of Desert Hills, and 2
+const frenchName = (game, name) => {
+  const names = game === 'mkworld' ? { ...FR, ...FR_MKWORLD } : FR;
+  const second = / 2$/.test(name) && names[name.slice(0, -2)];
+  return names[name] || (second ? `${second} 2` : name);
 };
 
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -272,22 +328,29 @@ const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 const GAME_CUPS = {
   mk8dx: { list: CUPS, dlcFrom: 12 }, mk8: { list: CUPS.slice(0, 12), dlcFrom: 8 }, mk7: { list: CUPS_MK7, dlcFrom: Infinity },
   mkds: { list: CUPS_MKDS, dlcFrom: Infinity }, mkwii: { list: CUPS_MKWII, dlcFrom: Infinity },
+  mkworld: { list: CUPS_MKWORLD, dlcFrom: Infinity },
 };
 // Image used while a track has none of its own (src/images/trackImages.js): the same track in Mario Kart 8 Deluxe.
 // "Rainbow Road" is another track in Mario Kart 7, DS and Wii: the one of 7 is "3DS Rainbow Road" in Deluxe.
 const CONSOLE = /^(SNES|N64|GBA|GCN|DS|Wii) /;
+// Mario Kart World rebuilt its tracks: only the SNES ones and Sky-High Sundae look like the ones of Deluxe.
 const NEW_IN = { mk7: '3DS', mkds: 'DS', mkwii: 'Wii' };
-const sharedImage = (game, name) => slug(NEW_IN[game] && !CONSOLE.test(name) ? `${NEW_IN[game]} ${name}` : name);
-const BABY_PARK_LAPS = { mkds: 5 }; // 7 in the other games
+const sharedImage = (game, name) => (game === 'mkworld' && !/^(SNES |Sky-High Sundae)/.test(name) ? null : slug(NEW_IN[game] && !CONSOLE.test(name) ? `${NEW_IN[game]} ${name}` : name));
+// Laps shown on the time trial results screen (lap splits): 3, except on these tracks. The sections of the tracks made of
+// one long lap (Mario Kart 7 and World) count as laps.
+const LAPS_MKWORLD = { 'DK Spaceport': 6, 'Rainbow Road': 4, 'Koopa Troopa Beach': 5, 'Koopa Troopa Beach 2': 5, 'Airship Fortress 2': 5 };
+const lapsOf = (game, name) => {
+  if (name === 'GCN Baby Park') return game === 'mkds' ? 5 : 7;
+  if (game === 'mkworld') return LAPS_MKWORLD[name] || (name.startsWith('SNES ') ? 5 : 3);
+  return 3;
+};
 
 // { mk8dx: { tracks, cups, cupsFr }, mk8: ... }
 const BY_GAME = Object.fromEntries(OPEN_GAMES.map((g) => {
   const { list, dlcFrom } = GAME_CUPS[g.id];
   const tracks = list.flatMap(([cup, names], cupIndex) => names.map((name) => ({
-    // Laps shown on the time trial results screen (lap splits): 7 on Baby Park (5 in Mario Kart DS), 3 elsewhere (the 3 sections of the
-    // Mario Kart 7 tracks made of one long lap count as laps)
-    id: g.trackPrefix + slug(name), slug: slug(name), game: g.id, name, nameFr: FR[name] || name, cup, cupFr: FR[cup] || cup, cupIndex, sharedImage: sharedImage(g.id, name),
-    dlc: cupIndex >= dlcFrom, laps: name === 'GCN Baby Park' ? BABY_PARK_LAPS[g.id] || 7 : 3,
+    id: g.trackPrefix + slug(name), slug: slug(name), game: g.id, name, nameFr: frenchName(g.id, name), cup, cupFr: FR[cup] || cup, cupIndex, sharedImage: sharedImage(g.id, name),
+    dlc: cupIndex >= dlcFrom, laps: lapsOf(g.id, name),
   })));
   return [g.id, { tracks, cups: list.map(([c]) => c), cupsFr: list.map(([c]) => FR[c] || c) }];
 }));
@@ -297,7 +360,7 @@ const TRACKS = BY_GAME[DEFAULT_GAME].tracks;
 const ALL_TRACKS = Object.values(BY_GAME).flatMap((g) => g.tracks);
 const TRACK_BY_ID = Object.fromEntries(ALL_TRACKS.map((t) => [t.id, t]));
 
-// Game of a track id: 'mk8dx', 'mk8', 'mk7', 'mkds', 'mkwii' (the default game for an unknown track), and its full name
+// Game of a track id: 'mk8dx', 'mk8', 'mk7', 'mkds', 'mkwii', 'mkworld' (the default game for an unknown track), and its full name
 const gameOfTrack = (id) => TRACK_BY_ID[id]?.game || DEFAULT_GAME;
 const gameName = (trackId) => GAME_BY_ID[gameOfTrack(trackId)].name;
 // Address of a leaderboard: /track/water-park/150cc, /mk8/track/water-park/150cc

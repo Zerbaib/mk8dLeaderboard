@@ -10,7 +10,8 @@ const { trackPath, gameName, gameOfTrack } = require('../game/tracks');
 const { DEFAULT_GAME } = require('../game/games');
 
 const HASHTAGS = { mk8dx: '#MK8DX #MarioKart8Deluxe #MarioKart', mk8: '#MK8 #MarioKart8 #MarioKart', mk7: '#MK7 #MarioKart7 #MarioKart',
-  mkds: '#MKDS #MarioKartDS #MarioKart', mkwii: '#MKWii #MarioKartWii #MarioKart' };
+  mkds: '#MKDS #MarioKartDS #MarioKart', mkwii: '#MKWii #MarioKartWii #MarioKart',
+  mkworld: '#MKWorld #MarioKartWorld #MarioKart' };
 
 const env = (k) => (process.env[k] || '').trim();
 const PUBLIC_URL = env('PUBLIC_URL').replace(/\/$/, '');

@@ -73,7 +73,7 @@ export function createContext(meta, lang = 'en') {
   const trackImage = (t, cls = 'track-img') => (t.image
     ? `<span class="${cls}"><img src="${esc(t.image)}" alt="" loading="lazy" decoding="async"></span>`
     : `<span class="${cls} track-ph" style="--c:${cupColor(t)}" aria-hidden="true"><b>${esc(initials(t.name))}</b></span>`);
-  // ---------- Combos (character, body, tires, glider; character and kart in Mario Kart DS, or vehicle in Mario Kart Wii) ----------
+  // ---------- Combos (character, body, tires, glider; character and kart in Mario Kart DS, or vehicle in Mario Kart Wii and World) ----------
   const ONE_KART = !meta.parts.tires; // karts (and bikes) in one piece
   const VEHICLE = GAME.bikes ? tr('vehicle', 'véhicule') : 'kart'; // its name in the texts
   const PART_KINDS = [['character', tr('Character', 'Personnage')], ['body', ONE_KART ? VEHICLE[0].toUpperCase() + VEHICLE.slice(1) : tr('Body', 'Carrosserie')], ['tires', tr('Tires', 'Roues')], ['glider', tr('Glider', 'Aile')]]

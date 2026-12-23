@@ -64,7 +64,7 @@ router.post('/api/submissions', (req, res) => {
     const timeMs = store.parseTime(b.time);
     const proofUrl = clean(b.proof_url, 500) || null;
     const comment = clean(b.comment, 500) || null;
-    // Optional combo, but complete if given (character, body, tires and glider; character and kart or vehicle in Mario Kart DS and Wii): each part must be a known id of the right kind
+    // Optional combo, but complete if given (character, body, tires and glider; character and kart or vehicle in Mario Kart DS, Wii and World): each part must be a known id of the right kind
     const combo = {};
     for (const [field, prefix] of [['character', 'c'], ['body', 'b'], ['tires', 't'], ['glider', 'g']]) {
       const id = clean(b[field], 40);

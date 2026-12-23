@@ -9,7 +9,7 @@ Every HTTP route of the site. Back to the [README](../README.md).
 | `GET /api/leaderboard/players\|countries\|regions?cc=` | Rankings |
 | `GET /api/players/:id`, `/api/players/search?q=` | Player profile, player search |
 | `GET /api/records`, `/api/recent`, `/api/stats`, `/api/meta` | Records, latest times, stats, site data |
-| `?game=mk8`, `?game=mk7`, `?game=mkds`, `?game=mkwii` on the rankings, players, records, recent, stats and meta routes | Mario Kart 8 (Wii U), Mario Kart 7 (3DS), Mario Kart DS or Mario Kart Wii instead of Mario Kart 8 Deluxe; their track ids start with `mk8-` / `mk7-` / `mkds-` / `mkwii-` |
+| `?game=mk8`, `?game=mk7`, `?game=mkds`, `?game=mkwii`, `?game=mkworld` on the rankings, players, records, recent, stats and meta routes | Mario Kart 8 (Wii U), Mario Kart 7 (3DS), Mario Kart DS, Mario Kart Wii or Mario Kart World instead of Mario Kart 8 Deluxe; their track ids start with `mk8-` / `mk7-` / `mkds-` / `mkwii-` / `mkworld-` |
 | `GET /api/share/:id` | Data of the share window |
 | `GET /api/time/:id` | Data of the time window (proof, lap splits, combo, best laps of the track) |
 | `GET /api/private/:code` | Private leaderboard |
