@@ -1,4 +1,7 @@
-// The 96 Mario Kart 8 Deluxe tracks (base game + Booster Course Pass)
+// The tracks of each game: Mario Kart 8 Deluxe (96: base game + Booster Course Pass) and Mario Kart 8 on Wii U
+// (the 48 of the first 12 cups: base game + its two DLC packs).
+const { OPEN_GAMES, GAME_BY_ID, DEFAULT_GAME, gamePath } = require('./games');
+
 const CUPS = [
   ['Mushroom Cup', ['Mario Kart Stadium', 'Water Park', 'Sweet Sweet Canyon', 'Thwomp Ruins']],
   ['Flower Cup', ['Mario Circuit', 'Toad Harbor', 'Twisted Mansion', 'Shy Guy Falls']],
@@ -153,14 +156,30 @@ const FR = {
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
-const TRACKS = [];
-CUPS.forEach(([cup, tracks], cupIndex) => {
-  tracks.forEach((name) => {
+// Number of cups of each game (the first ones of the list above), and the first cup that is not in the base game
+const GAME_CUPS = { mk8dx: { cups: 24, dlcFrom: 12 }, mk8: { cups: 12, dlcFrom: 8 } };
+
+// { mk8dx: { tracks, cups, cupsFr }, mk8: ... }
+const BY_GAME = Object.fromEntries(OPEN_GAMES.map((g) => {
+  const { cups, dlcFrom } = GAME_CUPS[g.id];
+  const list = CUPS.slice(0, cups);
+  const tracks = list.flatMap(([cup, names], cupIndex) => names.map((name) => ({
     // Laps shown on the time trial results screen (lap splits): 7 on Baby Park, 3 elsewhere
-    TRACKS.push({ id: slug(name), name, nameFr: FR[name] || name, cup, cupFr: FR[cup] || cup, cupIndex, dlc: cupIndex >= 12, laps: name === 'GCN Baby Park' ? 7 : 3 });
-  });
-});
+    id: g.trackPrefix + slug(name), slug: slug(name), game: g.id, name, nameFr: FR[name] || name, cup, cupFr: FR[cup] || cup, cupIndex,
+    dlc: cupIndex >= dlcFrom, laps: name === 'GCN Baby Park' ? 7 : 3,
+  })));
+  return [g.id, { tracks, cups: list.map(([c]) => c), cupsFr: list.map(([c]) => FR[c] || c) }];
+}));
 
-const TRACK_BY_ID = Object.fromEntries(TRACKS.map((t) => [t.id, t]));
+// TRACKS: Mario Kart 8 Deluxe only; ALL_TRACKS and TRACK_BY_ID: every game
+const TRACKS = BY_GAME[DEFAULT_GAME].tracks;
+const ALL_TRACKS = Object.values(BY_GAME).flatMap((g) => g.tracks);
+const TRACK_BY_ID = Object.fromEntries(ALL_TRACKS.map((t) => [t.id, t]));
 
-module.exports = { TRACKS, TRACK_BY_ID, CUPS: CUPS.map(([c]) => c), CUPS_FR: CUPS.map(([c]) => FR[c] || c) };
+// Game of a track id: 'mk8dx', 'mk8' (the default game for an unknown track), and its full name
+const gameOfTrack = (id) => TRACK_BY_ID[id]?.game || DEFAULT_GAME;
+const gameName = (trackId) => GAME_BY_ID[gameOfTrack(trackId)].name;
+// Address of a leaderboard: /track/water-park/150cc, /mk8/track/water-park/150cc
+const trackPath = (id, cc) => `${gamePath(gameOfTrack(id))}/track/${TRACK_BY_ID[id]?.slug || id}/${cc}cc`;
+
+module.exports = { TRACKS, ALL_TRACKS, TRACK_BY_ID, BY_GAME, gameOfTrack, gameName, trackPath };

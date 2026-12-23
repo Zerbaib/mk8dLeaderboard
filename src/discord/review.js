@@ -5,6 +5,7 @@ const path = require('path');
 const store = require('../db');
 const PARTS = require('../game/parts');
 const E = require('./embeds');
+const { trackPath, gameName } = require('../game/tracks');
 const { COUNTRY_BY_CODE, REGION_BY_ID } = require('../game/countries');
 const { bot, CHANNEL_ID, MOD_ROLE_ID, UPLOAD_DIR, MAX_ATTACH, COLORS, LABELS, flag, PUBLIC_URL } = require('./bot');
 
@@ -21,6 +22,7 @@ function buildEmbed(sub) {
     .setTitle(`🏁 ${track ? track.name : sub.track_id} — ${sub.cc}cc`)
     .setColor(COLORS[sub.status])
     .addFields(
+      { name: 'Game', value: gameName(sub.track_id), inline: true },
       { name: 'Player', value: sub.player_name, inline: true },
       { name: 'Time', value: `**${store.formatTime(sub.time_ms)}**`, inline: true },
       { name: 'Class', value: E.cc(sub.cc), inline: true },
@@ -42,7 +44,7 @@ function buildEmbed(sub) {
   if (splits) embed.addFields({ name: 'Lap splits', value: splits.map((ms, i) => `L${i + 1} ${(ms / 1000).toFixed(3)}`).join(' · ') });
   if (sub.private_board_id) {
     const board = require('../modules/privateBoards').byId(sub.private_board_id);
-    if (board) embed.addFields({ name: '🔒 Private leaderboard', value: `${board.title} — ${PUBLIC_URL}/private/${board.code}` });
+    if (board) embed.addFields({ name: '🔒 Private leaderboard', value: `${board.title} — ${PUBLIC_URL}${require('../modules/privateBoards').boardPath(board)}` });
   }
   if (sub.comment) embed.addFields({ name: 'Comment', value: sub.comment.slice(0, 1000) });
   if (sub.status !== 'pending') {
@@ -81,10 +83,10 @@ async function dm(discordId, content) {
 // Tells the top 10 players overtaken (or tied) by a new time
 function notifyOvertaken(sub, ranking) {
   const track = store.TRACK_BY_ID[sub.track_id];
-  const where = `**${track ? track.name : sub.track_id}** ${E.cc(sub.cc)}`;
+  const where = `**${track ? track.name : sub.track_id}** ${E.cc(sub.cc)} (${gameName(sub.track_id)})`;
   const by = `**${sub.player_name}** ${flag(sub.country)}`;
   const time = store.formatTime(sub.time_ms);
-  const link = `${PUBLIC_URL}/track/${sub.track_id}/${sub.cc}cc`;
+  const link = `${PUBLIC_URL}${trackPath(sub.track_id, sub.cc)}`;
   const thumbnail = E.trackImage(sub.track_id);
   const send = (id, title, color, description) => dm(id, E.card({
     title, color, description: `${description}\n\n[See the leaderboard](${link})`, url: link, thumbnail, timestamp: true,
@@ -127,7 +129,7 @@ function notifyPending(sub) {
 
 function trackLabel(sub) {
   const track = store.TRACK_BY_ID[sub.track_id];
-  return `${track ? track.name : sub.track_id}** ${E.cc(sub.cc)} **(${store.formatTime(sub.time_ms)})`;
+  return `${track ? track.name : sub.track_id}** ${E.cc(sub.cc)} · ${gameName(sub.track_id)} **(${store.formatTime(sub.time_ms)})`;
 }
 
 async function notifySubmission(sub) {

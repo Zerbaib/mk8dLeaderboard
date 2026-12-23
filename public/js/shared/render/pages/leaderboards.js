@@ -2,10 +2,11 @@
 import { CUP_COLORS, esc, fmt, gap, REGION_ICONS } from '../core.js';
 
 export default function leaderboardPages(ctx) {
-  const { CUPS, TRACKS, tr, suffix, crumb, url, ccToggle, searchName, trackImage, flag, trackById, countryName, L,
+  const { GAME, N_TRACKS, CUPS, TRACKS, tr, suffix, crumb, url, ccToggle, searchName, trackImage, flag, trackById, countryName, L,
     countryOptions, regionSelect, rank, playerLink, shareBtn, ordinal, comboCell, num, proofCell, empty,
     progressChart, shortDate, secs, ago, hasCombo, PART_KINDS, partIcon, partById, h, regionName, recordsPill,
     countryByCode, splitsLine, bestLapsOf, proofPlayer, proofHref, embedOf, splitsOf, splitsTable } = ctx;
+  const dlc = tr(GAME.dlc, GAME.dlcFr); // "Booster Course Pass", "DLC Pass"
   const HOST = (() => { try { return new URL(L.siteUrl).hostname; } catch { return ''; } })();
 
   function tracks(route, { records }) {
@@ -13,17 +14,17 @@ export default function leaderboardPages(ctx) {
     const wr = Object.fromEntries(records.map((r) => [r.track_id, r]));
     const byCup = CUPS.map((cup, i) => ({ cup, i, list: TRACKS.filter((t) => t.cupIndex === i) }));
     return {
-      title: tr(`Mario Kart 8 Deluxe ${cc}cc World Records – All 96 Tracks${suffix}`, `Records du monde Mario Kart 8 Deluxe en ${cc}cc – Les 96 circuits${suffix}`),
-      description: tr(`Current ${cc}cc time trial record on every Mario Kart 8 Deluxe track, from Mario Kart Stadium to the Booster Course Pass. Click a track for the full leaderboard.`,
-        `Le record contre-la-montre actuel en ${cc}cc sur chaque circuit de Mario Kart 8 Deluxe, du Mario Kart Stadium au Pass circuits additionnels. Clique sur un circuit pour voir son classement complet.`),
+      title: tr(`${GAME.name} ${cc}cc World Records – All ${N_TRACKS} Tracks${suffix}`, `Records du monde ${GAME.name} en ${cc}cc – Les ${N_TRACKS} circuits${suffix}`),
+      description: tr(`Current ${cc}cc time trial record on every ${GAME.name} track, from Mario Kart Stadium to the ${dlc}. Click a track for the full leaderboard.`,
+        `Le record contre-la-montre actuel en ${cc}cc sur chaque circuit de ${GAME.name}, du Mario Kart Stadium au ${dlc}. Clique sur un circuit pour voir son classement complet.`),
       crumbs: [crumb(tr('Tracks', 'Circuits'), url.tracks(cc))],
       html: `
-  <div class="page-head"><div><h1>${tr(`Mario Kart 8 Deluxe ${cc}cc world records`, `Records du monde Mario Kart 8 Deluxe en ${cc}cc`)}</h1><p>${tr(`The current ${cc}cc time trial record on all 96 tracks, base game and Booster Course Pass. Click a track to see its full leaderboard.`,
-    `Le record contre-la-montre actuel en ${cc}cc sur les 96 circuits, jeu de base et Pass circuits additionnels. Clique sur un circuit pour voir son classement complet.`)}</p></div>
+  <div class="page-head"><div><h1>${tr(`${GAME.name} ${cc}cc world records`, `Records du monde ${GAME.name} en ${cc}cc`)}</h1><p>${tr(`The current ${cc}cc time trial record on all ${N_TRACKS} tracks, base game and ${dlc}. Click a track to see its full leaderboard.`,
+    `Le record contre-la-montre actuel en ${cc}cc sur les ${N_TRACKS} circuits, jeu de base et ${dlc}. Clique sur un circuit pour voir son classement complet.`)}</p></div>
     <div class="toolbar"><input id="q" type="search" placeholder="${tr('Search a track…', 'Chercher un circuit…')}" aria-label="${tr('Search a track', 'Chercher un circuit')}">${ccToggle(cc, url.tracks)}</div></div>
   <div id="cups">${byCup.map(({ cup, i, list }) => `
     <section class="cup" data-cup>
-      <h2><span style="color:${CUP_COLORS[i]}" aria-hidden="true">●</span>${esc(cup)}${i >= 12 ? ' <span class="pill">Booster Pass</span>' : ''}</h2>
+      <h2><span style="color:${CUP_COLORS[i]}" aria-hidden="true">●</span>${esc(cup)}${list[0]?.dlc ? ` <span class="pill">${GAME.dlcPill}</span>` : ''}</h2>
       <div class="tracks">${list.map((t) => {
         const r = wr[t.id];
         return `<a class="track" href="${url.track(t.id, cc)}" style="--c:${CUP_COLORS[i]}" data-name="${searchName(t)}">
@@ -52,22 +53,22 @@ export default function leaderboardPages(ctx) {
     const intro = wr && !filtered
       ? tr(`Current ${cc}cc record: <b>${fmt(wr.time_ms)}</b> by ${flag(wr.country)}<b>${esc(wr.name)}</b>. ${rows.length} player${rows.length > 1 ? 's' : ''} ranked.`,
         `Record actuel en ${cc}cc : <b>${fmt(wr.time_ms)}</b> par ${flag(wr.country)}<b>${esc(wr.name)}</b>. ${rows.length} joueur${rows.length > 1 ? 's' : ''} classé${rows.length > 1 ? 's' : ''}.`)
-      : `${esc(t.cup)} · ${t.dlc ? tr('Booster Course Pass', 'Pass circuits additionnels') : tr('Base game', 'Jeu de base')}`;
+      : `${esc(t.cup)} · ${t.dlc ? dlc : tr('Base game', 'Jeu de base')}`;
     return {
-      title: tr(`${t.name} ${cc}cc World Record – Mario Kart 8 Deluxe${suffix}`, `Record du monde ${t.name} ${cc}cc – Mario Kart 8 Deluxe${suffix}`),
+      title: tr(`${t.name} ${cc}cc World Record – ${GAME.name}${suffix}`, `Record du monde ${t.name} ${cc}cc – ${GAME.name}${suffix}`),
       description: wr
-        ? tr(`${t.name} ${cc}cc record in Mario Kart 8 Deluxe: ${fmt(wr.time_ms)} by ${wr.name} (${countryName(wr.country)}). Full time trial leaderboard with ${rows.length} ranked player${rows.length > 1 ? 's' : ''} and video proofs.`,
-          `Record de ${t.name} en ${cc}cc dans Mario Kart 8 Deluxe : ${fmt(wr.time_ms)} par ${wr.name} (${countryName(wr.country)}). Classement contre-la-montre complet avec ${rows.length} joueur${rows.length > 1 ? 's' : ''} classé${rows.length > 1 ? 's' : ''} et preuves vidéo.`)
-        : tr(`${t.name} ${cc}cc time trial leaderboard for Mario Kart 8 Deluxe (${t.cup}). No time yet: submit yours and set the first record!`,
-          `Classement contre-la-montre ${t.name} ${cc}cc de Mario Kart 8 Deluxe (${t.cup}). Aucun temps pour l’instant : envoie le tien et établis le premier record !`),
+        ? tr(`${t.name} ${cc}cc record in ${GAME.name}: ${fmt(wr.time_ms)} by ${wr.name} (${countryName(wr.country)}). Full time trial leaderboard with ${rows.length} ranked player${rows.length > 1 ? 's' : ''} and video proofs.`,
+          `Record de ${t.name} en ${cc}cc dans ${GAME.name} : ${fmt(wr.time_ms)} par ${wr.name} (${countryName(wr.country)}). Classement contre-la-montre complet avec ${rows.length} joueur${rows.length > 1 ? 's' : ''} classé${rows.length > 1 ? 's' : ''} et preuves vidéo.`)
+        : tr(`${t.name} ${cc}cc time trial leaderboard for ${GAME.name} (${t.cup}). No time yet: submit yours and set the first record!`,
+          `Classement contre-la-montre ${t.name} ${cc}cc de ${GAME.name} (${t.cup}). Aucun temps pour l’instant : envoie le tien et établis le premier record !`),
       crumbs: [crumb(tr('Tracks', 'Circuits'), url.tracks(cc)), crumb(`${t.name} ${cc}cc`, url.track(t.id, cc))],
       jsonLd: rows.length ? [{
-        '@context': 'https://schema.org', '@type': 'ItemList', name: tr(`${t.name} ${cc}cc leaderboard – Mario Kart 8 Deluxe`, `Classement ${t.name} ${cc}cc – Mario Kart 8 Deluxe`),
+        '@context': 'https://schema.org', '@type': 'ItemList', name: tr(`${t.name} ${cc}cc leaderboard – ${GAME.name}`, `Classement ${t.name} ${cc}cc – ${GAME.name}`),
         numberOfItems: rows.length,
         itemListElement: rows.slice(0, 10).map((r, i) => ({ '@type': 'ListItem', position: i + 1, name: `${r.name} – ${fmt(r.time_ms)}`, url: `${L.siteUrl}${url.player(r.name, cc)}` })),
       }] : [],
       html: `
-  <div class="page-head"><div><p class="crumbs"><a class="player-link" href="${url.tracks(cc)}">← ${tr('Tracks', 'Circuits')}</a> · Mario Kart 8 Deluxe · ${esc(t.cup)}</p>
+  <div class="page-head"><div><p class="crumbs"><a class="player-link" href="${url.tracks(cc)}">← ${tr('Tracks', 'Circuits')}</a> · ${GAME.name} · ${esc(t.cup)}</p>
       <h1>${esc(t.name)} <span class="h1-cc">${cc}cc</span></h1><p>${intro}</p></div>
     <div class="toolbar"><select id="country" aria-label="${tr('Country', 'Pays')}">${countryOptions(country)}</select>${regionSelect(region)}${ccToggle(cc, (c) => url.track(t.id, c, { country, region }))}</div></div>
   ${rows.length >= 3 ? `<div class="podium">${[1, 0, 2].map((i) => `<div class="card ${i === 0 ? 'p1' : ''}">
@@ -123,12 +124,12 @@ export default function leaderboardPages(ctx) {
   function players(route, { rows }) {
     const { cc, country, region } = route;
     return {
-      title: tr(`Mario Kart 8 Deluxe ${cc}cc Player Rankings${suffix}`, `Classement des joueurs Mario Kart 8 Deluxe en ${cc}cc${suffix}`),
-      description: tr(`Best Mario Kart 8 Deluxe time trial players in ${cc}cc, ranked by points over all 96 tracks: records held, tracks played and total points.`,
-        `Les meilleurs joueurs contre-la-montre de Mario Kart 8 Deluxe en ${cc}cc, classés par points sur les 96 circuits : records, circuits joués et total de points.`),
+      title: tr(`${GAME.name} ${cc}cc Player Rankings${suffix}`, `Classement des joueurs ${GAME.name} en ${cc}cc${suffix}`),
+      description: tr(`Best ${GAME.name} time trial players in ${cc}cc, ranked by points over all ${N_TRACKS} tracks: records held, tracks played and total points.`,
+        `Les meilleurs joueurs contre-la-montre de ${GAME.name} en ${cc}cc, classés par points sur les ${N_TRACKS} circuits : records, circuits joués et total de points.`),
       crumbs: [crumb(tr('Players', 'Joueurs'), url.players(cc))],
       html: `
-  <div class="page-head"><div><h1>${tr(`Mario Kart 8 Deluxe ${cc}cc player rankings`, `Classement des joueurs Mario Kart 8 Deluxe en ${cc}cc`)}</h1><p>${tr('The best Mario Kart 8 Deluxe time trial players, ranked by points on all tracks (1,000 points per record).', 'Les meilleurs joueurs contre-la-montre de Mario Kart 8 Deluxe, classés par points sur tous les circuits (1 000 points par record).')} <a class="player-link" href="${h('/points')}">${tr('How points work', 'Comment marchent les points')}</a></p></div>
+  <div class="page-head"><div><h1>${tr(`${GAME.name} ${cc}cc player rankings`, `Classement des joueurs ${GAME.name} en ${cc}cc`)}</h1><p>${tr(`The best ${GAME.name} time trial players, ranked by points on all tracks (1,000 points per record).`, `Les meilleurs joueurs contre-la-montre de ${GAME.name}, classés par points sur tous les circuits (1 000 points par record).`)} <a class="player-link" href="${h('/points')}">${tr('How points work', 'Comment marchent les points')}</a></p></div>
     <div class="toolbar"><select id="country" aria-label="${tr('Country', 'Pays')}">${countryOptions(country)}</select>${regionSelect(region)}${ccToggle(cc, (c) => url.players(c, { country, region }))}</div></div>
   ${rows.length > 1 ? `<div class="table-tools"><input type="search" class="table-filter" data-filter placeholder="${tr('Find a player…', 'Chercher un joueur…')}" aria-label="${tr('Find a player…', 'Chercher un joueur…')}"><span class="muted small table-count" aria-live="polite"></span></div>` : ''}
   ${rows.length ? `<div class="card table-wrap"><table data-sort>
@@ -137,7 +138,7 @@ export default function leaderboardPages(ctx) {
       <td>${rank(i + 1)}</td>
       <td>${flag(r.country)}${playerLink(r.player_id, r.name, cc)}</td>
       <td class="hide-sm muted">${esc(regionName(r.region))}</td>
-      <td class="num">${r.tracks}/96</td>
+      <td class="num">${r.tracks}/${N_TRACKS}</td>
       <td class="num">${recordsPill(r.records)}</td>
       <td class="num time">${num(r.points)}</td>
       <td class="hide-sm date-cell">${ago(r.last_at)}</td></tr>`).join('')}</tbody></table></div>`
@@ -148,12 +149,12 @@ export default function leaderboardPages(ctx) {
   function countries(route, { rows }) {
     const { cc } = route;
     return {
-      title: tr(`Mario Kart 8 Deluxe ${cc}cc Country Rankings${suffix}`, `Classement des pays Mario Kart 8 Deluxe en ${cc}cc${suffix}`),
-      description: tr(`Which country has the best Mario Kart 8 Deluxe time trial players? ${cc}cc ranking by country: players, records and total points.`,
-        `Quel pays a les meilleurs joueurs contre-la-montre de Mario Kart 8 Deluxe ? Classement par pays en ${cc}cc : joueurs, records et total de points.`),
+      title: tr(`${GAME.name} ${cc}cc Country Rankings${suffix}`, `Classement des pays ${GAME.name} en ${cc}cc${suffix}`),
+      description: tr(`Which country has the best ${GAME.name} time trial players? ${cc}cc ranking by country: players, records and total points.`,
+        `Quel pays a les meilleurs joueurs contre-la-montre de ${GAME.name} ? Classement par pays en ${cc}cc : joueurs, records et total de points.`),
       crumbs: [crumb(tr('Countries', 'Pays'), url.countries(cc))],
       html: `
-  <div class="page-head"><div><h1>${tr(`Mario Kart 8 Deluxe ${cc}cc country rankings`, `Classement des pays Mario Kart 8 Deluxe en ${cc}cc`)}</h1><p>${tr('Which country has the fastest Mario Kart 8 Deluxe players? Sum of the points of every player from each country.', 'Quel pays a les joueurs de Mario Kart 8 Deluxe les plus rapides ? Somme des points de tous les joueurs de chaque pays.')}</p></div>${ccToggle(cc, url.countries)}</div>
+  <div class="page-head"><div><h1>${tr(`${GAME.name} ${cc}cc country rankings`, `Classement des pays ${GAME.name} en ${cc}cc`)}</h1><p>${tr(`Which country has the fastest ${GAME.name} players? Sum of the points of every player from each country.`, `Quel pays a les joueurs de ${GAME.name} les plus rapides ? Somme des points de tous les joueurs de chaque pays.`)}</p></div>${ccToggle(cc, url.countries)}</div>
   ${rows.length > 1 ? `<div class="table-tools"><input type="search" class="table-filter" data-filter placeholder="${tr('Find a country…', 'Chercher un pays…')}" aria-label="${tr('Find a country…', 'Chercher un pays…')}"><span class="muted small table-count" aria-live="polite"></span></div>` : ''}
   ${rows.length ? `<div class="card table-wrap"><table data-sort>
     <thead><tr><th>#</th><th>${tr('Country', 'Pays')}</th><th class="hide-sm">${tr('Region', 'Région')}</th><th class="num">${tr('Players', 'Joueurs')}</th><th class="num">Records</th><th class="hide-sm">${tr('Top player', 'Meilleur joueur')}</th><th class="num">Points</th></tr></thead>
@@ -172,12 +173,12 @@ export default function leaderboardPages(ctx) {
   function regions(route, { rows }) {
     const { cc } = route;
     return {
-      title: tr(`Mario Kart 8 Deluxe ${cc}cc Rankings by Region${suffix}`, `Classement par région Mario Kart 8 Deluxe en ${cc}cc${suffix}`),
-      description: tr(`Europe vs North America vs Asia and the rest of the world: Mario Kart 8 Deluxe ${cc}cc time trial ranking by region.`,
-        `Europe contre Amérique du Nord, Asie et reste du monde : classement contre-la-montre Mario Kart 8 Deluxe en ${cc}cc par région.`),
+      title: tr(`${GAME.name} ${cc}cc Rankings by Region${suffix}`, `Classement par région ${GAME.name} en ${cc}cc${suffix}`),
+      description: tr(`Europe vs North America vs Asia and the rest of the world: ${GAME.name} ${cc}cc time trial ranking by region.`,
+        `Europe contre Amérique du Nord, Asie et reste du monde : classement contre-la-montre ${GAME.name} en ${cc}cc par région.`),
       crumbs: [crumb(tr('Regions', 'Régions'), url.regions(cc))],
       html: `
-  <div class="page-head"><div><h1>${tr(`Mario Kart 8 Deluxe ${cc}cc region rankings`, `Classement par région Mario Kart 8 Deluxe en ${cc}cc`)}</h1><p>${tr('Europe vs the Americas vs the rest of the world: sum of the points of every player from each region.', 'Europe contre Amériques et reste du monde : somme des points de tous les joueurs de chaque région.')}</p></div>${ccToggle(cc, url.regions)}</div>
+  <div class="page-head"><div><h1>${tr(`${GAME.name} ${cc}cc region rankings`, `Classement par région ${GAME.name} en ${cc}cc`)}</h1><p>${tr('Europe vs the Americas vs the rest of the world: sum of the points of every player from each region.', 'Europe contre Amériques et reste du monde : somme des points de tous les joueurs de chaque région.')}</p></div>${ccToggle(cc, url.regions)}</div>
   ${rows.length ? `<div class="card table-wrap"><table data-sort>
     <thead><tr><th>#</th><th>${tr('Region', 'Région')}</th><th class="num">${tr('Countries', 'Pays')}</th><th class="num">${tr('Players', 'Joueurs')}</th><th class="num">Records</th><th class="hide-sm">${tr('Top player', 'Meilleur joueur')}</th><th class="num">Points</th></tr></thead>
     <tbody>${rows.map((r, i) => `<tr>

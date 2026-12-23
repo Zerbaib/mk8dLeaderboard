@@ -2,7 +2,7 @@
 import { esc } from '../core.js';
 
 export default function eventPages(ctx) {
-  const { LOCALE, fr, url, trackById, trackName, h, tr, suffix, crumb, empty, notfound, flag, playerLink, rank, v, L,
+  const { GAME, LOCALE, fr, url, trackById, trackName, h, tr, suffix, crumb, empty, notfound, flag, playerLink, rank, v, L,
     mail, SITE, longDate } = ctx;
 
   const utc = (sql) => `${new Date(`${sql.replace(' ', 'T')}Z`).toLocaleString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
@@ -37,9 +37,9 @@ export default function eventPages(ctx) {
     const live = list.filter((e) => e.status === 'running' || e.status === 'reviewing');
     const past = list.filter((e) => e.status === 'ended');
     return {
-      title: tr(`Mario Kart 8 Deluxe contests and prizes${suffix}`, `Concours Mario Kart 8 Deluxe avec lots${suffix}`),
-      description: tr('Free Mario Kart 8 Deluxe time trial contests: track of the week, biggest progress, invitations and battle of countries, with prizes.',
-        'Concours contre-la-montre Mario Kart 8 Deluxe gratuits : circuit de la semaine, plus grosse progression, invitations et bataille des pays, avec des lots.'),
+      title: tr(`${GAME.name} contests and prizes${suffix}`, `Concours ${GAME.name} avec lots${suffix}`),
+      description: tr(`Free ${GAME.name} time trial contests: track of the week, biggest progress, invitations and battle of countries, with prizes.`,
+        `Concours contre-la-montre ${GAME.name} gratuits : circuit de la semaine, plus grosse progression, invitations et bataille des pays, avec des lots.`),
       crumbs: [crumb(tr('Events', 'Concours'), h('/events'))],
       html: `
   <div class="page-head"><div><h1>${tr('Contests', 'Concours')}</h1><p>${tr('Free contests with prizes for the community. No purchase needed.', 'Des concours gratuits avec des lots pour la communauté. Sans obligation d’achat.')} <a class="player-link" href="${h('/events/rules')}">${tr('Official rules', 'Règlement officiel')}</a></p></div></div>
@@ -56,9 +56,9 @@ export default function eventPages(ctx) {
     const scoreHead = fr ? { track: 'Temps', progress: 'Points gagnés', invites: 'Joueurs invités', countries: 'Points gagnés' }[e.type]
       : { track: 'Time', progress: 'Points gained', invites: 'Invited players', countries: 'Points gained' }[e.type];
     return {
-      title: tr(`${eventTitle(e)} — Mario Kart 8 Deluxe contest${suffix}`, `${eventTitle(e)} — Concours Mario Kart 8 Deluxe${suffix}`),
-      description: tr(`${eventTitle(e)}: free Mario Kart 8 Deluxe contest, prize ${prizeText(e)}. ${e.status === 'running' ? `Ends ${utc(e.ends_at)}.` : ''}`,
-        `${eventTitle(e)} : concours Mario Kart 8 Deluxe gratuit, lot ${prizeText(e)}. ${e.status === 'running' ? `Fin le ${utc(e.ends_at)}.` : ''}`),
+      title: tr(`${eventTitle(e)} — ${GAME.name} contest${suffix}`, `${eventTitle(e)} — Concours ${GAME.name}${suffix}`),
+      description: tr(`${eventTitle(e)}: free ${GAME.name} contest, prize ${prizeText(e)}. ${e.status === 'running' ? `Ends ${utc(e.ends_at)}.` : ''}`,
+        `${eventTitle(e)} : concours ${GAME.name} gratuit, lot ${prizeText(e)}. ${e.status === 'running' ? `Fin le ${utc(e.ends_at)}.` : ''}`),
       crumbs: [crumb(tr('Events', 'Concours'), h('/events')), crumb(eventTitle(e), h(`/events/${e.id}`))],
       html: `
   <div class="page-head"><div><p class="crumbs"><a class="player-link" href="${h('/events')}">← ${tr('Contests', 'Concours')}</a> · ${tr('Contest', 'Concours')} #${e.id}</p>

@@ -4,7 +4,8 @@
 const fs = require('fs');
 const path = require('path');
 const { db } = require('./connection');
-const { TRACKS, TRACK_BY_ID } = require('../game/tracks');
+const { ALL_TRACKS, TRACK_BY_ID, gameOfTrack } = require('../game/tracks');
+const { DEFAULT_GAME, GAME_BY_ID } = require('../game/games');
 const PARTS = require('../game/parts');
 const { COUNTRY_BY_CODE } = require('../game/countries');
 const { parseTime, formatTime, parseSplits, readSplits } = require('./time');
@@ -28,7 +29,8 @@ const log = (admin, action, target, details = '') => {
 const logList = (limit = 200) => db.prepare('SELECT * FROM admin_log ORDER BY id DESC LIMIT ?').all(limit);
 
 const partName = (id) => (id ? PARTS.byId[id]?.name || id : '—');
-const trackName = (id) => TRACK_BY_ID[id]?.name || id;
+// (with its game when it is not the default one)
+const trackName = (id) => `${TRACK_BY_ID[id]?.name || id}${gameOfTrack(id) === DEFAULT_GAME ? '' : ` (${GAME_BY_ID[gameOfTrack(id)].short})`}`;
 // "Grant, Mario Kart Stadium 150cc, 1:52.345" for the log
 const describe = (s) => `${s.player_name}, ${trackName(s.track_id)} ${s.cc}cc, ${formatTime(s.time_ms)}`;
 
@@ -42,7 +44,7 @@ function searchSubs({ q = '', status = '', limit = 50 } = {}) {
   const params = { limit: Math.min(200, Math.max(1, Number(limit) || 50)) };
   const text = String(q).trim();
   if (/^#?\d+$/.test(text)) { where.push('s.id = @id'); params.id = Number(text.replace('#', '')); } else if (text) {
-    const tracks = TRACKS.filter((t) => `${t.name} ${t.nameFr}`.toLowerCase().includes(text.toLowerCase())).map((t) => t.id);
+    const tracks = ALL_TRACKS.filter((t) => `${t.name} ${t.nameFr}`.toLowerCase().includes(text.toLowerCase())).map((t) => t.id);
     params.like = `%${text}%`;
     where.push(`(s.player_name LIKE @like OR s.discord_name LIKE @like${tracks.length ? ` OR s.track_id IN (${tracks.map((_, i) => `@t${i}`).join(', ')})` : ''})`);
     tracks.forEach((t, i) => { params[`t${i}`] = t; });
@@ -103,6 +105,8 @@ function editSub(id, body, admin) {
   const parts = ['character', 'body', 'tires', 'glider'].map((f) => (f in next ? next[f] : s[f]));
   if (parts.some(Boolean) && !parts.every(Boolean)) return { error: 'Choose the full combo (character, body, tires and glider), or none.' };
   const trackId = next.track_id || s.track_id;
+  const missing = parts.find((id) => id && !PARTS.inGame(id, gameOfTrack(trackId)));
+  if (missing) return { error: `${PARTS.byId[missing]?.name || missing} is not in ${GAME_BY_ID[gameOfTrack(trackId)].name}.` };
   const timeMs = next.time_ms || s.time_ms;
   if (body.splits !== undefined) {
     const laps = TRACK_BY_ID[trackId]?.laps || 3;

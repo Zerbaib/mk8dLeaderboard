@@ -3,13 +3,31 @@
 import { makeUrl, esc, CUP_COLORS, fmt } from './core.js';
 
 export function createContext(meta, lang = 'en') {
+  // The game of these pages (src/game/games.js) and its number of tracks
+  const GAME = meta.games.find((g) => g.id === meta.game);
+  const N_TRACKS = meta.tracks.length;
+  const gameRoot = (g) => g.url.replace(/\/$/, ''); // '' or '/mk8'
   const fr = lang === 'fr';
   // tr('English', 'Français'): the text of the page's language
   const tr = (en, frText) => (fr ? frText : en);
   const LOCALE = fr ? 'fr-FR' : 'en-GB';
-  const P = fr ? '/fr' : '';
-  const h = (path) => (path === '/' ? (P || '/') : `${P}${path}`); // internal link in the page's language
-  const url = makeUrl(P);
+  const LP = fr ? '/fr' : '';
+  const P = `${LP}${gameRoot(GAME)}`;
+  // Pages with the same text for every game: at the root of the site only
+  const SHARED = /^\/(terms|privacy|legal|admin|events\/rules)(?=[?#]|$)/;
+  // Internal link in the page's language and game
+  const h = (path) => (path === '/' ? (P || '/') : `${SHARED.test(path) ? LP : P}${path}`);
+  // A track link goes to the game of the track (its id starts with the prefix of the game, not shown in the address)
+  const PREFIXED = meta.games.filter((g) => g.url && g.trackPrefix);
+  const rootGame = meta.games.find((g) => g.url === '/');
+  const trackPart = (L) => (id) => {
+    const g = PREFIXED.find((x) => String(id).startsWith(x.trackPrefix)) || rootGame;
+    return `${L}${gameRoot(g)}/track/${String(id).slice(g.trackPrefix.length)}`;
+  };
+  const urlsFor = (L) => makeUrl(`${L}${gameRoot(GAME)}`, trackPart(L));
+  const url = urlsFor(LP);
+  // The same page in another game (game choice of the player page)
+  const urlInGame = (g) => makeUrl(`${LP}${gameRoot(g)}`, trackPart(LP));
   const num = (n) => Number(n || 0).toLocaleString(fr ? 'fr-FR' : 'en-US');
   const ordinal = (n) => { if (fr) return n === 1 ? '1er' : `${n}e`; const s = ['th', 'st', 'nd', 'rd']; const v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
   const longDate = (d) => new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -20,7 +38,11 @@ export function createContext(meta, lang = 'en') {
   const TRACKS = fr ? meta.tracks.map((t) => ({ ...t, name: t.nameFr || t.name, cup: t.cupFr || t.cup, nameEn: t.name })) : meta.tracks;
   const CUPS = fr && meta.cupsFr ? meta.cupsFr : meta.cups;
   const trackById = Object.fromEntries(TRACKS.map((t) => [t.id, t]));
-  const trackName = (id) => trackById[id]?.name || id;
+  const trackBySlug = Object.fromEntries(TRACKS.map((t) => [t.slug, t]));
+  // Tracks of the other games: by name only, followed by their game ("Water Park (MK8)")
+  const otherTracks = Object.fromEntries((meta.otherTracks || []).map((t) => [t.id,
+    `${fr ? t.nameFr || t.name : t.name} (${meta.games.find((g) => g.id === t.game)?.short})`]));
+  const trackName = (id) => trackById[id]?.name || otherTracks[id] || id;
   const searchName = (t) => esc(`${t.name} ${t.nameEn || ''}`.trim().toLowerCase());
   const regionById = Object.fromEntries(meta.regions.map((r) => [r.id, r]));
   // Country names in French come from the browser / Node (Intl), regions from this list
@@ -138,9 +160,15 @@ export function createContext(meta, lang = 'en') {
     // /fr/... : French version of the same page
     const lang = parts[0] === 'fr' ? 'fr' : 'en';
     if (lang === 'fr') parts.shift();
-    const u = makeUrl(lang === 'fr' ? '/fr' : '');
+    // /mk8/... : pages of that game (the pages of another game are not known here)
+    const root = gameRoot(GAME).slice(1);
+    if (root) { if (parts[0] === root) parts.shift(); else return { view: 'notfound', lang, game: meta.game }; }
+    const L = lang === 'fr' ? '/fr' : '';
+    // Same texts for every game: one address, at the root of the site
+    if (root && SHARED.test(`/${parts.join('/')}`)) return { redirect: `${L}/${parts.join('/')}${search || ''}` };
+    const u = urlsFor(L);
     const route = parseParts(parts, q, { cc, country, region, u });
-    return route.redirect ? route : { ...route, lang };
+    return route.redirect ? route : { ...route, lang, game: meta.game };
   }
   const privateCode = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
   function parseParts(parts, q, { cc, country, region, u }) {
@@ -148,15 +176,16 @@ export function createContext(meta, lang = 'en') {
     const n = parts.length;
     if (n === 0) return { view: 'home' };
     if (n === 1 && p0 === 'tracks') return { view: 'tracks', cc };
-    if (p0 === 'track' && trackById[p1]) {
-      if (n === 2) return { redirect: u.track(p1, 150) };
-      if (n === 3 && /^(150|200)cc$/.test(p2)) return { view: 'track', id: p1, cc: parseInt(p2, 10), country, region };
+    if (p0 === 'track' && Object.hasOwn(trackBySlug, p1 || '')) {
+      const { id } = trackBySlug[p1];
+      if (n === 2) return { redirect: u.track(id, 150) };
+      if (n === 3 && /^(150|200)cc$/.test(p2)) return { view: 'track', id, cc: parseInt(p2, 10), country, region };
     }
     if (n === 1 && p0 === 'players') return { view: 'players', cc, country, region };
     if (n === 2 && p0 === 'player' && p1) return { view: 'player', name: p1, cc };
     if (n === 1 && p0 === 'countries') return { view: 'countries', cc };
     if (n === 1 && p0 === 'regions') return { view: 'regions', cc };
-    if (n === 1 && p0 === 'submit') return { view: 'submit', track: trackById[q.get('track')] ? q.get('track') : '', fresh: q.has('new'), private: privateCode(q.get('private')),
+    if (n === 1 && p0 === 'submit') return { view: 'submit', track: Object.hasOwn(trackBySlug, q.get('track') || '') ? trackBySlug[q.get('track')].id : '', fresh: q.has('new'), private: privateCode(q.get('private')),
       event: /^\d{1,9}$/.test(q.get('event') || '') ? Number(q.get('event')) : null, pickCc: ['150', '200'].includes(q.get('cc')) ? Number(q.get('cc')) : null };
     if (n === 1 && p0 === 'private') return { view: 'privateHome' };
     if (n === 2 && p0 === 'private' && privateCode(p1)) {
@@ -212,11 +241,11 @@ export function createContext(meta, lang = 'en') {
 
   // ---------- Pages ----------
   // Each page returns { html, title, description, crumbs, jsonLd, noindex }
-  const SITE = L.siteName;
+  const SITE = GAME.site || L.siteName;
   const suffix = ` | ${SITE}`;
   const crumb = (name, path) => ({ name, path });
 
-  return { lang, fr, tr, LOCALE, P, h, url, num, ordinal, longDate, plural, L, countryByCode, TRACKS, CUPS, trackById,
+  return { GAMES: meta.games.filter((g) => g.url), GAME, N_TRACKS, urlInGame, LP, lang, fr, tr, LOCALE, P, h, url, num, ordinal, longDate, plural, L, countryByCode, TRACKS, CUPS, trackById,
     trackName, searchName, regionById, frNames, countryName, REGION_FR, regionName, flag, rank, playerLink, proofHref,
     SHARE_ICON, shareBtn, proofCell, cupColor, initials, trackImage, PART_KINDS, PARTS, partById, partIcon, hasCombo,
     comboCell, recordsPill, empty, sqlDate, shortDate, shortDateTime, secs, ago, agoText, fullDate, progressChart, ccToggle, sortedCountries,

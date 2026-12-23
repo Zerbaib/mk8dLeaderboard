@@ -40,7 +40,7 @@ async function privateBoardsEnded() {
     const pb = privateBoards.publicBoard(b);
     const track = TRACK_BY_ID[b.track_id];
     const podium = pb.standings.slice(0, 3).map((r, i) => `${E.medal(i + 1)} **${r.name}** — ${store.formatTime(r.time_ms)}`).join('\n');
-    const link = `${LEGAL.siteUrl}/private/${b.code}`;
+    const link = `${LEGAL.siteUrl}${privateBoards.boardPath(b)}`;
     await discord.dm(b.owner_discord_id, E.card({
       title: `🏁 Your private leaderboard is over: ${b.title}`,
       color: E.COLORS.brand,
@@ -52,7 +52,7 @@ async function privateBoardsEnded() {
       ],
       thumbnail: E.trackImage(b.track_id),
       // Preview image of the private page (winner and podium)
-      image: E.pageImage(`/private/${b.code}`),
+      image: E.pageImage(privateBoards.boardPath(b)),
       timestamp: true,
     }));
   }

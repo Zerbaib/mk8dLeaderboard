@@ -3,7 +3,7 @@
 import { esc, fmt } from '../core.js';
 
 export default function activityPages(ctx) {
-  const { tr, h, url, flag, playerLink, trackById, ago, sqlDate, longDate, num, empty, secs, crumb, suffix } = ctx;
+  const { GAME, tr, h, url, flag, playerLink, trackById, ago, sqlDate, longDate, num, empty, secs, crumb, suffix } = ctx;
 
   const KINDS = {
     wr: { tag: 'WR', name: tr('World record', 'Record du monde'), many: tr('World records', 'Records du monde') },
@@ -81,9 +81,9 @@ export default function activityPages(ctx) {
     }).join('');
     const stat = (k, n) => `<a class="card stat stat-${k}" href="${link({ type: k, before: null })}"><b>${num(n)}</b><span>${KINDS[k].many}</span></a>`;
     return {
-      title: tr(`Activity – new Mario Kart 8 Deluxe records${suffix}`, `Activité – nouveaux records Mario Kart 8 Deluxe${suffix}`),
-      description: tr('Every new world record, regional and national record and personal best approved on the Mario Kart 8 Deluxe time trial leaderboard, as it happens.',
-        'Chaque nouveau record du monde, régional, national et record perso validé sur le classement contre-la-montre de Mario Kart 8 Deluxe, en direct.'),
+      title: tr(`Activity – new ${GAME.name} records${suffix}`, `Activité – nouveaux records ${GAME.name}${suffix}`),
+      description: tr(`Every new world record, regional and national record and personal best approved on the ${GAME.name} time trial leaderboard, as it happens.`,
+        `Chaque nouveau record du monde, régional, national et record perso validé sur le classement contre-la-montre de ${GAME.name}, en direct.`),
       crumbs: [crumb(tr('Activity', 'Activité'), h('/activity'))],
       noindex: Boolean(route.before),
       html: `

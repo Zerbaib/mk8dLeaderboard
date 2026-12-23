@@ -2,7 +2,7 @@
 import { esc, fmt, gap } from '../core.js';
 
 export default function playerPages(ctx) {
-  const { tr, regionName, countryName, trackName, shortDate, suffix, num, crumb, url, flag, ccToggle, trackById,
+  const { GAME, N_TRACKS, GAMES, urlInGame, tr, regionName, countryName, trackName, shortDate, suffix, num, crumb, url, flag, ccToggle, trackById,
     comboCell, proofCell, shareBtn, empty, trackImage, secs, progressChart } = ctx;
 
   const times = (n) => (n > 1 ? ` (×${n})` : '');
@@ -80,22 +80,28 @@ export default function playerPages(ctx) {
   }
   const badgesRow = (list) => (list && list.length ? `<div class="badges">${list.map(badge).join('')}</div>` : '');
 
-  function player(route, { player: p, records, history = [], badges = [] }) {
+  // Choice of the game whose times are shown, with the player's number of times in each: only the open games
+  const gameTabs = (p, cc, counts) => (GAMES.length < 2 ? '' : `<nav class="seg game-seg" aria-label="${tr('Game', 'Jeu')}">${GAMES.map((g) => {
+    const n = counts[g.id] || 0;
+    return `<a href="${urlInGame(g).player(p.name, cc)}" class="${g === GAME ? 'on' : ''}"${g === GAME ? ' aria-current="page"' : ''} title="${tr(`${num(n)} time${n === 1 ? '' : 's'}`, `${num(n)} temps`)}">${esc(g.name)} <span class="seg-n">${num(n)}</span></a>`;
+  }).join('')}</nav>`);
+
+  function player(route, { player: p, records, history = [], badges = [], gameTimes = {} }) {
     const { cc } = route;
     const list = records.filter((r) => r.cc === cc);
     const pts = list.reduce((a, r) => a + r.points, 0);
     const wrs = list.filter((r) => r.world_rank === 1).length;
     const allWrs = records.filter((r) => r.world_rank === 1).length;
     return {
-      title: tr(`${p.name} – Mario Kart 8 Deluxe ${cc}cc Times & Records${suffix}`, `${p.name} – Temps et records Mario Kart 8 Deluxe en ${cc}cc${suffix}`),
-      description: tr(`${p.name} (${countryName(p.country)}) on the Mario Kart 8 Deluxe time trial leaderboard: ${list.length} track${list.length === 1 ? '' : 's'} in ${cc}cc, ${wrs} record${wrs === 1 ? '' : 's'}, ${num(pts)} points.`,
-        `${p.name} (${countryName(p.country)}) au classement contre-la-montre de Mario Kart 8 Deluxe : ${list.length} circuit${list.length > 1 ? 's' : ''} en ${cc}cc, ${wrs} record${wrs > 1 ? 's' : ''}, ${num(pts)} points.`),
+      title: tr(`${p.name} – ${GAME.name} ${cc}cc Times & Records${suffix}`, `${p.name} – Temps et records ${GAME.name} en ${cc}cc${suffix}`),
+      description: tr(`${p.name} (${countryName(p.country)}) on the ${GAME.name} time trial leaderboard: ${list.length} track${list.length === 1 ? '' : 's'} in ${cc}cc, ${wrs} record${wrs === 1 ? '' : 's'}, ${num(pts)} points.`,
+        `${p.name} (${countryName(p.country)}) au classement contre-la-montre de ${GAME.name} : ${list.length} circuit${list.length > 1 ? 's' : ''} en ${cc}cc, ${wrs} record${wrs > 1 ? 's' : ''}, ${num(pts)} points.`),
       crumbs: [crumb(tr('Players', 'Joueurs'), url.players(cc)), crumb(p.name, url.player(p.name, cc))],
       jsonLd: [{
         '@context': 'https://schema.org', '@type': 'ProfilePage', dateCreated: `${p.created_at.replace(' ', 'T')}Z`,
         mainEntity: {
           '@type': 'Person', name: p.name, nationality: { '@type': 'Country', name: countryName(p.country) },
-          description: tr(`Mario Kart 8 Deluxe time trial player – ${allWrs} record${allWrs === 1 ? '' : 's'}`, `Joueur contre-la-montre Mario Kart 8 Deluxe – ${allWrs} record${allWrs > 1 ? 's' : ''}`),
+          description: tr(`${GAME.name} time trial player – ${allWrs} record${allWrs === 1 ? '' : 's'}`, `Joueur contre-la-montre ${GAME.name} – ${allWrs} record${allWrs > 1 ? 's' : ''}`),
         },
       }],
       html: `
@@ -103,9 +109,10 @@ export default function playerPages(ctx) {
       ${p.avatar ? `<img class="avatar avatar-img" src="${esc(p.avatar)}" alt="${esc(p.name)}" width="64" height="64" data-player="${p.id}">` : `<div class="avatar" aria-hidden="true">${esc(p.name[0].toUpperCase())}</div>`}
       <div><h1>${esc(p.name)}</h1><p>${flag(p.country)}${esc(countryName(p.country))} · ${esc(regionName(p.region))}</p>${badgesRow(badges)}</div>
     </div>${ccToggle(cc, (c) => url.player(p.name, c))}</div>
+  ${gameTabs(p, cc, gameTimes)}
   <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
     <div class="card stat"><b>${num(pts)}</b><span>${tr(`${cc}cc points`, `points en ${cc}cc`)}</span></div>
-    <div class="card stat"><b>${list.length}/96</b><span>${tr('tracks played', 'circuits joués')}</span></div>
+    <div class="card stat"><b>${list.length}/${N_TRACKS}</b><span>${tr('tracks played', 'circuits joués')}</span></div>
     <div class="card stat"><b>${wrs}</b><span>records</span></div>
   </div>
   ${list.length > 1 ? `<div class="table-tools"><input type="search" class="table-filter" data-filter placeholder="${tr('Find a track…', 'Chercher un circuit…')}" aria-label="${tr('Find a track', 'Chercher un circuit')}"><span class="muted small table-count" aria-live="polite"></span></div>` : ''}

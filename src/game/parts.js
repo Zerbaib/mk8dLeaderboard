@@ -1,4 +1,4 @@
-// Mario Kart 8 Deluxe combo parts (time trials: colour variants of a character share the same stats, so only one entry each).
+// Combo parts of Mario Kart 8 Deluxe, and which of them Mario Kart 8 (Wii U) has (NOT_IN_MK8) (time trials: colour variants of a character share the same stats, so only one entry each).
 // file = image name on the Super Mario Wiki (mariowiki.com), used by scripts/assets/download-part-images.js. Images © Nintendo.
 const list = (kind, rows) => rows.map(([name, file]) => ({
   id: `${kind}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`, name, file,
@@ -163,8 +163,18 @@ const FR = {
   'c-isabelle': "Marie",
 };
 
+// Added by Mario Kart 8 Deluxe or its Booster Course Pass: not in Mario Kart 8 on Wii U
+const NOT_IN_MK8 = new Set([
+  'c-birdo', 'c-king-boo', 'c-petey-piranha', 'c-gold-mario', 'c-peachette', 'c-dry-bones', 'c-bowser-jr', 'c-kamek',
+  'c-inkling-girl', 'c-inkling-boy', 'c-pauline', 'c-diddy-kong', 'c-funky-kong', 'c-wiggler',
+  'b-koopa-clown', 'b-master-cycle-zero', 'b-splat-buggy', 'b-inkstriker', 't-ancient-tires', 'g-paraglider',
+]);
+
 const PARTS = { character: characters, body: bodies, tires, glider: gliders };
 Object.values(PARTS).forEach((l) => l.forEach((p) => { p.nameFr = FR[p.id] || p.name; }));
 const ALL = [...characters, ...bodies, ...tires, ...gliders];
 const byId = Object.fromEntries(ALL.map((p) => [p.id, p]));
-module.exports = { PARTS, ALL, byId };
+// A known part, that this game has
+const inGame = (id, game) => Boolean(byId[id]) && !(game === 'mk8' && NOT_IN_MK8.has(id));
+const partsOf = (game) => Object.fromEntries(Object.entries(PARTS).map(([kind, list]) => [kind, list.filter((p) => inGame(p.id, game))]));
+module.exports = { PARTS, ALL, byId, inGame, partsOf };

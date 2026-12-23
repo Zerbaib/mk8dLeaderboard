@@ -2,7 +2,7 @@
 const express = require('express');
 const store = require('../db');
 const shareImage = require('../images/share');
-const { META, pages } = require('../views/site');
+const { METAS, pages } = require('../views/site');
 
 const router = express.Router();
 
@@ -26,7 +26,7 @@ router.get(/^\/share\/(\d+)\.png$/, async (req, res) => {
   const format = req.query.format === 'story' ? 'story' : 'post';
   const lang = req.query.lang === 'fr' ? 'fr' : 'en';
   try {
-    const png = await shareImage.image(Number(req.params[0]), META, format, lang);
+    const png = await shareImage.image(Number(req.params[0]), METAS, format, lang);
     if (!png) return res.status(404).end();
     if (req.query.download) res.attachment(`mk8dxtimes-${req.params[0]}-${format}.png`);
     res.set('Cache-Control', 'public, max-age=600').type('png').send(png);

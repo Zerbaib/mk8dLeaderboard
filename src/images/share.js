@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const og = require('./og');
 const store = require('../db');
+const { gameOfTrack } = require('../game/tracks');
+const { GAME_BY_ID } = require('../game/games');
 
 const { sharp, text, xml, ROOT, FLAGS } = og;
 const W = 1080;
@@ -18,13 +20,14 @@ const TEXTS = {
   fr: { wr: 'RECORD DU MONDE', of: (r, n) => `${r}${r === 1 ? 'er' : 'e'} SUR ${n}`, players: (n) => `${n} joueur${n > 1 ? 's' : ''} classé${n > 1 ? 's' : ''}`, gap: 'du record', tie: 'RECORD DU MONDE (ÉGALITÉ)' },
 };
 
-// info: from store.shareInfo; meta: the site's META (track and part images); lang: 'en' | 'fr'
+// info: from store.shareInfo; meta: the META of the game (track and part images); lang: 'en' | 'fr'
 async function render(info, meta, format = 'post', lang = 'en') {
   const THEME = theme.colors();
   const H = SIZES[format] || SIZES.post;
   const story = format === 'story';
   const T = TEXTS[lang] || TEXTS.en;
   const { FONT_TITLE, FONT_TEXT } = og.fonts();
+  const { brand: brandName } = GAME_BY_ID[meta.game];
   const track = meta.tracks.find((t) => t.id === info.track_id) || { name: info.track_id, cup: '' };
   const trackName = lang === 'fr' ? track.nameFr || track.name : track.name;
   const cupName = lang === 'fr' ? track.cupFr || track.cup : track.cup;
@@ -49,7 +52,7 @@ async function render(info, meta, format = 'post', lang = 'en') {
   let y = story ? 120 : 56;
   const logo = path.join(ROOT, 'public', 'logo.png');
   if (fs.existsSync(logo)) layers.push({ input: await sharp(logo).resize(76, 76, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(), left: M, top: y });
-  const brand = await text('<span foreground="' + THEME.text + '">MK8DX</span><span foreground="' + THEME.yellow + '">Times</span>', { font: 'Russo One', fontfile: FONT_TITLE, size: 42 });
+  const brand = await text('<span foreground="' + THEME.text + '">' + brandName + '</span><span foreground="' + THEME.yellow + '">Times</span>', { font: 'Russo One', fontfile: FONT_TITLE, size: 42 });
   layers.push({ input: brand.data, left: M + 92, top: y + 38 - Math.round(brand.info.height / 2) });
   const domain = await text('<span foreground="' + THEME['text-2'] + '">mk8dxtimes.com</span>', { font: 'Inter', fontfile: FONT_TEXT, size: 30 });
   layers.push({ input: domain.data, left: W - M - domain.info.width, top: y + 38 - Math.round(domain.info.height / 2) });
@@ -138,9 +141,10 @@ async function render(info, meta, format = 'post', lang = 'en') {
 
 // Small cache: the same image is often asked several times (preview, download, share)
 const cache = new Map();
-async function image(id, meta, format, lang) {
+async function image(id, metas, format, lang) {
   const info = store.shareInfo(id);
   if (!info) return null;
+  const meta = metas[gameOfTrack(info.track_id)];
   const key = JSON.stringify([theme.name(), id, format, lang, info.rank, info.total, info.wr_ms, info.character, info.body, info.tires, info.glider, info.name, info.country]);
   if (cache.has(key)) return cache.get(key);
   const png = await render(info, meta, format, lang);

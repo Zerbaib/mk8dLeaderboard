@@ -57,6 +57,17 @@ in purple), in the time window and in the moderators' Discord message.
 The game button next to the logo (in the menu on phones) opens a window with the Mario Kart games. The list is
 `src/game/games.js`: a game with `url: null` is shown as "Coming soon"; give it the address of its leaderboard to open it.
 
+### Mario Kart 8 (`/mk8`, `/fr/mk8`)
+
+The Wii U game has the same pages and features as Mario Kart 8 Deluxe, under `/mk8`: `/mk8/tracks`,
+`/mk8/track/water-park/150cc`, `/fr/mk8/players`...
+
+- **Times are never mixed**: leaderboards, rankings, records, statistics, activity, combos, private leaderboards and contests only use the times of their game.
+- **Accounts, profiles and badges are shared**: one Discord login, name, country and picture for every game. The badges (and the Discord roles that go with them) count the records and contests of every game; the list of a badge says which game a track is from. The player page shows the times of one game, picked with the buttons under the player's name (`/player/alice`, `/mk8/player/alice`), with the number of times in each.
+- **Content of the Wii U only**: 48 tracks (32 + the 16 of its two paid packs, marked "DLC Pass"). The Booster Course Pass and the characters and parts added by Deluxe (Inklings, King Boo, Dry Bones, Bowser Jr....) are not in the lists, and a time sent with one of them is refused (`NOT_IN_MK8` in `src/game/parts.js`).
+- The track and part images are the ones of Deluxe. An image named `mk8-<track>` in `public/img/tracks/` replaces the one of a track.
+- The legal pages, the contest rules and the admin page stay at the root of the site (`/mk8/terms` redirects to `/terms`).
+
 ### Combos (`/combos`)
 
 Most used full combos (times, share, players, records, average points) and parts (characters, bodies, tires,

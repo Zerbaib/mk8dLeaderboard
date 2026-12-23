@@ -25,8 +25,8 @@ async function openShare(id, opener) {
   const track = R.trackName(info.track_id);
   const link = `${meta.legal.siteUrl}${url.track(info.track_id, info.cc)}`;
   const rankText = info.rank === 1 ? tr('world record', 'record du monde') : tr(`#${info.rank} of ${info.total}`, `${info.rank}${info.rank === 1 ? 'er' : 'e'} sur ${info.total}`);
-  const text = tr(`🏁 ${info.time} on ${track} ${info.cc}cc in Mario Kart 8 Deluxe (${rankText}) by ${info.name} on MK8DX Times`,
-    `🏁 ${info.time} sur ${track} ${info.cc}cc dans Mario Kart 8 Deluxe (${rankText}) par ${info.name} sur MK8DX Times`);
+  const text = tr(`🏁 ${info.time} on ${track} ${info.cc}cc in ${R.GAME.name} (${rankText}) by ${info.name} on ${R.SITE}`,
+    `🏁 ${info.time} sur ${track} ${info.cc}cc dans ${R.GAME.name} (${rankText}) par ${info.name} sur ${R.SITE}`);
   const canNative = typeof navigator.share === 'function';
   const enc = encodeURIComponent;
   const links = [

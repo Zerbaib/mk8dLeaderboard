@@ -1,6 +1,6 @@
 // Game window: opened by the game button of the header (or of the menu on phones), to pick another Mario Kart.
 // The list comes from src/game/games.js.
-import { meta, tr, esc } from './context.js';
+import { meta, R, tr, esc } from './context.js';
 
 let box = null;
 let opener = null;
@@ -17,7 +17,7 @@ function row(g) {
   const state = current ? tr('Selected', 'Sélectionné') : g.url ? '' : tr('Coming soon', 'Bientôt');
   const inner = `<span class="game-tag" aria-hidden="true">${esc(g.tag)}</span><span class="game-name">${esc(g.name)}</span>${state ? `<span class="pill">${state}</span>` : ''}`;
   if (current) return `<li><button type="button" class="game-row current" aria-current="true" data-close>${inner}</button></li>`;
-  if (g.url) return `<li><a class="game-row" href="${esc(g.url)}">${inner}</a></li>`;
+  if (g.url) return `<li><a class="game-row" href="${R.LP}${R.LP && g.url === '/' ? '' : esc(g.url)}">${inner}</a></li>`;
   return `<li><button type="button" class="game-row" disabled>${inner}</button></li>`;
 }
 

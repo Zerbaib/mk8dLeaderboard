@@ -1,7 +1,10 @@
 // Small helpers shared by the routes
 const auth = require('./auth');
+const { GAME_BY_ID, DEFAULT_GAME } = require('../game/games');
 
 const ccOf = (v) => (Number(v) === 200 ? 200 : 150);
+// ?game=mk8 (Mario Kart 8 Deluxe when it is missing or unknown)
+const gameOf = (v) => (Object.hasOwn(GAME_BY_ID, String(v)) ? String(v) : DEFAULT_GAME);
 const clean = (v, max = 100) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, max);
 
 // Simple rate limit: N requests per IP over a sliding window (kept in memory only, never stored)
@@ -24,4 +27,4 @@ const accountGuard = (req, res, next) => {
   next();
 };
 
-module.exports = { ccOf, clean, limiter, accountGuard };
+module.exports = { ccOf, gameOf, clean, limiter, accountGuard };

@@ -1,14 +1,14 @@
 // Leaderboards, players, records and stats (JSON)
 const express = require('express');
 const store = require('../db');
-const { META } = require('../views/site');
+const { METAS } = require('../views/site');
 const { TRACK_BY_ID } = require('../game/tracks');
 const { REGION_BY_ID } = require('../game/countries');
-const { ccOf, clean } = require('./helpers');
+const { ccOf, gameOf, clean } = require('./helpers');
 
 const router = express.Router();
 
-router.get('/api/meta', (req, res) => res.json(META));
+router.get('/api/meta', (req, res) => res.json(METAS[gameOf(req.query.game)]));
 
 // ---------- Leaderboards ----------
 const filt = (q) => ({
@@ -22,19 +22,19 @@ router.get('/api/leaderboard/track/:trackId', (req, res) => {
 });
 
 router.get('/api/leaderboard/players', (req, res) => {
-  res.json(store.playerRanking({ cc: ccOf(req.query.cc), ...filt(req.query) }));
+  res.json(store.playerRanking({ cc: ccOf(req.query.cc), game: gameOf(req.query.game), ...filt(req.query) }));
 });
 
 router.get('/api/leaderboard/countries', (req, res) => {
-  res.json(store.countryRanking({ cc: ccOf(req.query.cc) }));
+  res.json(store.countryRanking({ cc: ccOf(req.query.cc), game: gameOf(req.query.game) }));
 });
 
 router.get('/api/leaderboard/regions', (req, res) => {
-  res.json(store.regionRanking({ cc: ccOf(req.query.cc) }));
+  res.json(store.regionRanking({ cc: ccOf(req.query.cc), game: gameOf(req.query.game) }));
 });
 
 router.get('/api/players/search', (req, res) => {
-  res.json(store.searchPlayers(clean(req.query.q, 32)));
+  res.json(store.searchPlayers(clean(req.query.q, 32), gameOf(req.query.game)));
 });
 
 // Details of an approved time (time window: embedded proof, lap splits)
@@ -45,13 +45,13 @@ router.get('/api/time/:id', (req, res) => {
 });
 
 router.get('/api/players/:id', (req, res) => {
-  const profile = store.playerProfile(Number(req.params.id));
+  const profile = store.playerProfile(Number(req.params.id), gameOf(req.query.game));
   if (!profile) return res.status(404).json({ error: 'Player not found' });
   res.json(profile);
 });
 
-router.get('/api/records', (req, res) => res.json(store.worldRecords({ cc: ccOf(req.query.cc) })));
-router.get('/api/stats', (req, res) => res.json(store.stats()));
-router.get('/api/recent', (req, res) => res.json(store.recentRecords(12)));
+router.get('/api/records', (req, res) => res.json(store.worldRecords({ cc: ccOf(req.query.cc), game: gameOf(req.query.game) })));
+router.get('/api/stats', (req, res) => res.json(store.stats(gameOf(req.query.game))));
+router.get('/api/recent', (req, res) => res.json(store.recentRecords(12, gameOf(req.query.game))));
 
 module.exports = router;

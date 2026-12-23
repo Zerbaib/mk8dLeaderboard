@@ -13,6 +13,7 @@ const PARTS = require('../game/parts');
 const privateBoards = require('../modules/privateBoards');
 const LEGAL = require('../config/legal');
 const { TRACK_BY_ID } = require('../game/tracks');
+const { GAME_BY_ID } = require('../game/games');
 const { COUNTRY_BY_CODE } = require('../game/countries');
 const { clean, limiter } = require('./helpers');
 
@@ -70,11 +71,14 @@ router.post('/api/submissions', (req, res) => {
       combo[field] = id && PARTS.byId[id] && id.startsWith(`${prefix}-`) ? id : null;
     }
 
+    const track = Object.hasOwn(TRACK_BY_ID, trackId) ? TRACK_BY_ID[trackId] : null;
     const parts = Object.values(combo).filter(Boolean).length;
     if (parts && parts < 4) return fail(400, 'Choose the full combo (character, body, tires and glider), or none.');
     if (playerName.length < 2) return fail(400, 'Your player name must be at least 2 characters long.');
     if (!COUNTRY_BY_CODE[country]) return fail(400, 'Invalid country.');
-    if (!TRACK_BY_ID[trackId]) return fail(400, 'Invalid track.');
+    if (!track) return fail(400, 'Invalid track.');
+    const missing = Object.values(combo).find((id) => id && !PARTS.inGame(id, track.game));
+    if (missing) return fail(400, `${PARTS.byId[missing].name} is not in ${GAME_BY_ID[track.game].name}.`);
     if (cc !== 150 && cc !== 200) return fail(400, 'Invalid engine class (150cc or 200cc).');
     // Time sent through the link of a private leaderboard: it must be running, on the same track and class
     let board = null;
@@ -88,7 +92,7 @@ router.post('/api/submissions', (req, res) => {
     if (proofUrl && !/^https?:\/\/\S+$/i.test(proofUrl)) return fail(400, 'The proof link must start with http(s)://');
     if (!proofUrl && !req.file) return fail(400, 'A proof (link or file) is required.');
     // Optional lap splits (lap1 … lap7)
-    const laps = store.parseSplits([1, 2, 3, 4, 5, 6, 7].map((i) => clean(b[`lap${i}`], 12)), TRACK_BY_ID[trackId].laps || 3, timeMs);
+    const laps = store.parseSplits([1, 2, 3, 4, 5, 6, 7].map((i) => clean(b[`lap${i}`], 12)), track.laps || 3, timeMs);
     if (laps.error) return fail(400, laps.error);
     if (b.accept_terms !== 'on' && b.accept_terms !== 'true') {
       return fail(400, 'You must accept the Terms of Use and the Privacy Policy.');
