@@ -98,6 +98,24 @@ Same rules as the other games (separate times, shared accounts, profiles and bad
 - **Sizes**: a character only drives the 12 vehicles of its size (small, medium, large). The form only offers those, and a combo of two sizes is refused. A Mii can be of any size, so it can have any vehicle; its outfits A and B are one entry.
 - Images: `mkwii-<track>` in `public/img/tracks/` and `c-mkwii-<name>`, `b-mkwii-<name>` in `public/img/parts/`. Without them, same fallback as Mario Kart 7.
 
+### App on the home screen
+
+The site can be installed like an app: it opens full screen, with its own icon.
+
+- **Android**: menu of Chrome, "Install app" or "Add to home screen".
+- **iPhone / iPad**: Share button, "Add to Home Screen".
+- **Computer**: install icon in the address bar of Chrome or Edge.
+
+The app opens on the game and in the language of the page it was installed from, under the name of that game ("MK7
+Times"). Each game that opens gets its own manifest by itself (`src/routes/app.js`).
+
+The service worker (`src/views/sw.js`) only saves a "No connection" page. Pages, times and images are never kept by it, so
+the leaderboards are always up to date. It needs HTTPS (or `localhost`).
+
+The icons (`public/img/icons/`) are drawn from `assets/logo-icon.svg` by `node scripts/assets/app-icons.js`; the iPhone uses
+`public/apple-touch-icon.png`. An installed app belongs to its domain: people have to install it again if the site moves
+to another one.
+
 ### Combos (`/combos`)
 
 Most used full combos (times, share, players, records, average points) and parts (characters, bodies, tires,

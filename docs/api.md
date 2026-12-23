@@ -29,3 +29,4 @@ Every HTTP route of the site. Back to the [README](../README.md).
 | `GET /og/*.png`, `/share/:id.png` | Generated images |
 | `GET /auth/discord`, `/auth/discord/callback`, `POST /auth/logout` | Login |
 | `GET /sitemap.xml`, `/robots.txt` | SEO |
+| `GET /manifest.webmanifest` (also under `/fr`, `/mk8`, `/fr/mk8`...), `/sw.js`, `/offline`, `/fr/offline` | [App on the home screen](site-pages.md#app-on-the-home-screen) |

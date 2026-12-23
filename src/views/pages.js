@@ -51,6 +51,7 @@ const TEMPLATE_EN = fs.readFileSync(path.join(paths.VIEWS, 'template.html'), 'ut
 // French template: same page with the menus translated and the links under /fr
 const FR_TEXT = [
   ['<html lang="en">', '<html lang="fr">'],
+  ['rel="manifest" href="/manifest.webmanifest"', 'rel="manifest" href="/fr/manifest.webmanifest"'],
   ['aria-label="MK8DX Times home"', 'aria-label="Accueil MK8DX Times"'],
   ['class="brand" href="/"', 'class="brand" href="/fr"'],
   ['aria-label="Main"', 'aria-label="Menu principal"'],
@@ -78,16 +79,16 @@ const TEMPLATE_FR = FR_TEXT.reduce((t, [en, fr]) => {
   if (!t.includes(en)) throw new Error(`template.html: "${en}" not found for the French version`);
   return t.replace(en, fr);
 }, TEMPLATE_EN);
-// Same pages for each game: its name in the logo, and the menu links under its address (/mk8/tracks, /fr/mk8/tracks).
+// Same pages for each game: its name in the logo and the installed app, and the menu links under its address (/mk8/tracks, /fr/mk8/tracks).
 // The legal pages are the same for every game: they stay at the root.
-const GAME_LINKS = /href="(\/fr)?\/(tracks|players|countries|regions|combos|activity|events|account|submit|points)"/g;
+const GAME_LINKS = /href="(\/fr)?\/(tracks|players|countries|regions|combos|activity|events|account|submit|points|manifest\.webmanifest)"/g;
 const forGame = (template, g) => {
   const path = gamePath(g.id);
   if (!path) return template;
   return template
     .replace(GAME_LINKS, (m, lang = '', page) => `href="${lang}${path}/${page}"`)
     .replace(/class="brand" href="(\/fr|\/)"/, (m, home) => `class="brand" href="${home === '/' ? '' : home}${path}"`)
-    .replace('MK8DX Times', () => `${g.brand} Times`)
+    .replaceAll('MK8DX Times', () => `${g.brand} Times`)
     .replace('<span>MK8DX<b>', () => `<span>${g.brand}<b>`);
 };
 const TEMPLATES = Object.fromEntries(OPEN_GAMES.map((g) => [g.id, { en: forGame(TEMPLATE_EN, g), fr: forGame(TEMPLATE_FR, g) }]));

@@ -19,9 +19,10 @@ src/
   db/                   SQLite: connection (schema, migrations), time, submissions, leaderboards, activity, accounts,
                         roles, admin (stats), adminTools (admin page tools + admin log)
   routes/               Express routes: static files, leaderboards, images, contests, private leaderboards,
-                        submissions, admin (admin page API), pages (+ auth.js: Discord login, account; helpers.js)
+                        submissions, admin (admin page API), app (installed app: manifests, service worker), pages (+ auth.js: Discord login, account; helpers.js)
   views/
     template.html       HTML shell
+    offline.html, sw.js Page shown without a connection, and the service worker that shows it
     pages.js            Server-side rendering, sitemap, robots, preview URLs, script versions (import map)
     site.js             Data every page needs + the renderer
     styles.js           Puts public/css together (inlined in the pages)
@@ -41,11 +42,11 @@ public/
                         badges,
                         time (time window), search, games (game window), tables (sorting, filters)
   css/                  theme.css (colours), themes/ (seasonal), base, components, pages
-  img/                  badges, logos, tracks and parts (the last two: not in git, see Images)
+  img/                  badges, icons (installed app), logos, tracks and parts (the last two: not in git, see Images)
   favicon.png, logo.png, og-image.png
 scripts/
   admin/                delete-player, set-combo, import-mkwrs
-  assets/               badge-icon, logo-emoji, download-track-images, download-part-images
+  assets/               badge-icon, logo-emoji, app-icons, download-track-images, download-part-images
   dev/                  seed, test-webhook, test-social
   update.sh             Server + site update (see Update script)
 deploy/                 systemd service
