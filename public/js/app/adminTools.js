@@ -78,7 +78,10 @@ const trackOptions = (selected) => (R.trackById[selected] ? trackGroups(selected
   : meta.otherTracks.filter((t) => t.game === otherTrack(selected)?.game).map((t) => `<option value="${t.id}"${t.id === selected ? ' selected' : ''}>${esc(R.trackName(t.id))}</option>`).join(''));
 const trackGroups = (selected) => meta.cups.map((cup, i) => `<optgroup label="${esc(cup)}">${meta.tracks.filter((t) => t.cupIndex === i)
   .map((t) => `<option value="${t.id}"${t.id === selected ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</optgroup>`).join('');
-const partOptions = (kind, selected) => `<option value="">—</option>${R.PARTS[kind].map((p) => `<option value="${p.id}"${p.id === selected ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}`;
+// Parts and engine classes of the game of a track
+const gameIdOf = (trackId) => otherTrack(trackId)?.game || meta.game;
+const ccsOf = (trackId) => meta.games.find((g) => g.id === gameIdOf(trackId)).ccs;
+const partOptions = (kind, selected, trackId) => `<option value="">—</option>${(meta.otherParts[gameIdOf(trackId)] || R.PARTS)[kind].map((p) => `<option value="${p.id}"${p.id === selected ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}`;
 const lapValue = (ms) => (ms ? R.fmt(ms).replace(/^0:/, '') : '');
 const lapsOf = (trackId) => (R.trackById[trackId] || otherTrack(trackId))?.laps || 3;
 const lapInputs = (n, splits) => Array.from({ length: n }, (_, i) => `<input name="lap" inputmode="decimal" placeholder="Lap ${i + 1}" value="${esc(lapValue(splits?.[i]))}" aria-label="Lap ${i + 1}">`).join('');
@@ -154,13 +157,13 @@ async function loadSub(box, id, refreshList) {
           <div class="row">
             <div class="field"><label for="ae-track">Track</label><select id="ae-track" name="track_id">${trackOptions(s.track_id)}</select></div>
             <div class="row">
-              <div class="field"><label for="ae-cc">Class</label><select id="ae-cc" name="cc"><option value="150"${s.cc === 150 ? ' selected' : ''}>150cc</option><option value="200"${s.cc === 200 ? ' selected' : ''}>200cc</option></select></div>
+              <div class="field"><label for="ae-cc">Class</label><select id="ae-cc" name="cc">${ccsOf(s.track_id).map((c) => `<option value="${c}"${s.cc === c ? ' selected' : ''}>${c}cc</option>`).join('')}</select></div>
               <div class="field"><label for="ae-time">Time</label><input id="ae-time" name="time" value="${R.fmt(s.time_ms)}" inputmode="decimal"></div>
             </div>
           </div>
           <div class="field"><label>Lap splits <span class="muted small">(all or none)</span></label><div class="laps" id="ae-laps">${lapInputs(lapsOf(s.track_id), s.splits)}</div></div>
           <div class="field"><label for="ae-proof">Proof link</label><input id="ae-proof" name="proof_url" value="${esc(s.proof_url || '')}" placeholder="https://…">${s.proof_file ? `<p class="hint">Uploaded file: <a class="player-link" href="/uploads/${esc(s.proof_file)}" target="_blank" rel="noopener">${esc(s.proof_file)}</a></p>` : ''}</div>
-          <div class="admin-combo">${R.PART_KINDS.map(([k, label]) => `<div class="field"><label for="ae-${k}">${label}</label><select id="ae-${k}" name="${k}">${partOptions(k, s[k])}</select></div>`).join('')}</div>
+          <div class="admin-combo">${R.PART_KINDS.map(([k, label]) => `<div class="field"><label for="ae-${k}">${label}</label><select id="ae-${k}" name="${k}">${partOptions(k, s[k], s.track_id)}</select></div>`).join('')}</div>
           <div class="field"><label for="ae-comment">Comment</label><input id="ae-comment" name="comment" value="${esc(s.comment || '')}" maxlength="500"></div>
           <button class="btn btn-primary btn-sm" type="submit">Save changes</button>
         </form>

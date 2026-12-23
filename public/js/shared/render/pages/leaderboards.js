@@ -2,11 +2,11 @@
 import { CUP_COLORS, esc, fmt, gap, REGION_ICONS } from '../core.js';
 
 export default function leaderboardPages(ctx) {
-  const { GAME, N_TRACKS, CUPS, TRACKS, tr, suffix, crumb, url, ccToggle, searchName, trackImage, flag, trackById, countryName, L,
+  const { GAME, CCS, trackRange, N_TRACKS, CUPS, TRACKS, tr, suffix, crumb, url, ccToggle, searchName, trackImage, flag, trackById, countryName, L,
     countryOptions, regionSelect, rank, playerLink, shareBtn, ordinal, comboCell, num, proofCell, empty,
     progressChart, shortDate, secs, ago, hasCombo, PART_KINDS, partIcon, partById, h, regionName, recordsPill,
     countryByCode, splitsLine, bestLapsOf, proofPlayer, proofHref, embedOf, splitsOf, splitsTable } = ctx;
-  const dlc = tr(GAME.dlc, GAME.dlcFr); // "Booster Course Pass", "DLC Pass"
+  const dlc = tr(GAME.dlc, GAME.dlcFr); // "Booster Course Pass", "DLC Pass" (none in Mario Kart 7)
   const HOST = (() => { try { return new URL(L.siteUrl).hostname; } catch { return ''; } })();
 
   function tracks(route, { records }) {
@@ -15,12 +15,12 @@ export default function leaderboardPages(ctx) {
     const byCup = CUPS.map((cup, i) => ({ cup, i, list: TRACKS.filter((t) => t.cupIndex === i) }));
     return {
       title: tr(`${GAME.name} ${cc}cc World Records – All ${N_TRACKS} Tracks${suffix}`, `Records du monde ${GAME.name} en ${cc}cc – Les ${N_TRACKS} circuits${suffix}`),
-      description: tr(`Current ${cc}cc time trial record on every ${GAME.name} track, from Mario Kart Stadium to the ${dlc}. Click a track for the full leaderboard.`,
-        `Le record contre-la-montre actuel en ${cc}cc sur chaque circuit de ${GAME.name}, du Mario Kart Stadium au ${dlc}. Clique sur un circuit pour voir son classement complet.`),
+      description: tr(`Current ${cc}cc time trial record on every ${GAME.name} track, ${trackRange}. Click a track for the full leaderboard.`,
+        `Le record contre-la-montre actuel en ${cc}cc sur chaque circuit de ${GAME.name}, ${trackRange}. Clique sur un circuit pour voir son classement complet.`),
       crumbs: [crumb(tr('Tracks', 'Circuits'), url.tracks(cc))],
       html: `
-  <div class="page-head"><div><h1>${tr(`${GAME.name} ${cc}cc world records`, `Records du monde ${GAME.name} en ${cc}cc`)}</h1><p>${tr(`The current ${cc}cc time trial record on all ${N_TRACKS} tracks, base game and ${dlc}. Click a track to see its full leaderboard.`,
-    `Le record contre-la-montre actuel en ${cc}cc sur les ${N_TRACKS} circuits, jeu de base et ${dlc}. Clique sur un circuit pour voir son classement complet.`)}</p></div>
+  <div class="page-head"><div><h1>${tr(`${GAME.name} ${cc}cc world records`, `Records du monde ${GAME.name} en ${cc}cc`)}</h1><p>${tr(`The current ${cc}cc time trial record on all ${N_TRACKS} tracks${dlc ? `, base game and ${dlc}` : ''}. Click a track to see its full leaderboard.`,
+    `Le record contre-la-montre actuel en ${cc}cc sur les ${N_TRACKS} circuits${dlc ? `, jeu de base et ${dlc}` : ''}. Clique sur un circuit pour voir son classement complet.`)}</p></div>
     <div class="toolbar"><input id="q" type="search" placeholder="${tr('Search a track…', 'Chercher un circuit…')}" aria-label="${tr('Search a track', 'Chercher un circuit')}">${ccToggle(cc, url.tracks)}</div></div>
   <div id="cups">${byCup.map(({ cup, i, list }) => `
     <section class="cup" data-cup>
@@ -46,14 +46,14 @@ export default function leaderboardPages(ctx) {
     const filtered = Boolean(country || region);
     const top = rows.slice(0, 3);
     const wr = rows[0];
-    const other = cc === 200 ? 150 : 200;
+    const other = CCS.find((c) => c !== cc); // the other engine class, if the game has one
     const bestLaps = bestLapsOf(rows);
     // Video of the record, played on the page (click to play)
     const wrVideo = wr && !filtered ? proofPlayer(proofHref(wr), HOST) : '';
     const intro = wr && !filtered
       ? tr(`Current ${cc}cc record: <b>${fmt(wr.time_ms)}</b> by ${flag(wr.country)}<b>${esc(wr.name)}</b>. ${rows.length} player${rows.length > 1 ? 's' : ''} ranked.`,
         `Record actuel en ${cc}cc : <b>${fmt(wr.time_ms)}</b> par ${flag(wr.country)}<b>${esc(wr.name)}</b>. ${rows.length} joueur${rows.length > 1 ? 's' : ''} classé${rows.length > 1 ? 's' : ''}.`)
-      : `${esc(t.cup)} · ${t.dlc ? dlc : tr('Base game', 'Jeu de base')}`;
+      : `${esc(t.cup)}${dlc ? ` · ${t.dlc ? dlc : tr('Base game', 'Jeu de base')}` : ''}`;
     return {
       title: tr(`${t.name} ${cc}cc World Record – ${GAME.name}${suffix}`, `Record du monde ${t.name} ${cc}cc – ${GAME.name}${suffix}`),
       description: wr
@@ -105,7 +105,7 @@ export default function leaderboardPages(ctx) {
     <tbody>${history.slice().reverse().map((h) => `<tr><td class="muted">${shortDate(h.date)}</td>
       <td>${flag(h.country)}${playerLink(h.player_id, h.name, cc)}</td><td class="num time">${fmt(h.time_ms)}</td>
       <td class="num gap">${h.improvement ? `−${secs(h.improvement)}` : tr('First record', 'Premier record')}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-  <p class="see-also">${tr('See also', 'Voir aussi')} : <a href="${url.track(t.id, other)}">${tr(`${esc(t.name)} ${other}cc leaderboard`, `classement ${esc(t.name)} ${other}cc`)}</a> · <a href="${url.tracks(cc)}">${tr(`all ${cc}cc track records`, `tous les records en ${cc}cc`)}</a></p>`,
+  <p class="see-also">${tr('See also', 'Voir aussi')} : ${other ? `<a href="${url.track(t.id, other)}">${tr(`${esc(t.name)} ${other}cc leaderboard`, `classement ${esc(t.name)} ${other}cc`)}</a> · ` : ''}<a href="${url.tracks(cc)}">${tr(`all ${cc}cc track records`, `tous les records en ${cc}cc`)}</a></p>`,
     };
   }
 

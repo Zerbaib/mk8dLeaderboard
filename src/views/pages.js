@@ -236,11 +236,11 @@ module.exports = async function createPages(metas) {
     const lastByTrack = Object.fromEntries(store.db.prepare(`SELECT track_id || ':' || cc AS k, MAX(reviewed_at) AS d
       FROM submissions WHERE status = 'approved' GROUP BY track_id, cc`).all().map((r) => [r.k, r.d]));
     for (const { id: game } of OPEN_GAMES) {
-      const { url, h } = RENDERERS[game].en;
+      const { url, h, GAME } = RENDERERS[game].en;
       const lastAll = store.db.prepare(`SELECT MAX(reviewed_at) AS d FROM submissions WHERE status = 'approved' AND ${store.inGame('track_id')}`).get({ game }).d;
 
       add(url.home(), day(lastAll), '1.0');
-      for (const cc of [150, 200]) {
+      for (const cc of GAME.ccs) {
         add(url.tracks(cc), day(lastAll), '0.9');
         add(url.players(cc), day(lastAll), '0.8');
         add(url.countries(cc), day(lastAll), '0.6');
@@ -252,7 +252,7 @@ module.exports = async function createPages(metas) {
         .forEach((p) => add(url.player(p.name), day(p.d), '0.5'));
       add(h('/activity'), day(lastAll), '0.6');
       add(h('/combos'), day(lastAll), '0.6');
-      add(h('/combos?cc=200'), day(lastAll), '0.5');
+      if (GAME.ccs.includes(200)) add(h('/combos?cc=200'), day(lastAll), '0.5');
       ['/submit', '/points', '/events'].forEach((u) => add(h(u), undefined, '0.3'));
     }
     // Legal texts and contest rules only exist in English (the French pages are not indexed)

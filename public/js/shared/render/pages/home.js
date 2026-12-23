@@ -2,17 +2,17 @@
 import { esc, DISCORD_ICON, fmt } from '../core.js';
 
 export default function homePages(ctx) {
-  const { GAME, N_TRACKS, tr, SITE, num, L, h, lang, flag, playerLink, url, trackById, empty, ago, activityItem } = ctx;
+  const { GAME, N_TRACKS, CCS, ccList, trackRange, tr, SITE, num, L, h, lang, flag, playerLink, url, trackById, empty, ago, activityItem } = ctx;
 
   function home(route, { recent, records = [], stats: s }) {
     return {
       title: tr(`${SITE} – ${GAME.name} Time Trial Leaderboard & Records`, `${SITE} – Classement et records contre-la-montre ${GAME.name}`),
-      description: tr(`${GAME.name} time trial leaderboard: world records and rankings in 150cc and 200cc on all ${N_TRACKS} tracks. ${num(s.approved)} verified times from ${num(s.players)} players in ${num(s.countries)} countries.`,
-        `Classement contre-la-montre ${GAME.name} : records du monde et classements en 150cc et 200cc sur les ${N_TRACKS} circuits. ${num(s.approved)} temps vérifiés de ${num(s.players)} joueurs dans ${num(s.countries)} pays.`),
+      description: tr(`${GAME.name} time trial leaderboard: world records and rankings in ${ccList()} on all ${N_TRACKS} tracks. ${num(s.approved)} verified times from ${num(s.players)} players in ${num(s.countries)} countries.`,
+        `Classement contre-la-montre ${GAME.name} : records du monde et classements en ${ccList()} sur les ${N_TRACKS} circuits. ${num(s.approved)} temps vérifiés de ${num(s.players)} joueurs dans ${num(s.countries)} pays.`),
       crumbs: [],
       jsonLd: [{
         '@context': 'https://schema.org', '@type': 'WebSite', name: SITE, url: `${L.siteUrl}${h('/')}`, inLanguage: lang,
-        description: tr(`Community time trial leaderboard for ${GAME.name} (150cc and 200cc).`, `Classement communautaire contre-la-montre pour ${GAME.name} (150cc et 200cc).`),
+        description: tr(`Community time trial leaderboard for ${GAME.name} (${ccList()}).`, `Classement communautaire contre-la-montre pour ${GAME.name} (${ccList()}).`),
       }, {
         '@context': 'https://schema.org', '@type': 'Organization', name: L.siteName, url: `${L.siteUrl}/`, logo: `${L.siteUrl}/logo.png`,
       }],
@@ -20,8 +20,8 @@ export default function homePages(ctx) {
   <section class="hero">
     <div class="card hero-main">
       <h1>${tr(`The ${GAME.name} <span>time trial</span> leaderboard`, `Le classement <span>contre-la-montre</span> de ${GAME.name}`)}</h1>
-      <p>${tr(`Submit your best times in 150cc and 200cc on all ${N_TRACKS} tracks. Every time is checked by our moderators before it shows up on the leaderboard.`,
-  `Envoie tes meilleurs temps en 150cc et 200cc sur les ${N_TRACKS} circuits. Chaque temps est vérifié par nos modérateurs avant d’apparaître au classement.`)}</p>
+      <p>${tr(`Submit your best times in ${ccList()} on all ${N_TRACKS} tracks. Every time is checked by our moderators before it shows up on the leaderboard.`,
+  `Envoie tes meilleurs temps en ${ccList()} sur les ${N_TRACKS} circuits. Chaque temps est vérifié par nos modérateurs avant d’apparaître au classement.`)}</p>
       <div class="toolbar">
         <a class="btn btn-primary" href="${h('/submit')}">${tr('Submit a time', 'Envoyer un temps')}</a>
         <a class="btn" href="${h('/tracks')}">${tr('Browse tracks', 'Voir les circuits')}</a>
@@ -61,11 +61,11 @@ export default function homePages(ctx) {
     <h2 class="section-title">${tr(`A ${GAME.name} leaderboard for every player`, `Un classement ${GAME.name} pour tous les joueurs`)}</h2>
     <div class="about-grid">
       <div class="card card-pad">
-        <h3>${tr(`All ${N_TRACKS} tracks, 150cc and 200cc`, `Les ${N_TRACKS} circuits, en 150cc et 200cc`)}</h3>
-        <p>${tr(`Every ${GAME.name} track has its own time trial leaderboard in 150cc and 200cc, from Mario Kart Stadium to the
-          ${GAME.dlc}. See the <a href="${url.tracks(150)}">150cc world records</a> or the <a href="${url.tracks(200)}">200cc world records</a> on every track.`,
-  `Chaque circuit de ${GAME.name} a son propre classement contre-la-montre en 150cc et en 200cc, du Mario Kart Stadium au
-          ${GAME.dlcFr}. Découvre les <a href="${url.tracks(150)}">records du monde en 150cc</a> ou les <a href="${url.tracks(200)}">records en 200cc</a> sur chaque circuit.`)}</p>
+        <h3>${tr(`All ${N_TRACKS} tracks, ${ccList()}`, `Les ${N_TRACKS} circuits, en ${ccList()}`)}</h3>
+        <p>${tr(`Every ${GAME.name} track has its own time trial leaderboard in ${ccList()}, ${trackRange}.
+          See the ${CCS.map((c) => `<a href="${url.tracks(c)}">${c}cc world records</a>`).join(' or the ')} on every track.`,
+  `Chaque circuit de ${GAME.name} a son propre classement contre-la-montre en ${ccList('et en')}, ${trackRange}.
+          Découvre les ${CCS.map((c, i) => `<a href="${url.tracks(c)}">records ${i ? '' : 'du monde '}en ${c}cc</a>`).join(' ou les ')} sur chaque circuit.`)}</p>
       </div>
       <div class="card card-pad">
         <h3>${tr('Verified times', 'Des temps vérifiés')}</h3>

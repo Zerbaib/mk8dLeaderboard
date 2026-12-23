@@ -261,8 +261,8 @@ function privateSection() {
         <div class="row">
           <div class="field"><label id="trackLabel">${tr('Track', 'Circuit')}</label>${R.trackPicker('')}</div>
           <div class="field"><label>${tr('Engine class', 'Cylindrée')}</label>
-            <div class="seg" id="pbCc">${[150, 200].map((c) => `<button type="button" data-v="${c}" class="${c === 150 ? 'on' : ''}">${c}cc</button>`).join('')}</div>
-            <input type="hidden" name="cc" value="150"></div>
+            <div class="seg" id="pbCc">${R.CCS.map((c) => `<button type="button" data-v="${c}" class="${c === R.CCS[0] ? 'on' : ''}">${c}cc</button>`).join('')}</div>
+            <input type="hidden" name="cc" value="${R.CCS[0]}"></div>
         </div>
         <div class="row">
           <div class="field"><label for="pbStart">${tr('Start', 'Début')}</label><input id="pbStart" name="starts_at" type="datetime-local">

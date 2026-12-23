@@ -1,5 +1,6 @@
 // Track preview images placed in public/img/tracks/<track id>.<webp|jpg|jpeg|png|avif>
-// A track of Mario Kart 8 (id mk8-water-park) uses mk8-water-park.<ext>, else the image of the same track in Deluxe.
+// A track of another game (id mk8-water-park) uses mk8-water-park.<ext>, else the image of the same track in Deluxe
+// (sharedImage, set in src/game/tracks.js and parts.js).
 // They are optional: without an image, the site shows a placeholder in the cup's colours.
 const fs = require('fs');
 const path = require('path');
@@ -28,7 +29,7 @@ function scan(tracks, dir = DIR, base = '/img/tracks') {
   }
   let count = 0;
   for (const t of tracks) {
-    const img = byId[t.id] || byId[t.slug];
+    const img = byId[t.id] || byId[t.sharedImage];
     t.image = img ? `${base}/${encodeURIComponent(img.file)}?v=${img.v}` : null;
     if (img) count++;
   }

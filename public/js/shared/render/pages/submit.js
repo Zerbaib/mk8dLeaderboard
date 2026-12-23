@@ -2,7 +2,7 @@
 import { esc, DISCORD_ICON } from '../core.js';
 
 export default function submitPages(ctx) {
-  const { GAME, trackById, trackImage, tr, CUPS, TRACKS, searchName, PARTS, partById, partIcon, url, h, eventTitle, utc,
+  const { GAME, CCS, ccList, trackById, trackImage, tr, CUPS, TRACKS, searchName, PARTS, partById, partIcon, url, h, eventTitle, utc,
     flag, countryName, countryOptions, suffix, crumb, PART_KINDS } = ctx;
 
   // The form is rendered on the server too; the browser fills in the saved player name and handles it (js/app/submit.js)
@@ -60,7 +60,7 @@ export default function submitPages(ctx) {
     const ev = extra.event && extra.event.status === 'running' ? extra.event : null;
     const fixed = board || (ev && ev.type === 'track' && trackById[ev.track_id] ? ev : null);
     // engine class: fixed by the contest / private leaderboard, else the one of the link (track page), else the last one used
-    const cc = fixed ? fixed.cc : route.pickCc || (saved.cc === 200 ? 200 : 150);
+    const cc = fixed ? fixed.cc : route.pickCc || (CCS.includes(saved.cc) ? saved.cc : CCS[0]);
     const lockedTrack = fixed && trackById[fixed.track_id];
     const backTo = board ? url.submit(board.track_id, board.code) : ev ? url.submit('', '', ev.id) : h('/submit');
     const context = board ? `<p>🔒 ${tr('Private leaderboard', 'Classement privé')} <a class="player-link" href="${url.private(board.code)}">${esc(board.title)}</a></p>`
@@ -77,8 +77,8 @@ export default function submitPages(ctx) {
     </div>`;
     return {
       title: tr(`Submit a ${GAME.name} time trial record${suffix}`, `Envoyer un temps contre-la-montre ${GAME.name}${suffix}`),
-      description: tr(`Submit your ${GAME.name} time trial time (150cc or 200cc) with a video or screenshot proof. Verified by our moderators.`,
-        `Envoie ton temps contre-la-montre ${GAME.name} (150cc ou 200cc) avec une preuve vidéo ou capture d’écran. Vérifié par nos modérateurs.`),
+      description: tr(`Submit your ${GAME.name} time trial time (${ccList('or')}) with a video or screenshot proof. Verified by our moderators.`,
+        `Envoie ton temps contre-la-montre ${GAME.name} (${ccList('ou')}) avec une preuve vidéo ou capture d’écran. Vérifié par nos modérateurs.`),
       crumbs: [crumb(tr('Submit a time', 'Envoyer un temps'), h('/submit'))],
       html: `
   <div class="page-head"><div><h1>${tr('Submit a time', 'Envoyer un temps')}</h1>${context}<p>${account ? tr('A moderator checks your time before it appears on the leaderboard.', 'Un modérateur vérifie ton temps avant qu’il apparaisse au classement.')
@@ -94,7 +94,7 @@ export default function submitPages(ctx) {
         <input type="hidden" name="track_id" value="${lockedTrack.id}">${board ? `<input type="hidden" name="private_code" value="${esc(board.code)}">` : ''}`
   : trackPicker(route.track)}</div>
       <div class="field"><label>${tr('Engine class', 'Cylindrée')}</label>
-        <div class="seg" id="ccSeg">${(fixed ? [cc] : [150, 200]).map((c) => `<button type="button" data-v="${c}" class="${cc === c ? 'on' : ''}">${c}cc</button>`).join('')}</div>
+        <div class="seg" id="ccSeg">${(fixed ? [cc] : CCS).map((c) => `<button type="button" data-v="${c}" class="${cc === c ? 'on' : ''}">${c}cc</button>`).join('')}</div>
         <input type="hidden" name="cc" value="${cc}"></div>
     </div>
     <div class="field"><label for="time">${tr('Time', 'Temps')}</label><input id="time" name="time" required placeholder="1:45.123" inputmode="decimal">

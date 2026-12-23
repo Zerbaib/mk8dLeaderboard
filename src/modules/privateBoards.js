@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const store = require('../db');
 
-const { gameOfTrack } = require('../game/tracks');
+const { gameOfTrack, ccsOfTrack } = require('../game/tracks');
 const { gamePath } = require('../game/games');
 
 const { db } = store;
@@ -116,7 +116,7 @@ function create(discordId, { title, trackId, cc, startsAt, minutes }) {
   const t = String(title || '').trim().replace(/\s+/g, ' ').slice(0, 60);
   if (t.length < 3) return { error: 'The title must be at least 3 characters long.' };
   if (!store.TRACK_BY_ID[trackId]) return { error: 'Choose a track.' };
-  if (cc !== 150 && cc !== 200) return { error: 'Invalid engine class (150cc or 200cc).' };
+  if (!ccsOfTrack(trackId).includes(cc)) return { error: `Invalid engine class (${ccsOfTrack(trackId).map((c) => `${c}cc`).join(' or ')}).` };
   const mins = Math.round(Number(minutes));
   if (!Number.isFinite(mins) || mins < MIN_MINUTES || mins > MAX_DAYS * 24 * 60) return { error: `The duration must be between 1 hour and ${MAX_DAYS} days.` };
   let start = Date.now();

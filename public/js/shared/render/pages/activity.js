@@ -3,7 +3,7 @@
 import { esc, fmt } from '../core.js';
 
 export default function activityPages(ctx) {
-  const { GAME, tr, h, url, flag, playerLink, trackById, ago, sqlDate, longDate, num, empty, secs, crumb, suffix } = ctx;
+  const { GAME, CCS, tr, h, url, flag, playerLink, trackById, ago, sqlDate, longDate, num, empty, secs, crumb, suffix } = ctx;
 
   const KINDS = {
     wr: { tag: 'WR', name: tr('World record', 'Record du monde'), many: tr('World records', 'Records du monde') },
@@ -94,7 +94,7 @@ export default function activityPages(ctx) {
   <p class="muted act-stats-note">${tr('Last 30 days', '30 derniers jours')}</p>
   <div class="act-filters">
     <div class="chips">${tab(type === 'all', link({ type: 'all', before: null }), tr('Everything', 'Tout'))}${tab(type === 'records', link({ type: 'records', before: null }), tr('Records', 'Records'))}${['wr', 'rr', 'nr', 'pb', 'new'].map((k) => tab(type === k, link({ type: k, before: null }), KINDS[k].many)).join('')}</div>
-    <div class="chips">${tab(!cc, link({ cc: null, before: null }), tr('All classes', 'Toutes'))}${[150, 200].map((c) => tab(cc === c, link({ cc: c, before: null }), `${c}cc`)).join('')}</div>
+    ${CCS.length > 1 ? `<div class="chips">${tab(!cc, link({ cc: null, before: null }), tr('All classes', 'Toutes'))}${CCS.map((c) => tab(cc === c, link({ cc: c, before: null }), `${c}cc`)).join('')}</div>` : ''}
   </div>
   ${rows.length ? `<div class="card activity-list">${list}</div>
     ${rows.length >= limit ? `<p class="act-older"><a class="btn" href="${link({ before: rows[rows.length - 1].id })}">${tr('Older', 'Plus ancien')} →</a></p>` : ''}`

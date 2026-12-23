@@ -1,7 +1,8 @@
 // Combo parts of Mario Kart 8 Deluxe, and which of them Mario Kart 8 (Wii U) has (NOT_IN_MK8) (time trials: colour variants of a character share the same stats, so only one entry each).
 // file = image name on the Super Mario Wiki (mariowiki.com), used by scripts/assets/download-part-images.js. Images © Nintendo.
-const list = (kind, rows) => rows.map(([name, file]) => ({
-  id: `${kind}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`, name, file,
+// Mario Kart 7 has its own lists (other parts, icons and French names): ids like c-mk7-mario.
+const list = (kind, rows, game = '') => rows.map(([name, file, nameFr]) => ({
+  id: `${kind}-${game ? `${game}-` : ''}${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`, name, file, ...(nameFr ? { nameFr } : {}),
 }));
 
 const characters = list('c', [
@@ -172,9 +173,55 @@ const NOT_IN_MK8 = new Set([
 
 const PARTS = { character: characters, body: bodies, tires, glider: gliders };
 Object.values(PARTS).forEach((l) => l.forEach((p) => { p.nameFr = FR[p.id] || p.name; }));
-const ALL = [...characters, ...bodies, ...tires, ...gliders];
+
+// Mario Kart 7: name, image, French name of the game when it is not the same. No paid content in this game.
+const PARTS_MK7 = {
+  character: list('c', [
+    ['Mario', 'MK7 Icon character select Mario.png'], ['Luigi', 'MK7 Icon character select Luigi.png'],
+    ['Peach', 'MK7 Icon character select Peach.png'], ['Yoshi', 'MK7 Icon character select Yoshi.png'],
+    ['Bowser', 'MK7 Icon character select Bowser.png'], ['Donkey Kong', 'MK7 Icon character select Donkey Kong.png'],
+    ['Toad', 'MK7 Icon character select Toad.png'], ['Koopa Troopa', 'MK7 Icon character select Koopa Troopa.png', 'Koopa'],
+    ['Daisy', 'MK7 Icon character select Daisy.png'], ['Wario', 'MK7 Icon character select Wario.png'],
+    ['Rosalina', 'MK7 Icon character select Rosalina.png', 'Harmonie'], ['Metal Mario', 'MetalMarioIcon-MK7.png', 'Mario de métal'],
+    ['Shy Guy', 'ShyGuyIcon-MK7.png', 'Maskass'], ['Honey Queen', 'QueenBeeIcon-MK7.png', 'Reine des abeilles'],
+    ['Wiggler', 'WigglerIcon-MK7.png'], ['Lakitu', 'LakituIcon-MK7.png'], ['Mii', 'MK7 Icon character select Mii.png'],
+  ], 'mk7'),
+  body: list('b', [
+    ['Standard Kart', 'MK7MarioStandardKart.png', 'Kart standard'], ['Bolt Buggy', 'MK7Bolt Buggy.png', 'Buggy Banane'],
+    ['Birthday Girl', 'MK7Birthday Girl.png', 'Turboruban'], ['Egg 1', 'MK7Egg 1.png', 'Œuf 1'], ['B Dasher', 'MK7B Dasher.png', 'Intrépide'],
+    ['Zucchini', 'MK7Zucchini.png', 'Cornichon'], ['Koopa Clown', 'MK7Koopa Clown.png', 'Koopa-mobile'],
+    ['Tiny Tug', 'MK7Tiny Tug.png', 'Remorqueur'], ['Bumble V', 'MK7Bumble V.png', 'Butineuse'], ['Cact-X', 'MK7Cact-X.png', 'Karctus'],
+    ['Bruiser', 'MK7Bruiser.png', 'Automovile'], ['Pipe Frame', 'MK7RedPipeFrame.png', 'Rétro'],
+    ['Barrel Train', 'MK7Barrel Train.png', 'Loco Tonneau'], ['Cloud 9', 'MK7Cloud 9.png', 'Kartocumulus'],
+    ['Blue Seven', 'MK7Blue Seven.png', 'Bombe bleue'], ['Soda Jet', 'MK7Soda Jet.png', 'Jet 7'], ['Gold Standard', 'MK7Gold Standard.png', 'Or'],
+  ], 'mk7'),
+  tires: list('t', [
+    ['Standard', 'MK7Standardicon.png'], ['Monster', 'MK7Monstericon.png', 'Mastodonte'], ['Roller', 'MK7Rollericon.png'],
+    ['Slim', 'MK7Slimicon.png', 'Flanc blanc'], ['Slick', 'MK7Slickicon.png', 'Lisse'], ['Red Monster', 'MK7Red Monstericon.png', 'Écrabouilleur'],
+    ['Mushroom', 'MK7Mushroomicon.png', 'Champignon'], ['Sponge', 'MK7Spongeicon.png', 'Éponge'], ['Wood', 'MK7Woodicon.png', 'Bois'],
+    ['Gold Tires', 'MK7Gold Standardicon.png', 'Or'],
+  ], 'mk7'),
+  glider: list('g', [
+    ['Super Glider', 'MK7MarioSuperGlider.png', 'Standard'], ['Paraglider', 'MK7Paraglider.png', 'Parapente'],
+    ['Peach Parasol', 'MK7Peach Parasol.png', 'Ombrelle Peach'], ['Flower Glider', 'MK7Flower Glider.png', 'Aile fleurie'],
+    ['Swooper', 'MK7Swooper.png'], ['Beast Glider', 'MK7Beast Glider.png', 'Aile bestiale'], ['Gold Glider', 'MK7Gold Glider.png', 'Or'],
+  ], 'mk7'),
+};
+// Icon used while a part of Mario Kart 7 has none of its own: the same part in Mario Kart 8 Deluxe
+// (its Paraglider is another one, from Zelda)
+for (const [kind, parts] of Object.entries(PARTS_MK7)) {
+  for (const p of parts) {
+    p.nameFr ||= p.name;
+    const same = PARTS[kind].find((x) => x.name === p.name);
+    if (same && same.id !== 'g-paraglider') p.sharedImage = same.id;
+  }
+}
+
+const OWN_PARTS = { mk7: PARTS_MK7 }; // games with their own lists; the others use the ones of Deluxe
+const ALL = [PARTS, ...Object.values(OWN_PARTS)].flatMap((parts) => Object.values(parts).flat());
+const ownerOf = Object.fromEntries(Object.entries(OWN_PARTS).flatMap(([game, parts]) => Object.values(parts).flat().map((p) => [p.id, game])));
 const byId = Object.fromEntries(ALL.map((p) => [p.id, p]));
 // A known part, that this game has
-const inGame = (id, game) => Boolean(byId[id]) && !(game === 'mk8' && NOT_IN_MK8.has(id));
-const partsOf = (game) => Object.fromEntries(Object.entries(PARTS).map(([kind, list]) => [kind, list.filter((p) => inGame(p.id, game))]));
-module.exports = { PARTS, ALL, byId, inGame, partsOf };
+const inGame = (id, game) => Boolean(byId[id]) && (ownerOf[id] || null) === (OWN_PARTS[game] ? game : null) && !(game === 'mk8' && NOT_IN_MK8.has(id));
+const partsOf = (game) => Object.fromEntries(Object.entries(OWN_PARTS[game] || PARTS).map(([kind, list]) => [kind, list.filter((p) => inGame(p.id, game))]));
+module.exports = { PARTS, OWN_PARTS, ALL, byId, inGame, partsOf };

@@ -6,15 +6,18 @@
 //   site         name of the site in the page titles (null = SITE_NAME of .env)
 //   trackPrefix  start of the track ids of the game in the database: the same track in two games has two ids, so its
 //                times are never mixed (the addresses use the id without the prefix: /mk8/track/water-park/150cc)
-//   dlc          name of the paid tracks (dlcPill: short name, next to their cups)
+//   dlc          name of the paid tracks (dlcPill: short name, next to their cups); missing = the game has none, then
+//                range / rangeFr say where its tracks start and end in the texts
+//   ccs          engine classes of its time trials (Mario Kart 7 has 150cc only: no class switch on its pages)
 // A game with an url is open: its tracks are in tracks.js, its combo parts in parts.js.
 const GAMES = [
   { id: 'mkworld', name: 'Mario Kart World', short: 'MKWorld', tag: 'World', url: null },
-  { id: 'mk8dx', name: 'Mario Kart 8 Deluxe', short: 'MK8DX', tag: '8DX', url: '/', brand: 'MK8DX', site: null, trackPrefix: '',
+  { id: 'mk8dx', name: 'Mario Kart 8 Deluxe', short: 'MK8DX', tag: '8DX', url: '/', brand: 'MK8DX', site: null, trackPrefix: '', ccs: [150, 200],
     dlc: 'Booster Course Pass', dlcFr: 'Pass circuits additionnels', dlcPill: 'Booster Pass' },
-  { id: 'mk8', name: 'Mario Kart 8', short: 'MK8', tag: '8', url: '/mk8', brand: 'MK8', site: 'MK8 Times', trackPrefix: 'mk8-',
+  { id: 'mk8', name: 'Mario Kart 8', short: 'MK8', tag: '8', url: '/mk8', brand: 'MK8', site: 'MK8 Times', trackPrefix: 'mk8-', ccs: [150, 200],
     dlc: 'DLC Pass', dlcFr: 'DLC Pass', dlcPill: 'DLC Pass' },
-  { id: 'mk7', name: 'Mario Kart 7', short: 'MK7', tag: '7', url: null },
+  { id: 'mk7', name: 'Mario Kart 7', short: 'MK7', tag: '7', url: '/mk7', brand: 'MK7', site: 'MK7 Times', trackPrefix: 'mk7-', ccs: [150],
+    range: 'from Toad Circuit to SNES Rainbow Road', rangeFr: 'du Circuit Toad à la Route Arc-en-ciel (SNES)' },
   { id: 'mkds', name: 'Mario Kart DS', short: 'MKDS', tag: 'DS', url: null },
   { id: 'mkwii', name: 'Mario Kart Wii', short: 'MKWii', tag: 'Wii', url: null },
 ];
@@ -22,7 +25,9 @@ const OPEN_GAMES = GAMES.filter((g) => g.url);
 const GAME_BY_ID = Object.fromEntries(OPEN_GAMES.map((g) => [g.id, g]));
 // The game at the root of the site, used wherever no game is given
 const DEFAULT_GAME = 'mk8dx';
+// Engine classes of a game: [150, 200], or [150]
+const ccsOf = (id) => (GAME_BY_ID[id] || GAME_BY_ID[DEFAULT_GAME]).ccs;
 // Start of the addresses of a game: '' or '/mk8'
 const gamePath = (id) => (GAME_BY_ID[id]?.url || '/').replace(/\/$/, '');
 
-module.exports = { GAMES, OPEN_GAMES, GAME_BY_ID, DEFAULT_GAME, gamePath };
+module.exports = { GAMES, OPEN_GAMES, GAME_BY_ID, DEFAULT_GAME, ccsOf, gamePath };

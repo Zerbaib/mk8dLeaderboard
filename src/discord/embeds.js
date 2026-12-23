@@ -16,7 +16,7 @@ const absolute = (u) => (u && IS_PUBLIC ? (/^https?:\/\//.test(u) ? u : `${PUBLI
 // Public address of the track image (public/img/tracks/<id>.<ext>), or null
 function trackImage(trackId) {
   if (!trackId) return null;
-  const t = { id: trackId, slug: TRACK_BY_ID[trackId]?.slug };
+  const t = { id: trackId, sharedImage: TRACK_BY_ID[trackId]?.sharedImage };
   trackImages.scan([t]);
   return absolute(t.image);
 }

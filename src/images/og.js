@@ -105,8 +105,8 @@ function pageSpec(route, data, page, R, meta) {
     case 'home': {
       const s = data.stats || {};
       const n = (v) => Number(v || 0).toLocaleString(tr('en-US', 'fr-FR'));
-      return tr({ kicker: 'Free community leaderboard', title: `The ${game} time trial leaderboard`, lines: [`${n(s.approved)} verified times · ${n(s.players)} players · ${n(s.countries)} countries`, `All ${total} tracks · 150cc & 200cc`] },
-        { kicker: 'Classement communautaire gratuit', title: `Le classement contre-la-montre de ${game}`, lines: [`${n(s.approved)} temps vérifiés · ${n(s.players)} joueurs · ${n(s.countries)} pays`, `Les ${total} circuits · 150cc et 200cc`] });
+      return tr({ kicker: 'Free community leaderboard', title: `The ${game} time trial leaderboard`, lines: [`${n(s.approved)} verified times · ${n(s.players)} players · ${n(s.countries)} countries`, `All ${total} tracks · ${R.ccList('&')}`] },
+        { kicker: 'Classement communautaire gratuit', title: `Le classement contre-la-montre de ${game}`, lines: [`${n(s.approved)} temps vérifiés · ${n(s.players)} joueurs · ${n(s.countries)} pays`, `Les ${total} circuits · ${R.ccList('et')}`] });
     }
     case 'event': {
       const e = data.event;

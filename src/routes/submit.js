@@ -13,7 +13,7 @@ const PARTS = require('../game/parts');
 const privateBoards = require('../modules/privateBoards');
 const LEGAL = require('../config/legal');
 const { TRACK_BY_ID } = require('../game/tracks');
-const { GAME_BY_ID } = require('../game/games');
+const { GAME_BY_ID, ccsOf } = require('../game/games');
 const { COUNTRY_BY_CODE } = require('../game/countries');
 const { clean, limiter } = require('./helpers');
 
@@ -79,7 +79,7 @@ router.post('/api/submissions', (req, res) => {
     if (!track) return fail(400, 'Invalid track.');
     const missing = Object.values(combo).find((id) => id && !PARTS.inGame(id, track.game));
     if (missing) return fail(400, `${PARTS.byId[missing].name} is not in ${GAME_BY_ID[track.game].name}.`);
-    if (cc !== 150 && cc !== 200) return fail(400, 'Invalid engine class (150cc or 200cc).');
+    if (!ccsOf(track.game).includes(cc)) return fail(400, `Invalid engine class (${ccsOf(track.game).map((c) => `${c}cc`).join(' or ')}).`);
     // Time sent through the link of a private leaderboard: it must be running, on the same track and class
     let board = null;
     if (b.private_code) {
