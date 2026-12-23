@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { db } = require('./connection');
-const { ALL_TRACKS, TRACK_BY_ID, gameOfTrack } = require('../game/tracks');
+const { ALL_TRACKS, TRACK_BY_ID, gameOfTrack, ccsOfTrack } = require('../game/tracks');
 const { DEFAULT_GAME, GAME_BY_ID } = require('../game/games');
 const PARTS = require('../game/parts');
 const { COUNTRY_BY_CODE } = require('../game/countries');
@@ -79,7 +79,6 @@ function editSub(id, body, admin) {
     next.track_id = body.track_id;
   }
   if (body.cc !== undefined) {
-    if (![150, 200].includes(Number(body.cc))) return { error: 'The class is 150cc or 200cc.' };
     next.cc = Number(body.cc);
   }
   if (body.time !== undefined) {
@@ -107,6 +106,8 @@ function editSub(id, body, admin) {
   const trackId = next.track_id || s.track_id;
   const missing = parts.find((id) => id && !PARTS.inGame(id, gameOfTrack(trackId)));
   if (missing) return { error: `${PARTS.byId[missing]?.name || missing} is not in ${GAME_BY_ID[gameOfTrack(trackId)].name}.` };
+  const ccs = ccsOfTrack(trackId);
+  if (!ccs.includes(next.cc || s.cc)) return { error: `The class is ${ccs.map((c) => `${c}cc`).join(' or ')}.` };
   const timeMs = next.time_ms || s.time_ms;
   if (body.splits !== undefined) {
     const laps = TRACK_BY_ID[trackId]?.laps || 3;

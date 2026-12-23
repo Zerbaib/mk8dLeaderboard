@@ -13,9 +13,12 @@ const { COUNTRIES, REGIONS } = require('../game/countries');
 const metaOf = (game) => ({
   tracks: BY_GAME[game].tracks.map((t) => ({ ...t })), cups: BY_GAME[game].cups, cupsFr: BY_GAME[game].cupsFr,
   countries: COUNTRIES, regions: REGIONS, legal: LEGAL, games: GAMES, game,
-  parts: Object.fromEntries(Object.entries(PARTS.partsOf(game)).map(([k, list]) => [k, list.map(({ id, name, nameFr }) => ({ id, name, nameFr }))])),
+  parts: Object.fromEntries(Object.entries(PARTS.partsOf(game)).map(([k, list]) => [k, list.map(({ id, name, nameFr, sharedImage }) => ({ id, name, nameFr, sharedImage }))])),
   // Names of the tracks of the other games (account and admin pages, which list the times of every game)
   otherTracks: ALL_TRACKS.filter((t) => t.game !== game).map(({ id, name, nameFr, laps, game: g }) => ({ id, name, nameFr, laps, game: g })),
+  // Parts of the other games that have their own (admin page: { mk7: { character: [{ id, name }], ... } })
+  otherParts: Object.fromEntries(Object.entries(PARTS.OWN_PARTS).filter(([g]) => g !== game)
+    .map(([g, parts]) => [g, Object.fromEntries(Object.entries(parts).map(([k, list]) => [k, list.map(({ id, name }) => ({ id, name }))]))])),
 });
 const METAS = Object.fromEntries(OPEN_GAMES.map((g) => [g.id, metaOf(g.id)]));
 const META = METAS[DEFAULT_GAME];

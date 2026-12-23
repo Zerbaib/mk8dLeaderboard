@@ -68,6 +68,16 @@ The Wii U game has the same pages and features as Mario Kart 8 Deluxe, under `/m
 - The track and part images are the ones of Deluxe. An image named `mk8-<track>` in `public/img/tracks/` replaces the one of a track.
 - The legal pages, the contest rules and the admin page stay at the root of the site (`/mk8/terms` redirects to `/terms`).
 
+### Mario Kart 7 (`/mk7`, `/fr/mk7`)
+
+Same rules as Mario Kart 8 (separate times, shared accounts, profiles and badges), with what is special to the 3DS game:
+
+- **32 tracks**, in its own cups (`CUPS_MK7` in `src/game/tracks.js`). The game has no paid content.
+- **150cc only**, like its time trials: no class switch on its pages, a 200cc time is refused (`ccs` in `src/game/games.js`).
+- **Its own characters and parts** (17 characters, 17 karts, 10 tires, 7 gliders: `PARTS_MK7` in `src/game/parts.js`), with ids like `c-mk7-mario`. A time sent with a part of another game is refused.
+- Wuhu Loop, Maka Wuhu and Rainbow Road are one long lap in 3 sections: the lap splits are the 3 sections.
+- Images: `mk7-<track>` in `public/img/tracks/` and `c-mk7-<name>`... in `public/img/parts/`. Without them, the image of the same track or part of Deluxe is used when there is one, else a placeholder.
+
 ### Combos (`/combos`)
 
 Most used full combos (times, share, players, records, average points) and parts (characters, bodies, tires,

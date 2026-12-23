@@ -1,6 +1,7 @@
 // Course icon file names on the Super Mario Wiki (mariowiki.com): "MK8D <name> Course Icon Full.png" (288x162).
+// Mario Kart 7 has no such icons: the full name of a screenshot of each track is given instead (cropped to 288x162).
 // Used by scripts/assets/download-track-images.js. Images © Nintendo.
-module.exports = {
+const DELUXE = {
   "mario-kart-stadium": "Mario Kart Stadium",
   "water-park": "Water Park",
   "sweet-sweet-canyon": "Sweet Sweet Canyon",
@@ -97,4 +98,45 @@ module.exports = {
   "3ds-rosalinas-ice-world": "3DS Rosalina's Ice World",
   "snes-bowser-castle-3": "SNES Bowser Castle 3",
   "wii-rainbow-road": "Wii Rainbow Road",
+};
+
+const MK7 = {
+  "mk7-toad-circuit": "Toad Circuit.png",
+  "mk7-daisy-hills": "Daisyhills.png",
+  "mk7-cheep-cheep-lagoon": "Cheepcheeplagoon.png",
+  "mk7-shy-guy-bazaar": "ShyGuyBazaar.png",
+  "mk7-wuhu-loop": "Wuhu Loop.png",
+  "mk7-mario-circuit": "MariocircuitMK7.png",
+  "mk7-music-park": "MusicPark.png",
+  "mk7-rock-rock-mountain": "RockRockMountain.png",
+  "mk7-piranha-plant-slide": "PPS MK7.png",
+  "mk7-wario-shipyard": "Wariogalleon.png",
+  "mk7-neo-bowser-city": "NeoBowserCity.png",
+  "mk7-maka-wuhu": "Wuhumountainloop.png",
+  "mk7-dk-jungle": "DKJungle.png",
+  "mk7-rosalinas-ice-world": "RosalinaIceWorld.png",
+  "mk7-bowsers-castle": "BowserCastleMK7.png",
+  "mk7-rainbow-road": "RainbowroadMK7.png",
+  "mk7-n64-luigi-raceway": "Mario Luigi Raceway TT MK7.png",
+  "mk7-gba-bowser-castle-1": "MK7 GBA Bowser Castle 1.png",
+  "mk7-wii-mushroom-gorge": "MK7 Mushroom Gorge.PNG",
+  "mk7-ds-luigis-mansion": "Luigi in LM MK7.png",
+  "mk7-n64-koopa-beach": "Koopa Beach MK7 Start.jpg",
+  "mk7-snes-mario-circuit-2": "NM MK7 SNES Mario Circuit 2.png",
+  "mk7-wii-coconut-mall": "MK7 Wii Coconut Mall.png",
+  "mk7-ds-waluigi-pinball": "NM MK7 DS Waluigi Pinball.png",
+  "mk7-n64-kalimari-desert": "Kalimari Desert MK7 Shy Guy.png",
+  "mk7-ds-dk-pass": "MK7 DK Pass first-person view Toad Birthday Girl.jpg",
+  "mk7-gcn-daisy-cruiser": "MK7 Daisy Cruiser.png",
+  "mk7-wii-maple-treeway": "Maple Treeway MK7 E3 2011.png",
+  "mk7-wii-koopa-cape": "MK7 Koopa Cape.png",
+  "mk7-gcn-dino-dino-jungle": "MK7 Dino Dino Jungle Final Turn.png",
+  "mk7-ds-airship-fortress": "Airship Fortress MK7 E3 2011.png",
+  "mk7-snes-rainbow-road": "SNES MK7 Rainbow Road.png",
+};
+
+// { track id: file name on the wiki }
+module.exports = {
+  ...Object.fromEntries(Object.entries(DELUXE).map(([id, name]) => [id, `MK8D ${name} Course Icon Full.png`])),
+  ...MK7,
 };

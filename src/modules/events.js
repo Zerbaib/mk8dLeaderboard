@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const store = require('../db');
 const { TRACKS, TRACK_BY_ID } = require('../game/tracks');
-const { DEFAULT_GAME, GAME_BY_ID, gamePath } = require('../game/games');
+const { DEFAULT_GAME, GAME_BY_ID, ccsOf, gamePath } = require('../game/games');
 const { COUNTRY_BY_CODE } = require('../game/countries');
 
 const { db } = store;
@@ -75,10 +75,10 @@ const REVIEW_HOURS = Number(process.env.EVENT_REVIEW_HOURS || 24);
 const sqlDate = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 const toMs = (sql) => new Date(`${sql.replace(' ', 'T')}Z`).getTime();
 
-// Total points of every player in a game (150cc + 200cc), from the same formula as the rankings
+// Total points of every player in a game (all its engine classes), from the same formula as the rankings
 function playerPoints(game) {
   const map = new Map();
-  for (const cc of [150, 200]) {
+  for (const cc of ccsOf(game)) {
     for (const r of store.playerRanking({ cc, game, limit: 100000 })) {
       const p = map.get(r.player_id) || { player_id: r.player_id, name: r.name, country: r.country, points: 0 };
       p.points += r.points;
@@ -109,8 +109,8 @@ function createEvent({ type, days, prize, game = DEFAULT_GAME, trackId = null, c
   if (!prize || !prize.trim()) return { error: 'Please describe the prize.' };
   if (type === 'track') {
     if (!TRACK_BY_ID[trackId]) return { error: 'Please choose a track.' };
-    if (cc !== 150 && cc !== 200) return { error: 'Please choose 150cc or 200cc.' };
     game = TRACK_BY_ID[trackId].game;
+    if (!ccsOf(game).includes(cc)) return { error: `Please choose ${ccsOf(game).map((c) => `${c}cc`).join(' or ')}.` };
   } else { trackId = null; cc = null; }
   if (type === 'countries') winners = 1;
   winners = Math.min(Math.max(Number(winners) || 1, 1), 3);

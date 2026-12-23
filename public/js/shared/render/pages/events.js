@@ -2,18 +2,18 @@
 import { esc } from '../core.js';
 
 export default function eventPages(ctx) {
-  const { GAME, LOCALE, fr, url, trackById, trackName, h, tr, suffix, crumb, empty, notfound, flag, playerLink, rank, v, L,
+  const { GAME, CCS, LOCALE, fr, url, trackById, trackName, h, tr, suffix, crumb, empty, notfound, flag, playerLink, rank, v, L,
     mail, SITE, longDate } = ctx;
 
   const utc = (sql) => `${new Date(`${sql.replace(' ', 'T')}Z`).toLocaleString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
   const EVENT_HOW = fr ? {
     track: (e) => `Fais ton meilleur temps sur <a href="${url.track(e.track_id, e.cc)}">${esc(trackById[e.track_id]?.name)} ${e.cc}cc</a> et <a href="${url.submit('', '', e.id)}">envoie-le</a> pendant le concours. Le meilleur temps validé gagne ; en cas d’égalité, le premier envoyé gagne.`,
-    progress: () => 'Envoie de nouveaux temps et améliore tes records : le joueur qui <b>gagne le plus de points</b> (150cc et 200cc confondus) pendant le concours l’emporte. Il faut au moins un temps validé envoyé pendant le concours.',
+    progress: () => `Envoie de nouveaux temps et améliore tes records : le joueur qui <b>gagne le plus de points</b>${CCS.length > 1 ? ' (150cc et 200cc confondus)' : ''} pendant le concours l’emporte. Il faut au moins un temps validé envoyé pendant le concours.`,
     invites: () => 'Invite tes amis sur notre serveur Discord avec <b>ton propre lien d’invitation</b>. Chaque joueur invité qui arrive pendant le concours, lie un compte sur le site et obtient <b>un temps validé</b> compte pour toi.',
     countries: () => 'Chaque point gagné pendant le concours par les joueurs d’un pays compte pour ce pays. Le pays qui <b>gagne le plus de points</b> l’emporte : son <b>meilleur contributeur</b> reçoit le lot et tous ses contributeurs obtiennent le rôle de champion sur Discord.',
   } : {
     track: (e) => `Set your best time on <a href="${url.track(e.track_id, e.cc)}">${esc(trackById[e.track_id]?.name)} ${e.cc}cc</a> and <a href="${url.submit('', '', e.id)}">submit it</a> during the contest. The fastest approved time wins; in case of a tie, the time submitted first wins.`,
-    progress: () => 'Submit new times and improve your records: the player who <b>gains the most points</b> (150cc and 200cc together) during the contest wins. At least one approved time submitted during the contest is required.',
+    progress: () => `Submit new times and improve your records: the player who <b>gains the most points</b>${CCS.length > 1 ? ' (150cc and 200cc together)' : ''} during the contest wins. At least one approved time submitted during the contest is required.`,
     invites: () => 'Invite your friends to our Discord server with <b>your own invite link</b>. Each invited player who joins during the contest, links an account on the site and gets <b>an approved time</b> counts for you.',
     countries: () => 'Every point gained during the contest by the players of a country counts for that country. The country that <b>gains the most points</b> wins: its <b>top contributor</b> receives the prize and all its contributors get the champion role on Discord.',
   };

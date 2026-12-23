@@ -6,6 +6,7 @@ export function createContext(meta, lang = 'en') {
   // The game of these pages (src/game/games.js) and its number of tracks
   const GAME = meta.games.find((g) => g.id === meta.game);
   const N_TRACKS = meta.tracks.length;
+  const CCS = GAME.ccs; // its engine classes: [150, 200], or [150]
   const gameRoot = (g) => g.url.replace(/\/$/, ''); // '' or '/mk8'
   const fr = lang === 'fr';
   // tr('English', 'Français'): the text of the page's language
@@ -24,15 +25,17 @@ export function createContext(meta, lang = 'en') {
     const g = PREFIXED.find((x) => String(id).startsWith(x.trackPrefix)) || rootGame;
     return `${L}${gameRoot(g)}/track/${String(id).slice(g.trackPrefix.length)}`;
   };
-  const urlsFor = (L) => makeUrl(`${L}${gameRoot(GAME)}`, trackPart(L));
+  const urlsFor = (L) => makeUrl(`${L}${gameRoot(GAME)}`, trackPart(L), CCS);
   const url = urlsFor(LP);
   // The same page in another game (game choice of the player page)
-  const urlInGame = (g) => makeUrl(`${LP}${gameRoot(g)}`, trackPart(LP));
+  const urlInGame = (g) => makeUrl(`${LP}${gameRoot(g)}`, trackPart(LP), g.ccs);
   const num = (n) => Number(n || 0).toLocaleString(fr ? 'fr-FR' : 'en-US');
   const ordinal = (n) => { if (fr) return n === 1 ? '1er' : `${n}e`; const s = ['th', 'st', 'nd', 'rd']; const v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
   const longDate = (d) => new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const plural = (n, one, many) => (n === 1 || (fr && n === 0) ? one : many);
   const L = meta.legal;
+  // Where the tracks of the game start and end
+  const trackRange = tr(GAME.range || `from Mario Kart Stadium to the ${GAME.dlc}`, GAME.rangeFr || `du Mario Kart Stadium au ${GAME.dlcFr}`);
   const countryByCode = Object.fromEntries(meta.countries.map((c) => [c.code, c]));
   // Tracks and cups with their names in the page's language (nameEn kept for the search)
   const TRACKS = fr ? meta.tracks.map((t) => ({ ...t, name: t.nameFr || t.name, cup: t.cupFr || t.cup, nameEn: t.name })) : meta.tracks;
@@ -140,9 +143,11 @@ export function createContext(meta, lang = 'en') {
     </svg><figcaption class="muted small">${esc(caption)}</figcaption></figure>`;
   }
 
-  // Engine class switch: real links, so they work without JavaScript and can be crawled
-  const ccToggle = (cc, hrefFor) => `<nav class="seg" aria-label="${tr('Engine class', 'Cylindrée')}">${[150, 200].map((c) =>
-    `<a href="${hrefFor(c)}" class="${Number(cc) === c ? 'on' : ''}"${Number(cc) === c ? ' aria-current="page"' : ''}>${c}cc</a>`).join('')}</nav>`;
+  // Engine class switch: real links, so they work without JavaScript and can be crawled (none with a single class)
+  const ccToggle = (cc, hrefFor) => (CCS.length < 2 ? '' : `<nav class="seg" aria-label="${tr('Engine class', 'Cylindrée')}">${CCS.map((c) =>
+    `<a href="${hrefFor(c)}" class="${Number(cc) === c ? 'on' : ''}"${Number(cc) === c ? ' aria-current="page"' : ''}>${c}cc</a>`).join('')}</nav>`);
+  // "150cc and 200cc", or "150cc"
+  const ccList = (and = tr('and', 'et')) => CCS.map((c) => `${c}cc`).join(` ${and} `);
   const sortedCountries = fr ? meta.countries.map((c) => ({ code: c.code, name: countryName(c.code) })).sort((a, b) => a.name.localeCompare(b.name, 'fr')) : meta.countries;
   const countryOptions = (selected, placeholder = tr('All countries', 'Tous les pays')) => `<option value="">${placeholder}</option>${sortedCountries.map((c) =>
     `<option value="${c.code}" ${c.code === selected ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}`;
@@ -152,7 +157,8 @@ export function createContext(meta, lang = 'en') {
   // ---------- Routing (shared by server and browser) ----------
   function parseRoute(pathname, search) {
     const q = new URLSearchParams(search || '');
-    const cc = q.get('cc') === '200' ? 200 : 150;
+    const askedCc = CCS.length > 1 && CCS.includes(Number(q.get('cc'))) ? Number(q.get('cc')) : null; // class given in the address
+    const cc = askedCc || 150;
     const country = countryByCode[(q.get('country') || '').toUpperCase()] ? q.get('country').toUpperCase() : '';
     const region = regionById[q.get('region')] ? q.get('region') : '';
     let parts;
@@ -167,11 +173,11 @@ export function createContext(meta, lang = 'en') {
     // Same texts for every game: one address, at the root of the site
     if (root && SHARED.test(`/${parts.join('/')}`)) return { redirect: `${L}/${parts.join('/')}${search || ''}` };
     const u = urlsFor(L);
-    const route = parseParts(parts, q, { cc, country, region, u });
+    const route = parseParts(parts, q, { cc, askedCc, country, region, u });
     return route.redirect ? route : { ...route, lang, game: meta.game };
   }
   const privateCode = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
-  function parseParts(parts, q, { cc, country, region, u }) {
+  function parseParts(parts, q, { cc, askedCc, country, region, u }) {
     const [p0 = '', p1, p2] = parts;
     const n = parts.length;
     if (n === 0) return { view: 'home' };
@@ -179,14 +185,14 @@ export function createContext(meta, lang = 'en') {
     if (p0 === 'track' && Object.hasOwn(trackBySlug, p1 || '')) {
       const { id } = trackBySlug[p1];
       if (n === 2) return { redirect: u.track(id, 150) };
-      if (n === 3 && /^(150|200)cc$/.test(p2)) return { view: 'track', id, cc: parseInt(p2, 10), country, region };
+      if (n === 3 && CCS.some((c) => p2 === `${c}cc`)) return { view: 'track', id, cc: parseInt(p2, 10), country, region };
     }
     if (n === 1 && p0 === 'players') return { view: 'players', cc, country, region };
     if (n === 2 && p0 === 'player' && p1) return { view: 'player', name: p1, cc };
     if (n === 1 && p0 === 'countries') return { view: 'countries', cc };
     if (n === 1 && p0 === 'regions') return { view: 'regions', cc };
     if (n === 1 && p0 === 'submit') return { view: 'submit', track: Object.hasOwn(trackBySlug, q.get('track') || '') ? trackBySlug[q.get('track')].id : '', fresh: q.has('new'), private: privateCode(q.get('private')),
-      event: /^\d{1,9}$/.test(q.get('event') || '') ? Number(q.get('event')) : null, pickCc: ['150', '200'].includes(q.get('cc')) ? Number(q.get('cc')) : null };
+      event: /^\d{1,9}$/.test(q.get('event') || '') ? Number(q.get('event')) : null, pickCc: askedCc };
     if (n === 1 && p0 === 'private') return { view: 'privateHome' };
     if (n === 2 && p0 === 'private' && privateCode(p1)) {
       // One address per leaderboard: the code in capitals
@@ -199,10 +205,10 @@ export function createContext(meta, lang = 'en') {
     if (n === 1 && p0 === 'activity') {
       const type = ['records', 'wr', 'rr', 'nr', 'pb', 'new'].includes(q.get('type')) ? q.get('type') : 'all';
       const before = /^\d{1,9}$/.test(q.get('before') || '') ? Number(q.get('before')) : null;
-      return { view: 'activity', type, cc: ['150', '200'].includes(q.get('cc')) ? Number(q.get('cc')) : null, before };
+      return { view: 'activity', type, cc: askedCc, before };
     }
     if (n === 1 && p0 === 'combos') {
-      return { view: 'combos', cc: q.get('cc') === '200' ? 200 : 150, scope: ['top10', 'wr'].includes(q.get('scope')) ? q.get('scope') : 'all' };
+      return { view: 'combos', cc, scope: ['top10', 'wr'].includes(q.get('scope')) ? q.get('scope') : 'all' };
     }
     if (n === 1 && p0 === 'events') return { view: 'events' };
     if (n === 2 && p0 === 'events' && p1 === 'rules') return { view: 'eventRules' };
@@ -245,7 +251,7 @@ export function createContext(meta, lang = 'en') {
   const suffix = ` | ${SITE}`;
   const crumb = (name, path) => ({ name, path });
 
-  return { GAMES: meta.games.filter((g) => g.url), GAME, N_TRACKS, urlInGame, LP, lang, fr, tr, LOCALE, P, h, url, num, ordinal, longDate, plural, L, countryByCode, TRACKS, CUPS, trackById,
+  return { GAMES: meta.games.filter((g) => g.url), GAME, N_TRACKS, CCS, ccList, trackRange, urlInGame, LP, lang, fr, tr, LOCALE, P, h, url, num, ordinal, longDate, plural, L, countryByCode, TRACKS, CUPS, trackById,
     trackName, searchName, regionById, frNames, countryName, REGION_FR, regionName, flag, rank, playerLink, proofHref,
     SHARE_ICON, shareBtn, proofCell, cupColor, initials, trackImage, PART_KINDS, PARTS, partById, partIcon, hasCombo,
     comboCell, recordsPill, empty, sqlDate, shortDate, shortDateTime, secs, ago, agoText, fullDate, progressChart, ccToggle, sortedCountries,

@@ -1,6 +1,6 @@
-// The tracks of each game: Mario Kart 8 Deluxe (96: base game + Booster Course Pass) and Mario Kart 8 on Wii U
-// (the 48 of the first 12 cups: base game + its two DLC packs).
-const { OPEN_GAMES, GAME_BY_ID, DEFAULT_GAME, gamePath } = require('./games');
+// The tracks of each game: Mario Kart 8 Deluxe (96: base game + Booster Course Pass), Mario Kart 8 on Wii U
+// (the 48 of the first 12 cups: base game + its two DLC packs) and Mario Kart 7 (32, its own cups).
+const { OPEN_GAMES, GAME_BY_ID, DEFAULT_GAME, ccsOf, gamePath } = require('./games');
 
 const CUPS = [
   ['Mushroom Cup', ['Mario Kart Stadium', 'Water Park', 'Sweet Sweet Canyon', 'Thwomp Ruins']],
@@ -27,6 +27,18 @@ const CUPS = [
   ['Cherry Cup', ['Tour Los Angeles Laps', 'GBA Sunset Wilds', 'Wii Koopa Cape', 'Tour Vancouver Velocity']],
   ['Acorn Cup', ['Tour Rome Avanti', 'GCN DK Mountain', 'Wii Daisy Circuit', 'Piranha Plant Cove']],
   ['Spiny Cup', ['Tour Madrid Drive', "3DS Rosalina's Ice World", 'SNES Bowser Castle 3', 'Wii Rainbow Road']],
+];
+
+// Mario Kart 7: its new tracks have no console before their name (they are the "3DS ..." tracks of the later games)
+const CUPS_MK7 = [
+  ['Mushroom Cup', ['Toad Circuit', 'Daisy Hills', 'Cheep Cheep Lagoon', 'Shy Guy Bazaar']],
+  ['Flower Cup', ['Wuhu Loop', 'Mario Circuit', 'Music Park', 'Rock Rock Mountain']],
+  ['Star Cup', ['Piranha Plant Slide', 'Wario Shipyard', 'Neo Bowser City', 'Maka Wuhu']],
+  ['Special Cup', ['DK Jungle', "Rosalina's Ice World", "Bowser's Castle", 'Rainbow Road']],
+  ['Shell Cup', ['N64 Luigi Raceway', 'GBA Bowser Castle 1', 'Wii Mushroom Gorge', "DS Luigi's Mansion"]],
+  ['Banana Cup', ['N64 Koopa Beach', 'SNES Mario Circuit 2', 'Wii Coconut Mall', 'DS Waluigi Pinball']],
+  ['Leaf Cup', ['N64 Kalimari Desert', 'DS DK Pass', 'GCN Daisy Cruiser', 'Wii Maple Treeway']],
+  ['Lightning Cup', ['Wii Koopa Cape', 'GCN Dino Dino Jungle', 'DS Airship Fortress', 'SNES Rainbow Road']],
 ];
 
 // French names, as shown in the French version of the game (source: Super Mario Wiki, "names in other languages")
@@ -151,21 +163,49 @@ const FR = {
   "3DS Rosalina's Ice World": "3DS Monde glacé d'Harmonie",
   "SNES Bowser Castle 3": "SNES Château de Bowser 3",
   "Wii Rainbow Road": "Wii Route Arc-en-ciel",
+  // Mario Kart 7
+  "Toad Circuit": "Circuit Toad",
+  "Daisy Hills": "Vallée Daisy",
+  "Cheep Cheep Lagoon": "Lagon Cheep Cheep",
+  "Shy Guy Bazaar": "Souk Maskass",
+  "Wuhu Loop": "Littoral Wuhu",
+  "Music Park": "Piste musicale",
+  "Rock Rock Mountain": "Mont Éboulis",
+  "Piranha Plant Slide": "Égout Piranha",
+  "Wario Shipyard": "Galion Wario",
+  "Neo Bowser City": "Koopapolis",
+  "Maka Wuhu": "Pic Wuhu",
+  "DK Jungle": "Forêt tropicale DK",
+  "Rosalina's Ice World": "Monde glacé d'Harmonie",
+  "N64 Luigi Raceway": "N64 Autodrome Luigi",
+  "GBA Bowser Castle 1": "GBA Château de Bowser 1",
+  "DS Luigi's Mansion": "DS Manoir de Luigi",
+  "N64 Koopa Beach": "N64 Plage Koopa",
+  "SNES Mario Circuit 2": "SNES Circuit Mario 2",
+  "DS DK Pass": "DS Alpes DK",
+  "GCN Dino Dino Jungle": "GCN Jungle Dino Dino",
+  "DS Airship Fortress": "DS Bateau volant",
 };
 
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
-// Number of cups of each game (the first ones of the list above), and the first cup that is not in the base game
-const GAME_CUPS = { mk8dx: { cups: 24, dlcFrom: 12 }, mk8: { cups: 12, dlcFrom: 8 } };
+// Cups of each game, and the first one that is not in the base game
+const GAME_CUPS = {
+  mk8dx: { list: CUPS, dlcFrom: 12 }, mk8: { list: CUPS.slice(0, 12), dlcFrom: 8 }, mk7: { list: CUPS_MK7, dlcFrom: Infinity },
+};
+// Image used while a track has none of its own (src/images/trackImages.js): the same track in Mario Kart 8 Deluxe.
+// "Rainbow Road" is another track in Mario Kart 7: the one of Deluxe is "3DS Rainbow Road".
+const CONSOLE = /^(SNES|N64|GBA|GCN|DS|Wii) /;
+const sharedImage = (game, name) => slug(game === 'mk7' && !CONSOLE.test(name) ? `3DS ${name}` : name);
 
 // { mk8dx: { tracks, cups, cupsFr }, mk8: ... }
 const BY_GAME = Object.fromEntries(OPEN_GAMES.map((g) => {
-  const { cups, dlcFrom } = GAME_CUPS[g.id];
-  const list = CUPS.slice(0, cups);
+  const { list, dlcFrom } = GAME_CUPS[g.id];
   const tracks = list.flatMap(([cup, names], cupIndex) => names.map((name) => ({
-    // Laps shown on the time trial results screen (lap splits): 7 on Baby Park, 3 elsewhere
-    id: g.trackPrefix + slug(name), slug: slug(name), game: g.id, name, nameFr: FR[name] || name, cup, cupFr: FR[cup] || cup, cupIndex,
+    // Laps shown on the time trial results screen (lap splits): 7 on Baby Park, 3 elsewhere (the 3 sections of the
+    // Mario Kart 7 tracks made of one long lap count as laps)
+    id: g.trackPrefix + slug(name), slug: slug(name), game: g.id, name, nameFr: FR[name] || name, cup, cupFr: FR[cup] || cup, cupIndex, sharedImage: sharedImage(g.id, name),
     dlc: cupIndex >= dlcFrom, laps: name === 'GCN Baby Park' ? 7 : 3,
   })));
   return [g.id, { tracks, cups: list.map(([c]) => c), cupsFr: list.map(([c]) => FR[c] || c) }];
@@ -176,10 +216,13 @@ const TRACKS = BY_GAME[DEFAULT_GAME].tracks;
 const ALL_TRACKS = Object.values(BY_GAME).flatMap((g) => g.tracks);
 const TRACK_BY_ID = Object.fromEntries(ALL_TRACKS.map((t) => [t.id, t]));
 
-// Game of a track id: 'mk8dx', 'mk8' (the default game for an unknown track), and its full name
+// Game of a track id: 'mk8dx', 'mk8', 'mk7' (the default game for an unknown track), and its full name
 const gameOfTrack = (id) => TRACK_BY_ID[id]?.game || DEFAULT_GAME;
 const gameName = (trackId) => GAME_BY_ID[gameOfTrack(trackId)].name;
 // Address of a leaderboard: /track/water-park/150cc, /mk8/track/water-park/150cc
 const trackPath = (id, cc) => `${gamePath(gameOfTrack(id))}/track/${TRACK_BY_ID[id]?.slug || id}/${cc}cc`;
 
-module.exports = { TRACKS, ALL_TRACKS, TRACK_BY_ID, BY_GAME, gameOfTrack, gameName, trackPath };
+// Engine classes of the game of a track: [150, 200], or [150]
+const ccsOfTrack = (id) => ccsOf(gameOfTrack(id));
+
+module.exports = { TRACKS, ALL_TRACKS, TRACK_BY_ID, BY_GAME, gameOfTrack, gameName, ccsOfTrack, trackPath };

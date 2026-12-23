@@ -125,8 +125,8 @@ test('profiles and badges are shared by the games', async () => {
   const dx = await text('/player/bob'); // profile page without a time in this game
   assert.ok(dx.includes('(MK8)') && !dx.includes('1:40.000'));
   // The times of the other game are one click away, in the same engine class
-  assert.match(dx, /<a href="\/mk8\/player\/bob" class="" title="1 time">Mario Kart 8 <span class="seg-n">1</);
-  assert.match(await text('/fr/mk8/player/bob?cc=200'), /<a href="\/fr\/player\/bob\?cc=200" class="" title="0 temps">Mario Kart 8 Deluxe <span class="seg-n">0</);
+  assert.match(dx, /<a href="\/mk8\/player\/bob" class="" title="1 time"><span class="seg-long">Mario Kart 8<\/span>.*?<span class="seg-n">1</);
+  assert.match(await text('/fr/mk8/player/bob?cc=200'), /<a href="\/fr\/player\/bob\?cc=200" class="" title="0 temps"><span class="seg-long">Mario Kart 8 Deluxe<\/span>.*?<span class="seg-n">0</);
   assert.deepEqual((await json('/api/players/search?q=bob')).map((p) => [p.name, p.tracks]), [['Bob', 0]]);
 });
 

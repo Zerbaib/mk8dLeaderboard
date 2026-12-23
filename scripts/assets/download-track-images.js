@@ -1,4 +1,5 @@
-// Downloads the 96 track preview images (in-game course icons, 288x162) from the Super Mario Wiki
+// Downloads the track preview images (288x162: the 96 in-game course icons of Mario Kart 8 Deluxe, 32 screenshots of
+// Mario Kart 7) from the Super Mario Wiki
 // into public/img/tracks/, where the site picks them up automatically.
 //
 //   npm run download-track-images            download the missing images
@@ -15,15 +16,21 @@ const API = 'https://www.mariowiki.com/api.php';
 const HEADERS = { 'User-Agent': 'mk8dx-leaderboard track images (non-commercial fan site)' };
 const force = process.argv.includes('--force');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const fileTitle = (name) => `File:MK8D ${name} Course Icon Full.png`;
+const fileTitle = (name) => `File:${name}`;
 
 // Optional: converts the PNG files to WebP (about 5x lighter) when the "sharp" package is installed
 let sharp = null;
 try { sharp = require('sharp'); } catch { /* keep PNG */ }
+// Mario Kart 7 screenshots are cropped to the shape of the icons (only the top screen when both are in the picture)
+async function crop(image) {
+  const { width, height } = await sharp(image).metadata();
+  const top = height > width ? await sharp(image).extract({ left: 0, top: 0, width, height: Math.floor(height / 2) }).toBuffer() : image;
+  return sharp(top).resize(288, 162, { fit: 'cover' }).toBuffer();
+}
 async function save(id, png) {
   fs.readdirSync(DIR).filter((f) => f.toLowerCase().startsWith(`${id}.`) && !f.endsWith('.md'))
     .forEach((f) => fs.unlinkSync(path.join(DIR, f)));
-  if (sharp) fs.writeFileSync(path.join(DIR, `${id}.webp`), await sharp(png).webp({ quality: 82 }).toBuffer());
+  if (sharp) fs.writeFileSync(path.join(DIR, `${id}.webp`), await sharp(id.startsWith('mk7-') ? await crop(png) : png).webp({ quality: 82 }).toBuffer());
   else fs.writeFileSync(path.join(DIR, `${id}.png`), png);
 }
 
@@ -44,7 +51,7 @@ async function main() {
     if (pngs.length) console.log(`${pngs.length} PNG image(s) converted to WebP.`);
   }
   const todo = Object.entries(SOURCES).filter(([id]) => force || !existing(id));
-  if (!todo.length) { console.log('All 96 track images are already there (use --force to download them again).'); return; }
+  if (!todo.length) { console.log('All the track images are already there (use --force to download them again).'); return; }
   console.log(`Getting the address of ${todo.length} image(s)...`);
 
   // 1. Image URLs, 50 titles per request
@@ -74,7 +81,7 @@ async function main() {
       const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(30000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const buf = Buffer.from(await res.arrayBuffer());
-      if (buf.length < 1000 || buf.subarray(1, 4).toString() !== 'PNG') throw new Error('not a PNG image');
+      if (buf.length < 1000 || !(buf.subarray(1, 4).toString() === 'PNG' || buf.readUInt16BE(0) === 0xffd8)) throw new Error('not an image');
       await save(id, buf);
       ok++;
       process.stdout.write(`\r  ${ok}/${todo.length} ${id.padEnd(30)}`);

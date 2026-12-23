@@ -83,7 +83,7 @@ export default function playerPages(ctx) {
   // Choice of the game whose times are shown, with the player's number of times in each: only the open games
   const gameTabs = (p, cc, counts) => (GAMES.length < 2 ? '' : `<nav class="seg game-seg" aria-label="${tr('Game', 'Jeu')}">${GAMES.map((g) => {
     const n = counts[g.id] || 0;
-    return `<a href="${urlInGame(g).player(p.name, cc)}" class="${g === GAME ? 'on' : ''}"${g === GAME ? ' aria-current="page"' : ''} title="${tr(`${num(n)} time${n === 1 ? '' : 's'}`, `${num(n)} temps`)}">${esc(g.name)} <span class="seg-n">${num(n)}</span></a>`;
+    return `<a href="${urlInGame(g).player(p.name, cc)}" class="${g === GAME ? 'on' : ''}"${g === GAME ? ' aria-current="page"' : ''} title="${tr(`${num(n)} time${n === 1 ? '' : 's'}`, `${num(n)} temps`)}"><span class="seg-long">${esc(g.name)}</span><span class="seg-short">${esc(g.short)}</span> <span class="seg-n">${num(n)}</span></a>`;
   }).join('')}</nav>`);
 
   function player(route, { player: p, records, history = [], badges = [], gameTimes = {} }) {

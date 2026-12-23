@@ -175,3 +175,60 @@ Run `npm run download-track-images` to download all of them automatically, or pu
 - `snes-bowser-castle-3` — SNES Bowser Castle 3
 - `wii-rainbow-road` — Wii Rainbow Road
 
+## Mario Kart 7
+
+### Mushroom Cup
+
+- `mk7-toad-circuit` — Toad Circuit
+- `mk7-daisy-hills` — Daisy Hills
+- `mk7-cheep-cheep-lagoon` — Cheep Cheep Lagoon
+- `mk7-shy-guy-bazaar` — Shy Guy Bazaar
+
+### Flower Cup
+
+- `mk7-wuhu-loop` — Wuhu Loop
+- `mk7-mario-circuit` — Mario Circuit
+- `mk7-music-park` — Music Park
+- `mk7-rock-rock-mountain` — Rock Rock Mountain
+
+### Star Cup
+
+- `mk7-piranha-plant-slide` — Piranha Plant Slide
+- `mk7-wario-shipyard` — Wario Shipyard
+- `mk7-neo-bowser-city` — Neo Bowser City
+- `mk7-maka-wuhu` — Maka Wuhu
+
+### Special Cup
+
+- `mk7-dk-jungle` — DK Jungle
+- `mk7-rosalinas-ice-world` — Rosalina's Ice World
+- `mk7-bowsers-castle` — Bowser's Castle
+- `mk7-rainbow-road` — Rainbow Road
+
+### Shell Cup
+
+- `mk7-n64-luigi-raceway` — N64 Luigi Raceway
+- `mk7-gba-bowser-castle-1` — GBA Bowser Castle 1
+- `mk7-wii-mushroom-gorge` — Wii Mushroom Gorge
+- `mk7-ds-luigis-mansion` — DS Luigi's Mansion
+
+### Banana Cup
+
+- `mk7-n64-koopa-beach` — N64 Koopa Beach
+- `mk7-snes-mario-circuit-2` — SNES Mario Circuit 2
+- `mk7-wii-coconut-mall` — Wii Coconut Mall
+- `mk7-ds-waluigi-pinball` — DS Waluigi Pinball
+
+### Leaf Cup
+
+- `mk7-n64-kalimari-desert` — N64 Kalimari Desert
+- `mk7-ds-dk-pass` — DS DK Pass
+- `mk7-gcn-daisy-cruiser` — GCN Daisy Cruiser
+- `mk7-wii-maple-treeway` — Wii Maple Treeway
+
+### Lightning Cup
+
+- `mk7-wii-koopa-cape` — Wii Koopa Cape
+- `mk7-gcn-dino-dino-jungle` — GCN Dino Dino Jungle
+- `mk7-ds-airship-fortress` — DS Airship Fortress
+- `mk7-snes-rainbow-road` — SNES Rainbow Road
