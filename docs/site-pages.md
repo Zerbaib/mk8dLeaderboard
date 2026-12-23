@@ -141,7 +141,8 @@ each track counts once, when it was sent with its combo.
   `/private#CODE`) are redirected.
 - Per page: title, description, canonical, Open Graph / Twitter image, `hreflang` en/fr.
 - schema.org: `WebSite`, `Organization`, `BreadcrumbList`, `ItemList`, `ProfilePage`.
-- `/sitemap.xml` (with last modification dates) and `/robots.txt`.
+- `/sitemap.xml` (with last modification dates) and `/robots.txt`. The sitemap is built from the database at each request: the pages of
+  every open game of `src/game/games.js` (tracks, rankings, player profiles, contests), in English and French. Nothing to update by hand.
 - French pages under `/fr` with the official French track names. Legal texts are English only (French pages not indexed).
 - Then: add the site to [Google Search Console](https://search.google.com/search-console) with the sitemap.
 

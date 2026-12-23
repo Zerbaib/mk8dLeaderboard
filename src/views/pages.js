@@ -251,11 +251,20 @@ module.exports = async function createPages(metas) {
       store.db.prepare(`SELECT p.id, p.name, MAX(s.reviewed_at) AS d FROM players p
         JOIN submissions s ON s.player_id = p.id AND s.status = 'approved' AND ${store.inGame('s.track_id')} GROUP BY p.id ORDER BY p.id`).all({ game })
         .forEach((p) => add(url.player(p.name), day(p.d), '0.5'));
+      // The 200cc profile is a page of its own: only for the players with a 200cc time
+      if (GAME.ccs.includes(200)) {
+        store.db.prepare(`SELECT p.id, p.name, MAX(s.reviewed_at) AS d FROM players p
+          JOIN submissions s ON s.player_id = p.id AND s.status = 'approved' AND s.cc = 200 AND ${store.inGame('s.track_id')} GROUP BY p.id ORDER BY p.id`).all({ game })
+          .forEach((p) => add(url.player(p.name, 200), day(p.d), '0.4'));
+      }
       add(h('/activity'), day(lastAll), '0.6');
       add(h('/combos'), day(lastAll), '0.6');
       if (GAME.ccs.includes(200)) add(h('/combos?cc=200'), day(lastAll), '0.5');
       ['/submit', '/points', '/events'].forEach((u) => add(h(u), undefined, '0.3'));
     }
+    // One page per contest, in its game (cancelled ones have no page)
+    store.db.prepare("SELECT id, game FROM events WHERE status != 'cancelled' ORDER BY id").all()
+      .forEach((e) => add(events.eventPath(e), undefined, '0.4'));
     // Legal texts and contest rules only exist in English (the French pages are not indexed)
     ['/terms', '/privacy', '/legal', '/events/rules'].forEach((u) => add(u, undefined, '0.3', false));
 
