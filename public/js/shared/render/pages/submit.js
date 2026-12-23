@@ -117,8 +117,8 @@ export default function submitPages(ctx) {
   ? tr('Your submission is sent to our moderators through Discord, with your Discord account.', 'Ton envoi est transmis à nos modérateurs via Discord, avec ton compte Discord.')
   : tr("You'll need a Discord account to confirm your submission; it is then sent to our moderators through Discord.", 'Il te faut un compte Discord pour confirmer ton envoi ; il est ensuite transmis à nos modérateurs via Discord.')} ${tr('See the <a href="/privacy">Privacy Policy</a>.', `Voir la <a href="${h('/privacy')}">politique de confidentialité</a>.`)}</div>
     <div class="field"><label class="consent"><input type="checkbox" name="accept_terms" required>
-      <span>${tr('I confirm this time was set by me, without cheats or modifications, and I accept the <a href="/terms" target="_blank">Terms of Use</a> and the <a href="/privacy" target="_blank">Privacy Policy</a>.',
-        `Je confirme avoir réalisé ce temps moi-même, sans triche ni modification, et j’accepte les <a href="${h('/terms')}" target="_blank">conditions d’utilisation</a> et la <a href="${h('/privacy')}" target="_blank">politique de confidentialité</a>.`)}</span></label></div>
+      <span>${tr('I confirm this time was set by me, without tool assistance (TAS), cheats or modifications, and I accept the <a href="/terms" target="_blank">Terms of Use</a> and the <a href="/privacy" target="_blank">Privacy Policy</a>.',
+        `Je confirme avoir réalisé ce temps moi-même, sans assistance d’outils (TAS), triche ni modification, et j’accepte les <a href="${h('/terms')}" target="_blank">conditions d’utilisation</a> et la <a href="${h('/privacy')}" target="_blank">politique de confidentialité</a>.`)}</span></label></div>
     <button class="btn btn-primary" id="sendBtn" type="submit">${tr('Send for review', 'Envoyer pour validation')}</button>
   </form>`,
     };

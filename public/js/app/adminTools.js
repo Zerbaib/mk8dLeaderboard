@@ -355,6 +355,7 @@ async function botTab(box) {
         <h3>mkwrs.com world records</h3>
         <p class="small">${nf(d.mkwrs.imported)} imported record(s)${d.mkwrs.newest ? `, newest set on ${esc(d.mkwrs.newest.slice(0, 10))}` : ''}.<br>
           Last import from here: ${d.mkwrs.last ? `${when(d.mkwrs.last.at)} by ${esc(d.mkwrs.last.by)} (${nf(d.mkwrs.last.added)} added)` : '—'}</p>
+        <p class="small">Every game of the site: ${d.mkwrs.games.map(esc).join(', ')}. About 2 minutes (mkwrs.com asks for 20 s between two pages).</p>
         <button class="btn btn-sm" type="button" data-act="dry">Check (changes nothing)</button>
         <button class="btn btn-sm btn-primary" type="button" data-act="import">Import now</button>
         ${msgBox}<pre class="update-log admin-pre" hidden></pre>
@@ -368,18 +369,33 @@ async function botTab(box) {
   act('roles', () => api('/api/admin/bot/sync-roles', {}), (r) => `Done: ${r.summary}`);
   act('test', async () => { await api('/api/admin/bot/test-webhook', {}); botTab(box); }, 'Test message sent.');
   const pre = box.querySelector('.admin-pre');
-  const importRun = (dryRun) => async () => {
+  const wrButtons = [...box.querySelectorAll('[data-act=dry], [data-act=import]')];
+  // Follows the check or the import running on the server until its end
+  const followImport = async () => {
+    wrButtons.forEach((b) => { b.disabled = true; });
     try {
-      const r = await api('/api/admin/bot/import-wrs', { dryRun });
-      pre.textContent = r.lines.join('\n'); pre.hidden = false;
-      return r;
-    } catch (e) { if (e.lines) { pre.textContent = e.lines.join('\n'); pre.hidden = false; } throw e; }
+      while (document.body.contains(pre)) {
+        const st = await api('/api/admin/bot/import-wrs');
+        pre.textContent = st.lines.join('\n'); pre.hidden = !st.lines.length;
+        if (st.error) throw new Error(st.error);
+        if (!st.running) {
+          if (!st.result) throw new Error('Interrupted: the site was restarted. Start it again.');
+          return st;
+        }
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+      return null;
+    } finally { wrButtons.forEach((b) => { b.disabled = false; }); }
   };
-  act('dry', importRun(true), (r) => `${r.added} record(s) would be added, ${r.skipped} already present.`);
+  const importDone = (st) => (st ? `${st.result.added} record(s) ${st.dryRun ? 'would be added' : 'added'}, ${st.result.skipped} already present.${st.result.failed.length ? ` Not read: ${st.result.failed.join(', ')}.` : ''}` : '');
+  const importRun = (dryRun) => async () => { await api('/api/admin/bot/import-wrs', { dryRun }); return followImport(); };
+  act('dry', importRun(true), importDone);
   act('import', async () => {
-    if (!confirm('Import the world records from mkwrs.com now? New records are announced on the records channel.')) return null;
+    if (!confirm('Import the world records of every game from mkwrs.com now? New records are announced on the records channel.')) return null;
     return importRun(false)();
-  }, (r) => (r ? `${r.added} record(s) added, ${r.skipped} already present.` : ''));
+  }, importDone);
+  // Started before this tab was opened
+  if (d.mkwrs.running) run(box.querySelector(`[data-act=${d.mkwrs.dryRun ? 'dry' : 'import'}]`), followImport, importDone);
   const form = box.querySelector('[data-form=announce]');
   form.addEventListener('submit', (e) => {
     e.preventDefault();

@@ -21,6 +21,7 @@ Every HTTP route of the site. Back to the [README](../README.md).
 | `GET /api/admin/subs`, `/api/admin/sub/:id`; `POST /api/admin/sub/:id/edit\|approve\|reject\|unapprove\|delete\|announce` | Admin: times |
 | `GET /api/admin/players`, `/api/admin/player/:id`; `POST /api/admin/player/:id/rename\|country\|discord\|badge\|merge\|delete` | Admin: players |
 | `GET /api/admin/bot`; `POST /api/admin/bot/test-webhook\|sync-roles\|import-wrs` | Admin: bot and announcements |
+| `GET /api/admin/bot/import-wrs` | Admin: progress of the world record check or import (runs in the background) |
 | `GET /api/admin/moderation`, `/api/admin/log`; `POST /api/admin/moderation/check-links` | Admin: moderation |
 | `GET /api/admin/server`, `/api/admin/backup/new`, `/api/admin/backup/file/:name`; `POST /api/admin/errors/clear`, `/api/admin/cleanup/orphans\|rejected` | Admin: server |
 | `GET /api/admin/discord?days=`; `POST /api/admin/discord/report` | Admin: Discord growth, weekly report now |

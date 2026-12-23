@@ -27,6 +27,7 @@ export default function legalPages(ctx) {
   <p>When you submit a time, you confirm that:</p>
   <ul>
     <li>the time was set by you, personally, on an unmodified copy of the game, on its original console: Mario Kart 8 Deluxe on a Nintendo Switch console, Mario Kart World on a Nintendo Switch 2 console, Mario Kart 8 on a Wii U console, Mario Kart 7 on a console of the Nintendo 3DS family, Mario Kart DS on a console of the Nintendo DS or 3DS family, Mario Kart Wii on a Wii or Wii U console;</li>
+    <li>the time is not tool-assisted (TAS): no slow motion, frame advance, save states, recorded or automated inputs;</li>
     <li>no cheat, hacked save, modified game file, emulator speed-up, macro or any other unfair tool was used;</li>
     <li>the proof you provide is genuine, unedited and shows the submitted time;</li>
     <li>you have the right to share the proof (e.g. you made the video or screenshot yourself) and it does not infringe anyone else's rights.</li>
@@ -142,7 +143,7 @@ export default function legalPages(ctx) {
   <h2>User content</h2>
   <p>Times and proofs are submitted by players and reviewed by volunteer moderators before publication. To report content that you believe is unlawful or infringes your rights, contact ${mail(L.contactEmail)} with the link to the page concerned and the reason for your request; it will be handled promptly.</p>
   <h2>Credits</h2>
-  <p>World record data: <a href="https://mkwrs.com/mk8dx/" target="_blank" rel="noopener">mkwrs.com</a>.</p>${L.trackImages ? `
+  <p>World record data: <a href="https://mkwrs.com/" target="_blank" rel="noopener">mkwrs.com</a>.</p>${L.trackImages ? `
   <p>Track images: in-game course icons of Mario Kart 8 Deluxe and Mario Kart World, and screenshots of Mario Kart 7, Mario Kart DS and Mario Kart Wii, © Nintendo, obtained from the <a href="https://www.mariowiki.com" target="_blank" rel="noopener">Super Mario Wiki</a>.</p>` : ''}${L.partImages ? `
   <p>Combo icons (characters, bodies, tires, gliders): Mario Kart 8 Deluxe, Mario Kart World, Mario Kart 7, Mario Kart DS and Mario Kart Wii artwork, © Nintendo, obtained from the <a href="https://www.mariowiki.com" target="_blank" rel="noopener">Super Mario Wiki</a>.</p>` : ''}
   <p>Flags: <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noopener">flag-icons</a> (MIT licence). Fonts: Inter and Russo One (SIL Open Font License).</p>
