@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="{{bg}}">
+  <title>{{title}}</title>
+  <!-- Saved in the browser and shown without a connection: everything it needs is in this file -->
+  <style>
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px;
+      padding: 24px; box-sizing: border-box; background: {{bg}}; color: {{text}}; font: 16px/1.5 Inter, system-ui, sans-serif; text-align: center; }
+    h1 { margin: 0; font-size: 26px; }
+    p { margin: 0 0 8px; max-width: 34ch; color: {{muted}}; }
+    button { padding: 12px 22px; border: 0; border-radius: 10px; background: {{red}}; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    button:focus-visible { outline: 2px solid {{text}}; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="{{yellow}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 2h4M12 6a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 14l3-4"/></svg>
+  <h1>{{title}}</h1>
+  <p>{{message}}</p>
+  <button type="button" onclick="location.reload()">{{retry}}</button>
+  <script>addEventListener('online', function () { location.reload(); });</script>
+</body>
+</html>
